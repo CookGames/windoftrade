@@ -20,6 +20,28 @@ var passage: Button
 var note: Label
 var rows := []
 var last_town := -2
+var combat := preload("res://combate.gd").new()
+var attack_button: Button
+var player_button: Button
+var health: ProgressBar
+var profile: Panel
+var details: Label
+var stash: Label
+var sell_loot: Button
+var equipment := []
+var shop_buttons := []
+var next_page: Button
+var shop: Button
+var page := 0
+var checkpoint := 0
+var autosave := true
+var save_interval := 0.0
+var dirty := false
+var cloud
+var logout: Button
+var storage_warning := ""
+var message: Label
+var loot_panel: Label
 
 var portrait := false
 var action: Button
@@ -72,6 +94,7 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 	node.position = rect.position
 	node.size = rect.size
 	node.text = value
+	node.focus_mode = Control.FOCUS_NONE
 	node.add_theme_stylebox_override("normal",box(Color("30655b")))
 	node.add_theme_stylebox_override("hover",box(Color("448374")))
 	node.add_theme_stylebox_override("pressed",box(Color("234842")))
@@ -90,13 +113,13 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.47
 	cam.environment = env
 	$Mapa.build(game)
-	grid.region = Rect2i(-102,-86,226,173)
+	grid.region = Rect2i(-175,-85,296,225)
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for cell in game.obstacles:
 		grid.set_point_solid(cell)
 	for x in range(42,75):
-		for z in range(-86,87):
+		for z in range(-85,140):
 			grid.set_point_solid(Vector2i(x,z))
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
@@ -120,13 +143,260 @@ func _ready() -> void:
 	hint = label(hud,Rect2(0,0,430,45),"",16)
 	hint.add_theme_color_override("font_outline_color",INK)
 	hint.add_theme_constant_override("outline_size",5)
+	add_child(combat)
+	combat.setup(self)
+	if autosave:
+		load_progress()
+	build_rpg()
 	build_map()
 	build_market()
 	victory = panel(hud,Rect2(245,182,470,176))
 	label(victory,Rect2(0,22,470,55),"¡Has reunido 500 de oro!",25,GOLD)
-	button(victory,Rect2(135,99,200,42),"Nueva partida",restart)
+	button(victory,Rect2(25,99,200,50),"Seguir explorando",continue_game)
+	button(victory,Rect2(245,99,200,50),"Nueva partida",restart)
 	get_window().size_changed.connect(resize)
 	resize()
+
+const SAVE := "user://windoftrade.save"
+const OLD_SAVE := "user://valle-06.save"
+const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
+const HERO_FIELDS := ["level","xp","hp","owned","equipped","loot","kills","earned"]
+
+func snapshot() -> Dictionary:
+	var data := {"checkpoint":checkpoint,"chests":[],"camps":[]}
+	for field in TRADE_FIELDS:
+		data[field] = game.get(field)
+	for field in HERO_FIELDS:
+		data[field] = game.rpg.get(field)
+	for chest in $Mapa.discoveries:
+		data.chests.append(chest.visible)
+	for enemy in combat.camps:
+		data.camps.append(enemy.sleep)
+	return data.duplicate(true)
+
+func save_progress() -> void:
+	save_interval = 0
+	if not storage_warning.is_empty():
+		return
+	if cloud!=null:
+		cloud.write(encode_progress())
+		dirty = false
+		return
+	var file := FileAccess.open(SAVE,FileAccess.WRITE)
+	if file:
+		file.store_var(snapshot())
+		file.close()
+		dirty = false
+
+func load_progress() -> void:
+	if OS.has_feature("web"):
+		cloud = JavaScriptBridge.get_interface("windSave")
+	if cloud!=null:
+		var saved: String = cloud.read()
+		if not saved.is_empty():
+			if not decode_progress(saved):
+				storage_warning = "Partida incompatible. Guardado detenido."
+			return
+		if FileAccess.file_exists(SAVE) or FileAccess.file_exists(OLD_SAVE):
+			var owner := FileAccess.open("user://cuenta-vinculada",FileAccess.READ)
+			if owner:
+				return
+			var claim := FileAccess.open("user://cuenta-vinculada",FileAccess.WRITE)
+			if claim:
+				claim.store_string(cloud.user())
+				claim.close()
+			else:
+				return
+	var source := SAVE if FileAccess.file_exists(SAVE) else OLD_SAVE
+	if not FileAccess.file_exists(source):
+		return
+	var file := FileAccess.open(source,FileAccess.READ)
+	if file:
+		var data = file.get_var(false)
+		if data is Dictionary:
+			restore(data)
+
+func encode_progress() -> String:
+	var data := snapshot()
+	data.format = 1
+	data.pos = [game.pos.x,game.pos.y]
+	return JSON.stringify(data)
+
+func decode_progress(raw: String) -> bool:
+	var data = JSON.parse_string(raw)
+	if not data is Dictionary or data.get("format")!=1:
+		return false
+	if not data.has_all(TRADE_FIELDS+HERO_FIELDS+["checkpoint","chests","camps"]):
+		return false
+	for field in ["bag","owned","equipped","loot","pos","chests","camps"]:
+		if not data[field] is Array:
+			return false
+	for field in ["gold","checkpoint","level","xp","hp","kills","earned","delivered"]:
+		if typeof(data[field]) not in [TYPE_INT,TYPE_FLOAT] or data[field]<0:
+			return false
+		data[field] = int(data[field])
+	for field in ["bag","owned","equipped","loot"]:
+		var numbers: Array[int] = []
+		for n in data[field]:
+			if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or n<0:
+				return false
+			numbers.append(int(n))
+		data[field] = numbers
+	if data.pos.size()!=2 or data.bag.size()>Trade.GOODS.size() or data.checkpoint>=Trade.POINTS.size():
+		return false
+	if not data.island is bool or not data.milestone is bool or data.level<1 or data.hp<1:
+		return false
+	if data.owned.size()!=2 or data.equipped.size()!=2 or data.loot.size()!=2:
+		return false
+	for i in 2:
+		if data.owned[i]>2 or data.equipped[i]>data.owned[i] or typeof(data.pos[i]) not in [TYPE_INT,TYPE_FLOAT]:
+			return false
+	for v in data.chests:
+		if not v is bool: return false
+	for v in data.camps:
+		if typeof(v) not in [TYPE_INT,TYPE_FLOAT]: return false
+	while data.bag.size()<Trade.GOODS.size():
+		data.bag.append(0)
+	data.pos = Vector2(data.pos[0],data.pos[1])
+	restore(data)
+	return true
+
+func restore(data: Dictionary) -> void:
+	if not data.has_all(TRADE_FIELDS+HERO_FIELDS+["checkpoint","chests","camps"]):
+		return
+	if data.bag.size()!=Trade.GOODS.size() or data.checkpoint<0 or data.checkpoint>=Trade.POINTS.size():
+		return
+	for field in TRADE_FIELDS:
+		game.set(field,data[field])
+	for field in HERO_FIELDS:
+		game.rpg.set(field,data[field])
+	checkpoint = data.checkpoint
+	if not game.clear(game.pos):
+		game.pos = Trade.POINTS[checkpoint]
+		game.island = checkpoint==4
+	for i in mini(data.chests.size(),$Mapa.discoveries.size()):
+		$Mapa.discoveries[i].visible = data.chests[i]
+	for i in mini(data.camps.size(),combat.camps.size()):
+		combat.camps[i].sleep = data.camps[i]
+	combat.dress()
+
+func build_rpg() -> void:
+	player_button = button(hud,Rect2(13,116,257,55),"",open_profile)
+	player_button.add_theme_font_size_override("font_size",15)
+	player_button.add_theme_stylebox_override("normal",box(INK,9))
+	health = ProgressBar.new()
+	player_button.add_child(health)
+	health.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	health.position = Vector2(12,40)
+	health.show_percentage = false
+	health.add_theme_stylebox_override("fill",box(Color("f07855"),3))
+	health.add_theme_stylebox_override("background",box(Color("572e2a"),3))
+	health.size = Vector2(233,7)
+	attack_button = button(hud,Rect2(0,0,100,100),"ATACAR",combat.attack)
+	attack_button.button_down.connect(begin_attack)
+	attack_button.button_up.connect(combat.cancel)
+	attack_button.add_theme_color_override("font_color",PAPER)
+	for state in ["normal","hover","pressed"]:
+		var style := box(Color("9e3928") if state=="normal" else Color("c55b33"),50)
+		style.set_border_width_all(3)
+		style.border_color = GOLD
+		attack_button.add_theme_stylebox_override(state,style)
+	message = label(hud,Rect2(0,0,438,44),"",18,GOLD)
+	message.add_theme_color_override("font_outline_color",INK)
+	message.add_theme_constant_override("outline_size",6)
+	profile = panel(hud,Rect2(0,0,464,510))
+	profile.hide()
+	label(profile,Rect2(0,8,464,36),"Personaje y equipo",22,GOLD)
+	details = label(profile,Rect2(0,47,464,60),"",16)
+	for slot in 2:
+		equipment.append(button(profile,Rect2(12,115+slot*64,214,55),"",cycle_gear.bind(slot)))
+		shop_buttons.append(button(profile,Rect2(236,115+slot*64,216,55),"",buy_gear.bind(slot)))
+	stash = label(profile,Rect2(0,248,464,39),"",17,GOLD)
+	loot_panel = label(profile,Rect2(0,291,464,59),"",16)
+	sell_loot = button(profile,Rect2(30,362,404,58),"",sell_drops)
+	button(profile,Rect2(14,435,213,54),"Volver al valle",close)
+	logout = button(profile,Rect2(237,435,213,54),"Cerrar sesión" if cloud!=null else "Guardado local",leave_account)
+	logout.disabled = cloud==null
+
+func leave_account() -> void:
+	if cloud!=null:
+		save_progress()
+		cloud.logout()
+
+func begin_attack() -> void:
+	combat.held = true
+	combat.attack()
+
+func update_player() -> void:
+	var stats = game.rpg
+	health.max_value = stats.max_hp()
+	health.value = stats.hp
+	player_button.text = "Nv. %d   ·   Vida %d/%d   ·   Equipo" % [stats.level,stats.hp,stats.max_hp()]
+	attack_button.modulate = Color("ffc19c") if combat.cooldown>0.15 else Color.WHITE
+
+func notify_player(text: String) -> void:
+	hint.text = ""
+	message.text = text
+	feedback = 2.6
+
+func rescue() -> void:
+	stop()
+	var lost := int(game.gold/10)
+	game.gold -= lost
+	game.pos = Trade.POINTS[checkpoint]
+	game.island = checkpoint==4
+	game.rpg.hp = game.rpg.max_hp()
+	refresh()
+	notify_player("Rescate en %s   ·   −%d oro" % [Trade.TOWNS[checkpoint],lost])
+
+func open_profile() -> void:
+	if sailing>0 or victory.visible:
+		return
+	stop()
+	route_map.hide()
+	market.hide()
+	profile.visible = not profile.visible
+	refresh()
+
+func update_profile() -> void:
+	var a = game.rpg
+	if cloud!=null:
+		logout.text = "Cerrar sesión · "+str(cloud.status())
+	details.text = "Nivel %d    ·    EXP %d/%d    ·    Vida %d/%d\nAtaque %d    ·    Defensa %d    ·    Bajas %d" % [a.level,a.xp,a.required(),a.hp,a.max_hp(),a.power(),a.defense(),a.kills]
+	for slot in 2:
+		var equipped: int = a.equipped[slot]
+		equipment[slot].text = "%s   +%d %s" % [a.NAMES[slot][equipped],a.BONUS[slot][equipped],"ATQ" if slot==0 else "DEF"]
+		equipment[slot].disabled = a.owned[slot]==0
+		var next: int = a.owned[slot]+1
+		shop_buttons[slot].disabled = not a.can_upgrade(game,slot)
+		shop_buttons[slot].text = "Mejora máxima" if next==3 else "%s · %d oro" % [a.NAMES[slot][next],a.COST[slot][next]]
+	stash.text = ("%s   ·   %d oro" % [Trade.TOWNS[last_town],game.gold]) if last_town>=0 else "Visita un pueblo para comprar o vender"
+	loot_panel.text = "Colmillos %d × 12   ·   Insignias %d × 20\nPulsa el equipo adquirido para cambiarlo." % [a.loot[0],a.loot[1]]
+	sell_loot.text = "Vender botín   ·   %d oro" % a.price()
+	sell_loot.disabled = last_town<0 or a.price()==0
+
+func cycle_gear(slot: int) -> void:
+	game.rpg.cycle(slot)
+	dirty = true
+	combat.dress()
+	update_profile()
+
+func buy_gear(slot: int) -> void:
+	if game.rpg.upgrade(game,slot):
+		combat.dress()
+		refresh()
+
+func sell_drops() -> void:
+	game.rpg.sell(game)
+	refresh()
+
+func flip_page() -> void:
+	page = 1-page
+	refresh()
+
+func continue_game() -> void:
+	game.milestone = true
+	refresh()
 
 func build_map() -> void:
 	route_map = panel(hud,Rect2(0,0,470,490))
@@ -136,7 +406,7 @@ func build_map() -> void:
 	chart.position = Vector2(10,48)
 	chart.size = Vector2(450,348)
 	chart.setup(self)
-	label(route_map,Rect2(0,397,470,32),"Punto rojo · Tu posición     |     Toca para viajar",15)
+	label(route_map,Rect2(0,397,470,32),"Punto rojo · Tú      Rombo · Enemigo      Toca para ir",15)
 	button(route_map,Rect2(119,430,232,48),"Volver al valle",close)
 	route_map.hide()
 
@@ -152,14 +422,23 @@ func resize() -> void:
 
 	var size := Vector2(window.size)/factor
 	toggle.position.x = size.x-128
-	action.position = size-Vector2(241,74)
-	region.position = Vector2((size.x-244)/2,112 if portrait else 14)
-	hint.position = Vector2((size.x-430)/2,size.y-131 if portrait else size.y-58)
+	action.size = Vector2(203,56) if portrait else Vector2(224,55)
+	action.position = size-Vector2(219,192) if portrait else size-Vector2(355,99)
+	attack_button.position = size-Vector2(119,123)
+	profile.position = (size-profile.size)/2
+	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
+	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
+	message.position = Vector2((size.x-438)/2,size.y-252 if portrait else size.y-165)
 	route_map.position = (size-route_map.size)/2
 	victory.position = (size-victory.size)/2
 	market.size = Vector2(472,600) if portrait else Vector2(730,416)
 	market.position = (size-market.size)/2
 	heading.size.x = market.size.x
+	heading.size.x -= 127
+	heading.add_theme_font_size_override("font_size",19 if portrait else 23)
+	next_page.position.x = market.size.x-126
+	shop.position = Vector2(8,472) if portrait else Vector2(14,290)
+	note.position.x = 150
 	for i in 4:
 		market.get_child(i+1).visible = not portrait
 		var y := 62+103*i
@@ -173,7 +452,7 @@ func resize() -> void:
 			b.position = Vector2(13+j*227,y+37) if portrait else Vector2(288+110*j,95+48*i)
 			b.size = Vector2(218,56) if portrait else Vector2(100,36)
 	note.position.y = 473 if portrait else 289
-	note.size.x = market.size.x
+	note.size.x = market.size.x-158
 	passage.position = Vector2(8,526) if portrait else Vector2(40,345)
 	passage.size = Vector2(234,60) if portrait else Vector2(322,42)
 	market.get_child(-1).position = Vector2(249,526) if portrait else Vector2(477,345)
@@ -194,9 +473,13 @@ func camera() -> void:
 	hero.rig.get_node("Silueta").visible = behind
 
 func paused() -> bool:
-	return market.visible or victory.visible or route_map.visible or sailing>0
+	return market.visible or victory.visible or route_map.visible or profile.visible or sailing>0
 
 func stop() -> void:
+	combat.cancel()
+	stop_walk()
+
+func stop_walk() -> void:
 	path.clear()
 	marker.hide()
 	stick = Vector2.ZERO
@@ -206,11 +489,14 @@ func stop() -> void:
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(marker):
 		stop()
+		if autosave and is_node_ready():
+			save_progress()
 
 func show_map() -> void:
 	if sailing>0 or victory.visible:
 		return
 	stop()
+	profile.hide()
 	market.hide()
 	route_map.visible = not route_map.visible
 	refresh()
@@ -223,6 +509,13 @@ func travel(i: int) -> void:
 		open_market()
 	else:
 		go(Trade.POINTS[i])
+
+func hunt(target: Vector2) -> void:
+	close()
+	if game.clear(target):
+		go(target)
+	else:
+		notify_player("Cruza en barco desde el puerto")
 
 func go(target: Vector2) -> void:
 	stop()
@@ -237,6 +530,7 @@ func go(target: Vector2) -> void:
 func open_market() -> void:
 	if game.town()>=0 and not paused():
 		stop()
+		page = 0
 		market.show()
 		refresh()
 
@@ -261,7 +555,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_id<0 and event.position.x < get_viewport().get_visible_rect().size.x*0.5:
-			stop()
+			stop_walk()
 			touch_id = event.index
 			press = event.position
 		return
@@ -276,6 +570,17 @@ func _unhandled_input(event: InputEvent) -> void:
 			moving_touch = false
 
 func _input(event: InputEvent) -> void:
+	if not paused() and event is InputEventScreenTouch:
+		if event.pressed and attack_button.get_global_rect().has_point(event.position):
+			combat.finger = event.index
+			combat.held = true
+			combat.attack()
+			get_viewport().set_input_as_handled()
+			return
+		if event.index==combat.finger and not event.pressed:
+			combat.cancel()
+			get_viewport().set_input_as_handled()
+			return
 	if press==Vector2.INF or paused():
 		return
 	if touch_id>=0:
@@ -283,7 +588,7 @@ func _input(event: InputEvent) -> void:
 			var offset: Vector2 = event.position-press
 			stick = offset.normalized()*clampf((offset.length()-8.0)/52.0,0.0,1.0)
 		elif event is InputEventScreenTouch and event.index==touch_id and (not event.pressed or event.canceled):
-			stop()
+			stop_walk()
 		return
 	if event.device==InputEvent.DEVICE_ID_EMULATION:
 		return
@@ -308,14 +613,10 @@ func build_market() -> void:
 	for i in 4:
 		label(market,Rect2([12,124,206,502][i],55,[112,82,82,220][i],30),
 			["Producto","Precio","Carga","Mejor venta"][i],14,MUTED)
-	for i in Trade.GOODS.size():
+	for i in 4:
 		var y := 95+i*48
-		var best := 0
-		for town in Trade.TOWNS.size():
-			if Trade.PRICES[town][i] > Trade.PRICES[best][i]:
-				best = town
 		var item := label(market,Rect2(12,y,112,36),Trade.GOODS[i])
-		var sale := label(market,Rect2(502,y,220,36),"%s  ·  %d" % [Trade.TOWNS[best],Trade.PRICES[best][i]],16,GOLD)
+		var sale := label(market,Rect2(502,y,220,36),"",16,GOLD)
 		rows.append({
 			"name": item, "best": sale,
 			"price": label(market,Rect2(124,y,82,36),""),
@@ -323,25 +624,37 @@ func build_market() -> void:
 			"buy": button(market,Rect2(288,y,100,36),"Comprar",exchange.bind(i,true)),
 			"sell": button(market,Rect2(398,y,100,36),"Vender",exchange.bind(i,false))
 		})
-	note = label(market,Rect2(0,289,730,39),"",15,MUTED)
+	next_page = button(market,Rect2(0,8,117,46),"Más  1/2",flip_page)
+	shop = button(market,Rect2(0,0,135,46),"Tienda",open_profile)
+	note = label(market,Rect2(0,289,300,42),"",14,MUTED)
 	passage = button(market,Rect2(40,345,322,42),"",sail)
 	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
 
 
 func refresh() -> void:
-	money.get_parent().visible = not route_map.visible
+	dirty = true
+	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
-	money.text = "%d / 500 oro" % game.gold
+	money.text = "%d oro" % game.gold
 	cargo.text = "Carga %d / %d" % [game.cargo(),Trade.CAPACITY]
-	victory.visible = game.gold>=Trade.GOAL and sailing<=0
+	victory.visible = game.gold>=Trade.GOAL and not game.milestone and sailing<=0
 	if victory.visible:
+		profile.hide()
 		market.hide()
 		stop()
 	last_town = game.town()
+	if last_town>=0:
+		checkpoint = last_town
+	attack_button.visible = not paused()
+	player_button.visible = not paused()
+	message.visible = not paused()
+	update_player()
+	if profile.visible:
+		update_profile()
 	action.visible = not paused() and last_town>=0
 	region.visible = not paused()
-	region.text = Trade.TOWNS[last_town] if last_town>=0 else "Tierras del valle"
+	region.text = Trade.TOWNS[last_town] if last_town>=0 else ("Camino seguro" if not combat.wilderness(game.pos) else "Tierras salvajes")
 	toggle.visible = not paused()
 	mission.visible = not paused() and game.delivered<Trade.JOBS.size()
 	if mission.visible:
@@ -349,23 +662,32 @@ func refresh() -> void:
 		var ready_to_deliver: bool = last_town==job[0] and game.bag[job[1]]>=job[2]
 		mission.text = ("Entregar   " if ready_to_deliver else "")+"%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
 	hint.visible = not paused()
-	hint.text = "Arrastra en la mitad izquierda para caminar" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Clic para caminar   ·   M mapa"
+	hint.text = "Izquierda para andar   ·   Mantén ATACAR" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
 	feedback = 5
+	if not storage_warning.is_empty():
+		hint.text = storage_warning
+		feedback = -1
 	if not market.visible:
 		action.text = "Mercado de "+Trade.TOWNS[last_town] if last_town>=0 else ""
 		return
-	heading.text = "Mercado de " + Trade.TOWNS[last_town]
+	heading.text = "%s   ·   %d oro   ·   %d/12" % [Trade.TOWNS[last_town],game.gold,game.cargo()]
+	next_page.text = "Más   %d/2" % (page+1)
 	for i in rows.size():
-		rows[i].price.text = str(Trade.PRICES[last_town][i]) + (" oro" if portrait else "")
-		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[i])
-		rows[i].buy.disabled = not game.allowed(i,true)
-		rows[i].sell.disabled = not game.allowed(i,false)
-	passage.visible = last_town >= 3
+		var index := page*4+i
+		var best := 0
+		for town in Trade.TOWNS.size():
+			if Trade.PRICES[town][index] > Trade.PRICES[best][index]:
+				best = town
+		rows[i].name.text = Trade.GOODS[index]
+		rows[i].best.text = "%s  ·  %d" % [Trade.TOWNS[best],Trade.PRICES[best][index]]
+		rows[i].price.text = str(Trade.PRICES[last_town][index]) + (" oro" if portrait else "")
+		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[index])
+		rows[i].buy.disabled = not game.allowed(index,true)
+		rows[i].sell.disabled = not game.allowed(index,false)
+	passage.visible = last_town in [3,4]
 	passage.disabled = not game.can_sail()
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
-	note.text = "Se reservan 10 de oro para volver. Necesitas 20 para ir a la isla." if passage.visible else "Compra aquí y lleva la mercancía a otra población para venderla."
-	if portrait:
-		note.text = "Reserva 10 de oro para volver de la isla." if passage.visible else "A la derecha verás el mejor precio de venta."
+	note.text = "Reserva 10 de oro para volver." if passage.visible else "A la derecha, el mejor precio de venta."
 
 
 func restart() -> void:
@@ -373,17 +695,23 @@ func restart() -> void:
 	game = Trade.new()
 	game.obstacles = previous
 	$Mapa.model = game
+	checkpoint = 0
+	combat.reset()
+	message.text = ""
 	for chest in $Mapa.discoveries:
 		chest.show()
 	refresh()
+	if autosave:
+		save_progress()
 
 func close() -> void:
+	profile.hide()
 	market.hide()
 	route_map.hide()
 	refresh()
 
 func exchange(item: int, buy: bool) -> void:
-	game.trade(item,buy)
+	game.trade(item+page*4,buy)
 	refresh()
 
 func sail() -> void:
@@ -411,11 +739,18 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	match event.keycode:
 		KEY_ESCAPE: close()
 		KEY_M: show_map()
+		KEY_I: open_profile()
+		KEY_SPACE:
+			if not paused(): combat.attack()
 		KEY_E:
 			if market.visible: close()
 			else: open_market()
 
 func _physics_process(delta: float) -> void:
+	if autosave:
+		save_interval += delta
+		if save_interval>=2.0 and dirty:
+			save_progress()
 	if sailing>0:
 		voyage(delta)
 		return
@@ -425,6 +760,7 @@ func _physics_process(delta: float) -> void:
 	feedback -= delta
 	if feedback<0 and feedback+delta>=0:
 		hint.text = ""
+		message.text = ""
 	var dir := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	dir.x += int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
 	dir.y += int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
@@ -444,11 +780,17 @@ func _physics_process(delta: float) -> void:
 	var start := game.pos
 	game.walk(dir,delta)
 	var velocity := (game.pos-start)/delta
+	if start!=game.pos:
+		dirty = true
 	if velocity.length()<0.01 and not path.is_empty():
-		stop()
+		stop_walk()
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	hero.pose(delta,velocity)
 	camera()
+	combat.tick(delta)
+	update_player()
+	if game.town()<0:
+		region.text = "Tierras salvajes" if combat.wilderness(game.pos) else "Camino seguro"
 	for chest in $Mapa.discoveries:
 		if chest.visible and hero.position.distance_squared_to(chest.position)<2.25:
 			chest.hide()

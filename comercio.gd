@@ -1,20 +1,30 @@
 extends RefCounted
 
-const TOWNS := ["Trigales", "Pinar", "Villalba", "Puerto Sol", "Isla Sal"]
-const POINTS := [Vector2(-56,28),Vector2(-56,-46),Vector2(24,28),Vector2(24,-46),Vector2(98,-46)]
-const GOODS := ["Trigo", "Madera", "Tela", "Sal"]
-const PRICES := [[4,12,16,14], [10,5,14,12], [9,13,7,15], [8,10,17,9], [13,14,19,4]]
+const TOWNS := ["Trigales","Pinar","Villalba","Puerto Sol","Isla Sal","Fragua","Colmenar","Viñedos","Cantera","Caleta"]
+const POINTS := [Vector2(-56,28),Vector2(-56,-46),Vector2(24,28),Vector2(24,-46),Vector2(98,-46),
+	Vector2(-136,-46),Vector2(-136,28),Vector2(-136,102),Vector2(-56,102),Vector2(24,102)]
+const GOODS := ["Trigo","Madera","Tela","Sal","Hierro","Miel","Vino","Pescado"]
+const PRICES := [
+	[4,12,16,14,18,11,15,12],[10,5,14,12,20,16,19,18],[9,13,7,15,16,14,16,13],
+	[8,10,17,9,23,17,22,6],[13,14,19,4,26,18,21,8],[12,8,13,16,6,14,17,20],
+	[7,11,15,11,15,4,14,16],[9,16,18,13,19,11,5,17],[11,17,13,17,9,19,13,19],
+	[12,15,16,10,22,13,18,3]]
 const CAPACITY := 12
 const GOAL := 500
 const FARE := 10
 
 var gold := 100
-var bag: Array[int] = [0,0,0,0]
+var bag: Array[int] = [0,0,0,0,0,0,0,0]
+var rpg := preload("res://aventura.gd").new()
+var milestone := false
 var pos: Vector2 = POINTS[0]
 var island := false
 
 func cargo() -> int:
-	return bag[0] + bag[1] + bag[2] + bag[3]
+	var total := 0
+	for quantity in bag:
+		total += quantity
+	return total
 
 func town() -> int:
 	for i in POINTS.size():
@@ -25,11 +35,12 @@ func town() -> int:
 func on_land(p: Vector2) -> bool:
 	if island:
 		return p.distance_to(POINTS[4]) < 22
-	return p.x >= -101 and p.x <= 41 and absf(p.y)<=85
+	return p.x >= -175 and p.x <= 41 and p.y>=-85 and p.y<=139
 
 var obstacles := {}
 var delivered := 0
-const JOBS := [[1,0,4,36],[2,1,6,56],[3,2,6,60],[4,0,5,85],[0,3,7,90]]
+const JOBS := [[1,0,4,36],[2,1,6,56],[3,2,6,60],[4,0,5,85],[0,3,7,90],
+	[8,5,4,56],[9,4,5,65],[7,7,6,70],[5,6,7,85],[6,4,6,60]]
 
 func deliver() -> int:
 	if delivered >= JOBS.size():
@@ -58,7 +69,7 @@ func walk(direction: Vector2, delta: float) -> void:
 
 func allowed(item: int, buy: bool) -> bool:
 	var place := town()
-	if place < 0 or gold >= GOAL or item < 0 or item >= bag.size():
+	if place < 0 or item < 0 or item >= bag.size():
 		return false
 	if not buy:
 		return bag[item] > 0
@@ -73,7 +84,7 @@ func trade(item: int, buy: bool) -> bool:
 	return true
 
 func can_sail() -> bool:
-	return town() == (4 if island else 3) and gold >= (FARE if island else FARE*2) and gold < GOAL
+	return town() == (4 if island else 3) and gold >= (FARE if island else FARE*2)
 
 func sail() -> bool:
 	if not can_sail():

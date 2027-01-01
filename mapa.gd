@@ -5,7 +5,7 @@ const TIMBER := "aa6535"
 const ROAD := "e7b879"
 const GRASS := "8eaf50"
 const ROOFS := ["b64728","335565","8b3941","297372","ce6337"]
-const LINKS := [[0,1],[0,2],[1,3],[2,3]]
+const LINKS := [[0,1],[0,2],[1,3],[2,3],[5,1],[6,0],[5,6],[6,7],[7,8],[0,8],[8,9],[2,9]]
 var batches := {}
 var surfaces := {}
 const MATERIALS := [
@@ -193,13 +193,13 @@ func build(state) -> void:
 	model = state
 	rng.seed = 123456
 	box(Vector3(0,-1.23,0),Vector3(520,1.6,520),"328da5")
-	box(Vector3(-30,-0.54,0),Vector3(144,1.08,172),GRASS)
-	box(Vector3(-30,-0.56,0),Vector3(147,0.85,175),"f4cb85")
+	box(Vector3(-67,-0.54,27),Vector3(218,1.08,226),GRASS)
+	box(Vector3(-67,-0.56,27),Vector3(221,0.85,229),"f4cb85")
 	drum(Vector3(98,-0.65,-46),51,1.28,"efcb81")
 	drum(Vector3(98,-0.49,-46),48,1,GRASS)
 	for i in 1250:
 		var x := rng.randf_range(42.4,130)
-		var z := rng.randf_range(-90,90)
+		var z := rng.randf_range(-90,145)
 		box(Vector3(x,-0.42,z),Vector3(rng.randf_range(0.4,2.6),0.025,0.09),"76c7cc")
 	for link in LINKS:
 		var a: Vector2 = Trade.POINTS[link[0]]
@@ -210,14 +210,33 @@ func build(state) -> void:
 		for j in 110:
 			var spot := a.lerp(b,rng.randf())+a.direction_to(b).orthogonal()*rng.randf_range(-1.65,1.65)
 			oval(Vector3(spot.x,0.031,spot.y),rng.randf_range(0.12,0.53),0.023,0.24,"d49f62")
-	for i in 5:
+	for i in Trade.POINTS.size():
 		var origin: Vector2 = Trade.POINTS[i]
 		var p := Vector3(origin.x,0,origin.y)
 		drum(p+Vector3.UP*0.016,12,0.043,ROAD)
-		cottage(p+Vector3(-5,0,-5),ROOFS[i])
+		cottage(p+Vector3(-5,0,-5),ROOFS[i%5])
 		cottage(p+Vector3(5,0,-6),ROOFS[(i+2)%5])
 		cottage(p+Vector3(-7,0,6),ROOFS[(i+1)%5])
-		stall(p+Vector3(-3.65,0,1.7),ROOFS[i])
+		stall(p+Vector3(-3.65,0,1.7),ROOFS[i%5])
+		if i in [5,8]:
+			for j in 17:
+				var rock := p+Vector3(6+j%5,0,4+floori(j/5.0))
+				oval(rock,1.4,1.1+sin(j)*0.55,1.3,"6d7077" if i==5 else "b6a387")
+				block(rock,1.4,1.4)
+		if i in [6,7]:
+			for j in 12:
+				var field := p+Vector3(5+(j%4)*1.6,0,6+floori(j/4.0)*1.6)
+				if i==6:
+					drum(field+Vector3.UP*0.43,0.95,0.88,"efb041")
+					cone(field+Vector3.UP*1.08,1.1,0.58,"b97738")
+				else:
+					box(field+Vector3.UP*0.65,Vector3(0.75,1.2,1.6),"50743a")
+					oval(field+Vector3(0.4,0.93,0.4),0.38,0.56,0.38,"733d75")
+				block(field,1,1)
+		if i==9:
+			box(p+Vector3(11,0.06,0),Vector3(24,0.1,3),TIMBER)
+			for j in 4:
+				box(p+Vector3(18,0.24,2.1+j*1.5),Vector3(3.4,0.8,1.2),WOOD)
 		if i==1 or i==4:
 			for j in 9:
 				tree(p+Vector3(10+j%3*2.7,0,5+floori(j/3.0)*2.5),4.4+j%4)
@@ -241,13 +260,13 @@ func build(state) -> void:
 				for k in 20:
 					var ear := p+Vector3(4+j*0.48,rng.randf_range(0.48,0.65),4.4+k*0.269)
 					cone(ear,0.19,0.48,"ffd765")
-		if i>=3:
+		if i in [3,4]:
 			box(p+Vector3(11 if i==3 else -15,0.064,0),Vector3(22 if i==3 else 30,0.1,3),TIMBER)
-	for i in 1500:
-		var p := Vector2(rng.randf_range(-101,40),rng.randf_range(-84,84))
+	for i in 2700:
+		var p := Vector2(rng.randf_range(-174,40),rng.randf_range(-84,138))
 		if CACHE.any(func(location): return p.distance_to(location)<2.5):
 			continue
-		var gap := minf(minf(absf(p.x+56),absf(p.x-24)),minf(absf(p.y+46),absf(p.y-28)))
+		var gap := clearance(p)
 		if gap<3:
 			continue
 		var point := Vector3(p.x,0,p.y)
@@ -256,10 +275,10 @@ func build(state) -> void:
 		elif gap>11 and i%8==0:
 			oval(point,1.8,1.7,1.6,"858678")
 			block(point,2.2,2)
-	for i in 6300:
-		var x := rng.randf_range(-101,41)
-		var z := rng.randf_range(-85,85)
-		if minf(minf(absf(x+56),absf(x-24)),minf(absf(z+46),absf(z-28)))>1.8:
+	for i in 10500:
+		var x := rng.randf_range(-175,41)
+		var z := rng.randf_range(-85,139)
+		if clearance(Vector2(x,z))>1.8:
 			var p := Vector3(x,0,z)
 			oval(p,1.18,0.027,0.87,"98b74d" if i%2 else "82a346")
 			if i%2==0:
@@ -269,7 +288,7 @@ func build(state) -> void:
 					oval(p+Vector3.UP*0.26,0.16,0.12,0.16,"ffdb69" if i%4 else "fff7ce")
 	for i in 95:
 		var a := TAU*i/95
-		var p := Vector3(-30+cos(a)*123,0,sin(a)*130)
+		var p := Vector3(-67+cos(a)*182,0,27+sin(a)*182)
 		if p.x<48:
 			cone(p,34,rng.randf_range(25,63),"657c64")
 	hull = Node3D.new()
@@ -299,6 +318,9 @@ func build(state) -> void:
 		add_child(walker)
 		travelers.append(walker)
 	flush()
+
+static func clearance(p: Vector2) -> float:
+	return minf(absf(fposmod(p.x+16,80)-40),absf(fposmod(p.y+9,74)-37))
 
 func _process(delta: float) -> void:
 	clock += delta

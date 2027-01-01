@@ -4,8 +4,8 @@ const Trade = preload("res://comercio.gd")
 const SEA := Color("32727b")
 const INK := Color("243d38")
 const PAPER := Color("ffedc5")
-const CENTER := Vector2(214,174)
-const SCALE := 1.86
+const CENTER := Vector2(259,138)
+const SCALE := 1.36
 var world
 var rng := RandomNumberGenerator.new()
 var dot := Node2D.new()
@@ -22,6 +22,7 @@ func setup(scene) -> void:
 
 func sync() -> void:
 	dot.position = chart(world.game.pos)
+	queue_redraw()
 	set_process(is_visible_in_tree())
 
 func _process(_delta: float) -> void:
@@ -35,18 +36,25 @@ func draw_player() -> void:
 	dot.draw_circle(Vector2.ZERO,6.6,Color.WHITE)
 	dot.draw_circle(Vector2.ZERO,4.7,Color("ed322b"))
 
+func visible_enemy(enemy: Dictionary) -> bool:
+	var p := chart(enemy.pos)
+	return enemy.sleep<=0 and not Trade.POINTS.any(func(t): return absf(chart(t).x-p.x)<49 and absf(chart(t).y-p.y-26)<17)
+
 func _gui_input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
+	if event is InputEventMouseButton and not event.pressed and event.button_index==MOUSE_BUTTON_LEFT:
 		accept_event()
+		for enemy in world.combat.camps:
+			if visible_enemy(enemy) and event.position.distance_to(chart(enemy.pos))<9:
+				world.hunt.call_deferred(enemy.pos)
+				return
 		for i in Trade.POINTS.size():
 			var d: Vector2 = event.position-chart(Trade.POINTS[i])
 			if d.length()<18 or (absf(d.x)<52 and absf(d.y+25)<15):
-				world.travel(i)
+				world.travel.call_deferred(i)
 				return
 		var goal: Vector2 = (event.position-CENTER)/SCALE
 		if world.game.clear(goal):
-			world.close()
-			world.go(goal)
+			world.hunt.call_deferred(goal)
 
 func pine(p: Vector2) -> void:
 	draw_line(p,p+Vector2(0,-6),INK,1.4)
@@ -59,7 +67,7 @@ func _draw() -> void:
 	for i in 450:
 		var p := Vector2(rng.randf_range(0,size.x-10),rng.randf_range(0,size.y))
 		draw_line(p,p+Vector2(8,0),Color("569599"),1)
-	var land := Rect2(chart(Vector2(-101,-85)),Vector2(142,170)*SCALE)
+	var land := Rect2(chart(Vector2(-175,-85)),Vector2(216,224)*SCALE)
 	var island := chart(Trade.POINTS[4])
 	for j in 4:
 		var grow: int = [11,7,3,0][j]
@@ -67,7 +75,7 @@ func _draw() -> void:
 		draw_rect(land.grow(grow),col)
 		draw_circle(island,22*SCALE+grow,col)
 	for i in 600:
-		var p := Vector2(rng.randf_range(-100,40),rng.randf_range(-84,84))
+		var p := Vector2(rng.randf_range(-174,40),rng.randf_range(-84,138))
 		draw_circle(chart(p),rng.randf_range(0.7,2.4),Color("b3b668"))
 	for cell in world.game.obstacles:
 		var loc := Vector2(cell)
@@ -90,7 +98,7 @@ func _draw() -> void:
 		for j in 4:
 			var a := chart(Trade.POINTS[i])+Vector2(7,10+j*3)
 			draw_line(a,a+Vector2(19,0),Color("c28c2d"),2)
-	for i in 5:
+	for i in Trade.POINTS.size():
 		var p := chart(Trade.POINTS[i])
 		draw_circle(p,11,INK)
 		draw_circle(p,9,Color("fff1bf"))
@@ -98,12 +106,18 @@ func _draw() -> void:
 		draw_colored_polygon(PackedVector2Array([p+Vector2(-7,0),p+Vector2(0,-7),p+Vector2(7,0)]),Color("9d5032"))
 		draw_rect(Rect2(p-Vector2(48,38),Vector2(96,24)),INK)
 		draw_string(ThemeDB.fallback_font,p+Vector2(-48,-21),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,96,15,PAPER)
+	for enemy in world.combat.camps:
+		if not visible_enemy(enemy):
+			continue
+		var p := chart(enemy.pos)
+		draw_circle(p,6.0,Color("55263c"))
+		draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*4,p+Vector2.DOWN*5,p+Vector2.LEFT*4]),Color("ffba64"))
 	var compass := Vector2(380,257)
 	draw_arc(compass,26,0,TAU,48,PAPER,1.5,true)
 	for j in 4:
 		var v := Vector2.UP.rotated(j*PI/2)
 		draw_colored_polygon(PackedVector2Array([compass+v*34,compass+v.orthogonal()*6,compass-v.orthogonal()*6]),Color("efab51") if j==0 else PAPER)
 	draw_string(ThemeDB.fallback_font,compass-Vector2(11,39),"N",HORIZONTAL_ALIGNMENT_CENTER,22,17,PAPER)
-	draw_line(Vector2(327,319),Vector2(420,319),PAPER,2)
+	draw_line(Vector2(339,319),Vector2(407,319),PAPER,2)
 	draw_string(ThemeDB.fallback_font,Vector2(327,338),"50 m",HORIZONTAL_ALIGNMENT_CENTER,93,13,PAPER)
 	draw_rect(Rect2(Vector2.ZERO,size),Color("edca8e"),false,2)

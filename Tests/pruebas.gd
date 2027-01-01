@@ -51,6 +51,7 @@ func run() -> void:
 	check(t.trade(3,true) and not t.trade(3,true),"Reserva de vuelta")
 	check(t.sail() and t.trade(3,false) and t.gold==9,"Vuelta")
 	var world = load("res://valle.tscn").instantiate()
+	world.autosave = false
 	root.add_child(world)
 	await process_frame
 	check(world.hero.rig.get_bone_count()==15 and world.hero.body.skin.get_bind_count()==15,"Esqueleto y piel")
@@ -122,8 +123,117 @@ func run() -> void:
 	check(world.victory.visible,"Victoria")
 	world.restart()
 	check(not world.victory.visible and world.game.gold == 100,"Reinicio")
+	await adventure(world)
 	print("Pruebas completadas. Fallos: ",failures)
 	quit(1 if failures else 0)
+
+func adventure(w) -> void:
+	check(Trade.TOWNS.size()==10 and Trade.GOODS.size()==8,"Mapa y economía")
+	for i in Trade.TOWNS.size():
+		check(Trade.PRICES[i].size()==8,"Precios en "+Trade.TOWNS[i])
+		if i!=4:
+			w.go(Trade.POINTS[i])
+			check(not w.path.is_empty(),"Destino accesible "+Trade.TOWNS[i])
+		w.stop()
+	w.open_market()
+	w.flip_page()
+	w.rows[0].buy.pressed.emit()
+	check(w.game.bag[4]==1 and w.game.gold==82,"Compra de hierro")
+	w.rows[0].sell.pressed.emit()
+	w.close()
+	var a = w.game.rpg
+	var battle = w.combat
+	check(battle.camps.size()>=26,"Campamentos")
+	var wolf: Dictionary = battle.camps[0]
+	w.show_map()
+	var tap := InputEventMouseButton.new()
+	tap.position = w.chart.get_global_position()+w.chart.chart(wolf.pos)
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	root.push_input(tap,true)
+	tap.pressed = false
+	root.push_input(tap,true)
+	await process_frame
+	for i in 200:
+		w._physics_process(1.0/60)
+	check(w.game.pos.distance_to(wolf.pos)<3.0,"Ir a la caza desde el mapa")
+	w.restart()
+	a = w.game.rpg
+	for camp in battle.camps:
+		check(battle.wilderness(camp.base),"Aparición fuera de caminos")
+	for pair in w.get_node("Mapa").LINKS:
+		check(not battle.wilderness(Trade.POINTS[pair[0]].lerp(Trade.POINTS[pair[1]],0.5)),"Camino seguro")
+	for index in [0,1]:
+		for i in 35:
+			w._physics_process(1.0/60)
+		var foe: Dictionary = battle.camps[index]
+		w.game.pos = foe.base+Vector2(-1,0)
+		if not w.game.clear(w.game.pos):
+			w.game.pos = foe.base
+		w.refresh()
+		w._physics_process(0.05)
+		var left := InputEventScreenTouch.new()
+		left.index = 0
+		left.position = Vector2(100,300)
+		left.pressed = true
+		w._unhandled_input(left)
+		var right := InputEventScreenTouch.new()
+		right.index = 1
+		right.pressed = true
+		right.position = w.attack_button.get_global_rect().get_center()
+		w._input(right)
+		check(w.touch_id==0 and battle.held,"Dos dedos")
+		left.pressed = false
+		w._input(left)
+		check(w.touch_id<0 and battle.held,"Soltar solo el joystick")
+		left.pressed = true
+		w._unhandled_input(left)
+		check(w.touch_id==0 and battle.held,"Recuperar joystick sin interrumpir ataque")
+		var now: int = foe.hp
+		battle.attack()
+		check(foe.hp==now and now<foe.max,"Daño y espera entre golpes")
+		if index==0:
+			await capture("combate")
+		for i in 145:
+			w._physics_process(1.0/60)
+		right.pressed = false
+		w._input(right)
+		check(w.touch_id==0 and not battle.held and foe.sleep>0,"Ataque sostenido y derrota")
+		left.pressed = false
+		w._input(left)
+	check(a.level==2 and a.kills==2 and a.price()==32,"Nivel y botín")
+	check(a.sell(w.game)==0 and not a.can_upgrade(w.game,0),"Sin comercio en campo")
+	w.game.pos = Trade.POINTS[6]
+	w.refresh()
+	w.open_market()
+	w.shop.pressed.emit()
+	await capture("tienda")
+	w.sell_loot.pressed.emit()
+	check(w.game.gold==132 and a.price()==0,"Venta de botín")
+	w.shop_buttons[0].pressed.emit()
+	w.shop_buttons[1].pressed.emit()
+	check(w.game.gold==7 and a.power()==17 and a.defense()==4,"Arma y protección")
+	w.cycle_gear(0)
+	check(a.power()==12,"Cambio de arma")
+	w.close()
+	w.game.pos = battle.camps[2].base
+	a.hp = 1
+	for i in 80:
+		w._physics_process(1.0/60)
+	check(w.game.town()==6 and a.hp==a.max_hp(),"Rescate tras derrota")
+	w.game.gold = 501
+	w.refresh()
+	w.continue_game()
+	check(not w.paused() and w.game.allowed(0,true),"Seguir tras 500 de oro")
+	var saved = bytes_to_var(var_to_bytes(w.snapshot()))
+	w.restart()
+	w.restore(saved)
+	w.refresh()
+	check(w.game.rpg.level==2 and w.game.gold==501 and w.game.rpg.owned[1]==1 and w.game.town()==6,"Recuperar progreso")
+	var wire: String = w.encode_progress()
+	w.restart()
+	check(w.decode_progress(wire) and w.game.rpg.level==2 and w.game.rpg.owned[1]==1 and w.game.gold==501,"Estado JSON en la nube")
+	check(not w.decode_progress('{"format":2}'),"No sobrescribir partidas de versiones futuras")
 
 func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless":
