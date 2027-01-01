@@ -1,4 +1,9 @@
 [
+ {"version":"0.17.1","fecha":"2027-01-02","titulo":"Arreglos","puntos":[
+  "Ya no te quedas atrapado al fundar la ciudad ni al cargar junto a un cartel.",
+  "La muralla vacía las guaridas que quedan dentro de la zona segura.",
+  "El mapa ya no te lleva a parcelas ocultas.",
+  "El humo sale de cada casa de tu ciudad, no siempre de la misma."]},
  {"version":"0.17.0","fecha":"2027-01-02","titulo":"Un mundo vivo","puntos":[
   "Monstruos nuevos con esqueleto: andan, atacan y caen al morir.",
   "El mar refleja el barco, el muelle y la costa.",
