@@ -1,218 +1,243 @@
-<!DOCTYPE html>
-<html lang="en">
-	<head>
-		<meta charset="utf-8">
-		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
-		<title>Wind of Trade</title>
-		<style>
-html, body, #canvas {
-	margin: 0;
-	padding: 0;
-	border: 0;
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10292e">
+<title>Wind of Trade</title>
+<style>
+*{box-sizing:border-box}
+body{overscroll-behavior:none;margin:0;color:#fff4d8;background:#10292e;font:16px system-ui}
+canvas{display:block;position:fixed;inset:0;outline:none;touch-action:none}
+main,#status{position:fixed;inset:0;overflow:auto;background:radial-gradient(ellipse at 50% 70%,#1d4546,#10292e 67%);padding: max(16px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
+#status{display:grid;place-content:center;background:#10292e}
+#status img{width:min(96vw,840px);height:65vh;object-fit:contain}
+progress{width:min(64vw,320px);height:7px;accent-color:#efbc65;margin:auto}
+form{width:min(100%,372px);margin:auto}
+.logo{display:block;margin:0 auto;width:100%;height:clamp(97px,26dvh,210px);object-fit:contain}
+nav{display:flex;gap:4px;padding:4px;border:1px solid #47716c;border-radius:12px;background:#10272b}
+button,input{font:inherit}
+button,.file{cursor:pointer;min-height:46px;color:#c5dcd5;border:0;background:transparent;border-radius:8px;font-weight:600}
+nav button{flex:1}
+nav .selected{background:#346b62;color:white}
+.field{display:block;margin:17px 0 6px;font-size:15px}
+.field input{display:block;width:100%;height:49px;padding:10px 12px;color:#fff;background:#10272b;border:1px solid #5b807b;border-radius:8px;margin-top:6px;font-size:17px}
+input:focus{outline:2px solid #efbc65}
+.remember{display:flex;align-items:center;gap:10px;margin:17px 0}
+input[type=checkbox]{width:21px;height:21px;margin:0;accent-color:#efbc65}
+#submit{width:100%;background:#efbc65;color:#10292e;font-size:17px}
+button:disabled{opacity:.6}
+#notice{color:#ffb497;text-align:center;margin:10px 0}
+.file{display:grid;place-items:center;color:#ffda8b;font-size:15px}
+small{display:block;font-size:14px;line-height:1.45;text-align:center;color:#c4d6cf}
+[hidden]{display:none!important}
+#warning{position:fixed;bottom:2px;left:2px;background:#7f2e21;padding:6px}
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="status" hidden><img alt="Wind of Trade" src="index.png"><progress></progress></div>
+<main>
+<form id="account">
+<img class="logo" alt="Wind of Trade" src="index.png">
+<nav><button type="button" id="create" class="selected">Crear cuenta</button><button type="button" id="login">Iniciar sesión</button></nav>
+<label class="field">Nombre<input name="username" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="28" required></label>
+<label class="field">Contraseña<input name="password" type="password" autocomplete="new-password" maxlength="128" minlength="8" placeholder="Mínimo 8 caracteres" required></label>
+<label class="remember"><input type="checkbox" name="remember">Recordarme en este dispositivo</label>
+<button id="submit">Crear cuenta y jugar</button>
+<p id="notice" role="alert"></p>
+<small>Tu partida se guarda en la nube. Usa una contraseña exclusiva y guárdala. Sin correo no hay recuperación automática.</small>
+</form>
+</main>
+<div id="warning" hidden role="alert"></div>
+<script src="index.js"></script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const account=$('account'), notice=$('notice'), warning=$('warning')
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":601848,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
+const server={url:'',publishableKey:''}
+let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
+let pendingKey, cachedToken=''
+const rememberKey='windoftrade:remember'
+const sessionKey='windoftrade:auth'
+function warn(text){warning.textContent=text;warning.hidden=!text}
+function mode(value){
+ create=value
+ $('create').classList.toggle('selected',create)
+ $('login').classList.toggle('selected',!create)
+ $('submit').textContent=create?'Crear cuenta y jugar':'Entrar al valle'
+ account.elements.password.autocomplete=create?'new-password':'current-password'
+ notice.textContent=''
+}
+$('create').onclick=()=>mode(true)
+$('login').onclick=()=>mode(false)
+function connect(remember){
+ const storage=remember?localStorage:sessionStorage
+ client=window.supabase.createClient(server.url,server.publishableKey,{
+   auth:{storage,storageKey:sessionKey,persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}
+ })
+ client.auth.onAuthStateChange((event,session)=>{
+  cachedToken=session?.access_token||''
+  if(launched&&(!session||session.user.id!==owner)){
+   conflict=true
+   warn('La sesión ha cambiado. Recarga para acceder a tu partida.')
+  }
+ })
+}
+async function cloudLoad(session){
+ owner=session.user.id
+ cachedToken=session.access_token
+ pendingKey='windoftrade:pending:'+owner
+ const {data,error}=await client.from('wind_saves').select('revision,state').eq('player',owner).maybeSingle()
+ if(error)throw error
+ revision=data?.revision||0
+ latest=data?JSON.stringify(data.state):''
+ desired=latest
+ const pending=JSON.parse(localStorage.getItem(pendingKey)||'null')
+ if(pending&&pending.base===revision){
+  desired=pending.state
+  void flush()
+ }
+}
+function write(state){
+ if(!owner||conflict||state===desired)return
+ desired=state
+ try{localStorage.setItem(pendingKey,JSON.stringify({state,base:revision}))}catch{}
+ void flush()
+}
+async function flush(){
+ if(sending||desired===latest||conflict||!owner)return
+ sending=true
+ const text=desired
+ const row={state:JSON.parse(text),revision:revision+1}
+ try{
+  const table=client.from('wind_saves')
+  const query=revision?table.update(row).eq('player',owner).eq('revision',revision):table.insert({...row,player:owner})
+  const {data,error}=await query.select('revision').maybeSingle()
+  if(error&&error.code!=='23505')throw error
+  if(!data){
+   conflict=true
+   warn('Hay una partida más reciente. Recarga para continuar con ella.')
+   return
+  }
+  revision=data.revision
+  latest=text
+  if(desired===latest)localStorage.removeItem(pendingKey)
+  else localStorage.setItem(pendingKey,JSON.stringify({state:desired,base:revision}))
+  warn('')
+ }catch{
+  warn('Guardado pendiente. Se volverá a intentar al conectar.')
+  clearTimeout(retry)
+  retry=setTimeout(flush,4500)
+  return
+ }finally{sending=false}
+ if(desired!==latest)void flush()
+}
+window.addEventListener('online',flush)
+function lastSave(){
+ if(!owner||!cachedToken||!desired||desired===latest||conflict||sending)return
+ const path='/rest/v1/wind_saves'+(revision?'?player=eq.'+owner+'&revision=eq.'+revision:'')
+ const row={revision:revision+1,state:JSON.parse(desired)}
+ if(!revision)row.player=owner
+ fetch(server.url+path,{method:revision?'PATCH':'POST',keepalive:true,body:JSON.stringify(row),
+  headers:{'Content-Type':'application/json',apikey:server.publishableKey,Authorization:'Bearer '+cachedToken}}).catch(()=>{})
+}
+window.addEventListener('pagehide',lastSave)
+window.windSave={
+ read(){return desired},
+ write,
+ user(){return owner||''},
+ status(){return conflict?'Conflicto':sending||latest!==desired?'Pendiente':'En la nube'},
+ async logout(){
+  if(!conflict){
+   await flush()
+   for(let i=0;sending&&i<60;i++)await new Promise(r=>setTimeout(r,100))
+   if(sending||desired!==latest){warn('Guarda la partida antes de cerrar sesión.');return}
+  }
+  try{await client.auth.signOut({scope:'local'})}finally{
+   localStorage.removeItem(rememberKey)
+   localStorage.removeItem(sessionKey)
+   sessionStorage.removeItem(sessionKey)
+   location.reload()
+  }
+ }
+}
+async function start(){
+ if(launched)return
+ launched=true
+ account.elements.password.value=''
+ document.querySelector('main').hidden=true
+ $('status').hidden=false
+ try{
+  const engine=new Engine(config)
+  await engine.startGame({onProgress:(now,total)=>{if(total)document.querySelector('progress').value=now/total}})
+  $('status').hidden=true
+  $('canvas').focus()
+ }catch(err){warn('No se pudo cargar el juego. Vuelve a abrir la página.');console.error(err)}
 }
 
-body {
-	color: white;
-	background-color: black;
-	overflow: hidden;
-	touch-action: none;
+account.onsubmit=async event=>{
+ event.preventDefault()
+ if($('submit').disabled||launched)return
+ const name=account.elements.username.value.normalize('NFKC').trim().toLowerCase()
+ if(!/^[a-z0-9_]{3,24}$/.test(name)){
+  notice.textContent='Nombre de 3 a 24 letras sin tildes, números o guion bajo.'
+  return
+ }
+ const remember=account.elements.remember.checked
+ $('submit').disabled=true
+ const registering=create
+ try{
+  if(client)client.auth.stopAutoRefresh()
+  connect(remember)
+  const credentials={email:name+'@players.windoftrade.example.com',password:account.elements.password.value}
+  const {data,error}=registering?await client.auth.signUp(credentials):await client.auth.signInWithPassword(credentials)
+  if(error){
+    notice.textContent=error.status===429?'Demasiados intentos. Espera un momento.':registering?'No se pudo crear la cuenta. Prueba otro nombre o inicia sesión.':'No se pudo iniciar sesión. Revisa el nombre y la contraseña.'
+    return
+  }
+  if(!data.session){notice.textContent='No se ha podido activar la cuenta. Revisa la configuración del servicio.';return}
+  if(remember){
+   localStorage.setItem(rememberKey,'yes')
+   sessionStorage.removeItem(sessionKey)
+  }else{
+   localStorage.removeItem(rememberKey)
+   localStorage.removeItem(sessionKey)
+  }
+  await cloudLoad(data.session)
+  await start()
+ }catch{
+  notice.textContent='No se pudo acceder a tu partida. Comprueba la conexión e inténtalo otra vez.'
+ }finally{$('submit').disabled=false}
 }
-
-#canvas {
-	display: block;
+async function init(){
+ if(!server.url||!server.publishableKey){
+  window.windSave=null
+  await start()
+  return
+ }
+ $('submit').disabled=true
+ try{
+  const lib=document.createElement('script')
+  lib.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js'
+  lib.integrity='sha384-8iyj9fdzaHyaEbnrpV+/XO7DfQDpyCLUCXjvf8ZUSCdo2V6Tl2aFEkgp+PKsaN+p'
+  lib.crossOrigin='anonymous'
+  await new Promise((ok,fail)=>{lib.onload=ok;lib.onerror=fail;document.head.appendChild(lib)})
+  const remember=localStorage.getItem(rememberKey)==='yes'
+  if(remember||sessionStorage.getItem(sessionKey)){
+   mode(false)
+   connect(remember)
+   const {data}=await client.auth.getSession()
+   if(data.session){
+    await cloudLoad(data.session)
+    await start()
+   }
+  }
+  $('submit').disabled=false
+ }catch{notice.textContent='No se pudo conectar. Recarga la página para volver a intentar.'}
 }
-
-#canvas:focus {
-	outline: none;
-}
-
-#status, #status-splash, #status-progress {
-	position: absolute;
-	left: 0;
-	right: 0;
-}
-
-#status, #status-splash {
-	top: 0;
-	bottom: 0;
-}
-
-#status {
-	background-color: #10292e;
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	align-items: center;
-	visibility: hidden;
-}
-
-#status-splash {
-	max-height: 100%;
-	max-width: 100%;
-	margin: auto;
-}
-
-#status-splash.show-image--false {
-	display: none;
-}
-
-#status-splash.fullsize--true {
-	height: 100%;
-	width: 100%;
-	object-fit: contain;
-}
-
-#status-splash.use-filter--false {
-	image-rendering: pixelated;
-}
-
-#status-progress, #status-notice {
-	display: none;
-}
-
-#status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
-}
-
-#status-notice {
-	background-color: #5b3943;
-	border-radius: 0.5rem;
-	border: 1px solid #9b3943;
-	color: #e0e0e0;
-	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
-	line-height: 1.3;
-	margin: 0 2rem;
-	overflow: hidden;
-	padding: 1rem;
-	text-align: center;
-	z-index: 1;
-}
-		</style>
-		<style>canvas{touch-action:none}body{overscroll-behavior:none}body,#status{background:#10292e}#status-splash.fullsize--true{width:min(96vw,840px);height:72vh}#status-progress{bottom:11%;width:min(50%,320px);height:6px;accent-color:#efbc65}</style>
-	</head>
-	<body>
-		<canvas id="canvas">
-			Your browser does not support the canvas tag.
-		</canvas>
-
-		<noscript>
-			Your browser does not support JavaScript.
-		</noscript>
-
-		<div id="status">
-			<img id="status-splash" class="show-image--true fullsize--true use-filter--true" src="index.png" alt="">
-			<progress id="status-progress"></progress>
-			<div id="status-notice"></div>
-		</div>
-
-		<script src="index.js"></script>
-		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":575980,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
-const GODOT_THREADS_ENABLED = false;
-const engine = new Engine(GODOT_CONFIG);
-
-(function () {
-	const statusOverlay = document.getElementById('status');
-	const statusProgress = document.getElementById('status-progress');
-	const statusNotice = document.getElementById('status-notice');
-
-	let initializing = true;
-	let statusMode = '';
-
-	function setStatusMode(mode) {
-		if (statusMode === mode || !initializing) {
-			return;
-		}
-		if (mode === 'hidden') {
-			statusOverlay.remove();
-			initializing = false;
-			return;
-		}
-		statusOverlay.style.visibility = 'visible';
-		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
-		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
-		statusMode = mode;
-	}
-
-	function setStatusNotice(text) {
-		while (statusNotice.lastChild) {
-			statusNotice.removeChild(statusNotice.lastChild);
-		}
-		const lines = text.split('\n');
-		lines.forEach((line) => {
-			statusNotice.appendChild(document.createTextNode(line));
-			statusNotice.appendChild(document.createElement('br'));
-		});
-	}
-
-	function displayFailureNotice(err) {
-		console.error(err);
-		if (err instanceof Error) {
-			setStatusNotice(err.message);
-		} else if (typeof err === 'string') {
-			setStatusNotice(err);
-		} else {
-			setStatusNotice('An unknown error occurred.');
-		}
-		setStatusMode('notice');
-		initializing = false;
-	}
-
-	const missing = Engine.getMissingFeatures({
-		threads: GODOT_THREADS_ENABLED,
-	});
-
-	if (missing.length !== 0) {
-		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
-			let serviceWorkerRegistrationPromise;
-			try {
-				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
-			} catch (err) {
-				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
-			}
-			// There's a chance that installing the service worker would fix the issue
-			Promise.race([
-				serviceWorkerRegistrationPromise.then((registration) => {
-					if (registration != null) {
-						return Promise.reject(new Error('Service worker already exists.'));
-					}
-					return registration;
-				}).then(() => engine.installServiceWorker()),
-				// For some reason, `getRegistration()` can stall
-				new Promise((resolve) => {
-					setTimeout(() => resolve(), 2000);
-				}),
-			]).then(() => {
-				// Reload if there was no error.
-				window.location.reload();
-			}).catch((err) => {
-				console.error('Error while registering service worker:', err);
-			});
-		} else {
-			// Display the message as usual
-			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
-			displayFailureNotice(missingMsg + missing.join('\n'));
-		}
-	} else {
-		setStatusMode('progress');
-		engine.startGame({
-			'onProgress': function (current, total) {
-				if (current > 0 && total > 0) {
-					statusProgress.value = current;
-					statusProgress.max = total;
-				} else {
-					statusProgress.removeAttribute('value');
-					statusProgress.removeAttribute('max');
-				}
-			},
-		}).then(() => {
-			setStatusMode('hidden');
-		}, displayFailureNotice);
-	}
-}());
-		</script>
-	</body>
-</html>
+init()
+</script>
+</body></html>
 
