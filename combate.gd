@@ -12,31 +12,31 @@ const RESPAWN := 120.0
 # drop: probabilidad de soltar equipo. gear: piezas propias (identificadores de equipo.gd).
 const TYPES := [
 	{"name":"Lobo","life":30,"damage":7,"speed":3.2,"xp":20,"drop":0.18,"boss":false,"tall":2.1,"color":"ffba64","reach":1.95,
-		"gear":[3,52,32,82,27,16]},
+		"gear":[3,52,32,82,27,16,140,163,171,180,191,202,203,213,215,223,226]},
 	{"name":"Bandido","life":40,"damage":10,"speed":2.5,"xp":30,"drop":0.26,"boss":false,"tall":2.8,"color":"ff8d6b","reach":1.95,
-		"gear":[1,9,44,54,91,77]},
+		"gear":[1,9,44,54,91,77,104,115,116,126,136,181,192,193,216,224,233]},
 	{"name":"Jabalí","life":45,"damage":9,"speed":2.9,"xp":25,"drop":0.18,"boss":false,"tall":2.0,"color":"d9a27a","reach":1.95,
-		"gear":[34,45,65,4,46]},
+		"gear":[34,45,65,4,46,105,106,146,157,182,189,190,200,232]},
 	{"name":"Araña","life":28,"damage":11,"speed":3.6,"xp":28,"drop":0.20,"boss":false,"tall":1.9,"color":"c79bff","reach":1.95,
-		"gear":[88,53,13,69,73]},
+		"gear":[88,53,13,69,73,102,103,113,158,159,201,210,221,222]},
 	{"name":"Esqueleto","life":52,"damage":12,"speed":2.3,"xp":38,"drop":0.28,"boss":false,"tall":2.8,"color":"f1ead2","reach":1.95,
-		"gear":[94,6,29,31,36,75]},
+		"gear":[94,6,29,31,36,75,112,114,123,134,135,155,156,166,198,211,212]},
 	{"name":"Ogro","life":150,"damage":17,"speed":2.1,"xp":120,"drop":1.00,"boss":true,"tall":4.2,"color":"ff4f3f","reach":1.95,
-		"gear":[8,12,39,57,75,79]},
+		"gear":[8,12,39,57,75,79,169,174,177,178,209,236,238]},
 	{"name":"Serpiente","life":24,"damage":9,"speed":3.0,"xp":22,"drop":0.18,"boss":false,"tall":1.7,"color":"9be36b","reach":1.95,
-		"gear":[86,83,64,7,10]},
+		"gear":[86,83,64,7,10,111,121,122,124,125,165,187,188,219,229]},
 	{"name":"Duende","life":32,"damage":8,"speed":3.7,"xp":26,"drop":0.32,"boss":false,"tall":2.1,"color":"7fd06a","reach":1.95,
-		"gear":[81,93,74,28,33,97]},
+		"gear":[81,93,74,28,33,97,100,101,132,142,164,218,220,227,228,230]},
 	{"name":"Escorpión","life":44,"damage":13,"speed":2.8,"xp":34,"drop":0.22,"boss":false,"tall":2.1,"color":"ff9a4d","reach":1.95,
-		"gear":[88,13,50,72,96]},
+		"gear":[88,13,50,72,96,131,133,141,143,144,153,154,185,195,217]},
 	{"name":"Oso","life":85,"damage":15,"speed":2.9,"xp":55,"drop":0.26,"boss":false,"tall":2.6,"color":"c98d5a","reach":2.10,
-		"gear":[95,92,89,49,12]},
+		"gear":[95,92,89,49,12,108,118,120,130,151,161,179,184,186,194,196,197,206,207,234,235]},
 	{"name":"Espectro","life":60,"damage":16,"speed":2.7,"xp":60,"drop":0.34,"boss":false,"tall":3.0,"color":"8fe3ff","reach":1.95,
-		"gear":[36,56,94,76,18]},
+		"gear":[36,56,94,76,18,110,119,127,137,139,147,148,150,152,160,162,173,183,208,214,225]},
 	{"name":"Gólem","life":230,"damage":21,"speed":1.8,"xp":190,"drop":1.00,"boss":true,"tall":4.1,"color":"ffd24a","reach":2.30,
-		"gear":[17,55,35,75,58]},
+		"gear":[17,55,35,75,58,109,138,149,175,199,204,231,237,239]},
 	{"name":"Dragón","life":420,"damage":28,"speed":2.6,"xp":450,"drop":1.00,"boss":true,"tall":5.0,"color":"ff3b6b","reach":2.75,
-		"gear":[59,19,38,78,98,15]}
+		"gear":[59,19,38,78,98,15,107,117,128,129,145,167,168,170,172,176,205]}
 ]
 const HUMANOIDS := [1,4,5,7,10]
 # Monstruos habituales de cada franja. La franja depende de la distancia al camino.
@@ -61,27 +61,14 @@ var hunted := false
 # Los navegadores pueden identificar un dedo con un número negativo.
 const NO_TOUCH := -(1<<40)
 var finger := NO_TOUCH
-var sword: Node3D
-var shield: Node3D
+var look := preload("res://vestidor.gd").new()
 var arc: MeshInstance3D
 var swing := 0.0
 var target_angle := 0.0
-var blade_level := -1
-var mail_level := -1
-var head: Node3D
-var neck: Node3D
-var boots := []
-# Pieza mostrada en cada ranura; -2 obliga a dibujarla la primera vez.
-var worn := [-2,-2,-2,-2,-2]
-
 func setup(scene) -> void:
 	world = scene
 	var hero = scene.hero
-	sword = hand(hero,14)
-	shield = hand(hero,8)
-	head = hand(hero,2)
-	neck = hand(hero,1)
-	boots = [[hand(hero,4),hand(hero,5)],[hand(hero,10),hand(hero,11)]]
+	look.setup(hero)
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 16:
@@ -112,49 +99,8 @@ func hand(actor, id: int) -> Node3D:
 func piece(node: Node3D,p: Vector3,size: Vector3,c: String) -> MeshInstance3D:
 	return world.get_node("Mapa").prop(node,p,size,c)
 
-func weapon(node: Node3D, tier: int) -> void:
-	var length := 0.76+tier*0.155
-	piece(node,Vector3.ZERO,Vector3(0.095,0.1,0.45),"653122")
-	piece(node,Vector3(0,0,0.19),Vector3(0.39,0.09,0.095),"eeb14b")
-	piece(node,Vector3(0,0,0.2+length/2),Vector3(0.13,0.065,length),["b6c8c9","c9f5bd","a9d6ff","dfb1ff","ffd061"][tier])
-
 func dress() -> void:
-	var gear: Array = world.game.rpg.equipped
-	wear(gear)
-	if blade_level!=gear[0]:
-		blade_level = gear[0]
-		for part in sword.get_children():
-			part.queue_free()
-		if blade_level>=0:
-			weapon(sword,Gear.rarity(blade_level))
-	if mail_level!=gear[2]:
-		mail_level = gear[2]
-		for part in shield.get_children():
-			part.queue_free()
-		if mail_level>=0 and Gear.bonus(mail_level,Gear.DEFENSE)>=3:
-			piece(shield,Vector3(-0.15,0.12,0),Vector3(0.13,0.71,0.59),"915533" if Gear.rarity(mail_level)<2 else "657991")
-			piece(shield,Vector3(-0.24,0.12,0),Vector3(0.09,0.47,0.12),"ffd066")
-			piece(shield,Vector3(-0.24,0.16,0),Vector3(0.09,0.12,0.39),"ffd066")
-
-func wear(gear: Array) -> void:
-	if worn[1]!=gear[1]:
-		worn[1] = gear[1]
-		Outfit.clear(head)
-		world.hero.hat.visible = gear[1]<0
-		if gear[1]>=0:
-			Outfit.helmet(head,gear[1]%Gear.PER_SLOT)
-	if worn[3]!=gear[3]:
-		worn[3] = gear[3]
-		for i in 2:
-			for part in boots[i]:
-				Outfit.clear(part)
-			if gear[3]>=0:
-				Outfit.boot(boots[i][0],boots[i][1],i*2-1,gear[3]%Gear.PER_SLOT)
-	if worn[4]!=gear[4]:
-		worn[4] = gear[4]
-		Outfit.clear(neck)
-		if gear[4]>=0:
-			Outfit.amulet(neck,gear[4]%Gear.PER_SLOT)
+	look.wear(world.game.rpg.equipped)
 
 func reset() -> void:
 	for enemy in camps:
@@ -268,7 +214,7 @@ func humanoid(kind: int) -> Node3D:
 	elif kind==10:
 		actor.tint = Color("7fd4f2",0.85)
 	add_child(actor)
-	weapon(hand(actor,14),{1:1,4:2,5:3,7:0,10:4}[kind])
+	Outfit.weapon(hand(actor,14),{1:9,4:5,5:1,7:3,10:2}[kind])
 	if kind==1:
 		piece(actor,Vector3(0,1.63,0.18),Vector3(0.35,0.14,0.14),"271d26")
 		piece(actor,Vector3(0,1.98,0),Vector3(0.54,0.26,0.54),"442a37")

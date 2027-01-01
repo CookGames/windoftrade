@@ -1,4 +1,11 @@
 [
+ {"version":"0.14.0","fecha":"2027-01-01","titulo":"Equipo y vecinos","puntos":[
+  "Panel de equipo renovado: miniatura del personaje, huecos alrededor e inventario con iconos.",
+  "Cuatro huecos nuevos: guantes, pantalones y dos anillos.",
+  "240 piezas de equipo, cada una con su propio aspecto al ponérsela.",
+  "30 armas con modelos 3D distintos.",
+  "Comerciante, tabernero y tendero en cada ciudad: acércate y habla con ellos para abrir su menú.",
+  "El tendero compra el equipo y el botín de caza."]},
  {"version":"0.13.0","fecha":"2027-01-01","titulo":"Un mundo nuevo","puntos":[
   "Mundo mucho más grande, con costa irregular, ciudades repartidas sin cuadrícula y caminos con curvas.",
   "Ciudades más grandes, cada una con edificios propios según lo que produce.",

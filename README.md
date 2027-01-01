@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.13.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.14.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -19,11 +19,11 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Arrastra el pulgar izquierdo para moverte. Mantén **ATACAR** a la derecha para golpear al enemigo más cercano que esté a tu alcance. En ordenador puedes mantener la barra espaciadora.
 - El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras; fuera de ellos abundan los monstruos. El viaje automático a un punto del mapa prefiere los caminos.
 - Si golpeas a un monstruo, te persigue y ataca también dentro de los caminos y los pueblos hasta que te alejas o pasan 12 segundos sin lucha. Mientras te persigue no recuperas vida.
-- Cada monstruo deja su propio trofeo y, a veces, uno raro más valioso. No ocupan carga y se venden en **Mercado → Tienda**. Todos reaparecen a los 2 minutos de juego, salvo que estés a menos de 7 metros de su guarida.
+- Cada monstruo deja su propio trofeo y, a veces, uno raro más valioso. No ocupan carga y se venden al **tendero** de cualquier ciudad. Todos reaparecen a los 2 minutos de juego, salvo que estés a menos de 7 metros de su guarida.
 - Cuanto más lejos de los caminos, más fuertes son. La pantalla indica el nivel de la zona, de 1 a 6. Los jefes (ogros, gólems y dragones) viven en los puntos más apartados.
 - Los monstruos débiles enseñan cada vez menos: la experiencia baja cuando tu nivel supera en más de cuatro veces el del monstruo.
 - Cada monstruo puede soltar sus propias piezas de equipo y, con menos frecuencia, cualquier otra. Acércate al cofre con el haz de color antes de 90 segundos para recogerlo. Los ogros y los gólems siempre sueltan una pieza rara o mejor; los dragones, una épica o legendaria.
-- Hay cinco ranuras (arma, casco, armadura, botas y amuleto) con 20 piezas cada una y cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas. Las piezas equipadas se ven en el personaje.
+- Hay nueve huecos (arma, casco, armadura, botas, amuleto, guantes, pantalones y dos anillos) y 30 piezas de cada clase, 240 en total, con cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas. Cada pieza tiene su propio aspecto, visible en el personaje y en la miniatura del panel **Equipo**, que se gira arrastrándola. Toca un hueco para filtrar el inventario. Las armas son modelos CC0; los créditos están en `armas/README.md`.
 - Cada nivel aumenta el ataque y la vida máxima, y da 2 puntos para repartir entre fuerza, vitalidad, resistencia, destreza y suerte. La defensa aumenta cada dos niveles. Se recupera vida en los pueblos. Una derrota te devuelve a la última población visitada y cuesta el 10 % del oro, redondeado hacia abajo.
 
 ## Comercio
@@ -33,7 +33,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - El mapamundi ocupa casi toda la pantalla. Arrástralo para moverte y usa **+**, **−**, **Ver todo** o la rueda del ratón para el zoom. El punto rojo marca tu posición. Toca un pueblo o un punto transitable de tu región para iniciar el recorrido. Usa el joystick o el teclado para desviarte.
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.
-- Todos los pueblos tienen **Taberna**. Allí se compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
+- En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
 - Pulsa **Más** en el mercado para comerciar con hierro, miel, vino y pescado. Fragua, Colmenar, Viñedos y Caleta ofrecen los mejores precios de compra de esos productos.
 

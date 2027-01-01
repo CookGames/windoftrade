@@ -1,9 +1,14 @@
 extends RefCounted
-# Catálogo de equipo. El identificador de una pieza es ranura*20 + posición.
+# Catálogo de equipo: 30 piezas de cada una de las ocho clases.
+# Identificadores: 0-99, veinte de cada clase original; 100-149, diez más de
+# esas cinco; 150-239, treinta de guantes, pantalones y anillos.
 # No reordenes las filas: las partidas guardadas usan esos identificadores.
 
-const SLOTS := ["Arma","Casco","Armadura","Botas","Amuleto"]
-const PER_SLOT := 20
+const KINDS := ["Arma","Casco","Armadura","Botas","Amuleto","Guantes","Pantalones","Anillo"]
+# Huecos del personaje. Los dos últimos admiten anillos.
+const SLOTS := ["Arma","Casco","Armadura","Botas","Amuleto","Guantes","Pantalones","Anillo I","Anillo II"]
+const RING := 7
+const PER_KIND := 30
 const RARITY := ["Común","Poco común","Raro","Épico","Legendario"]
 const COLORS := ["d9dfd6","86dd78","6db8ff","d08cff","ffb13d"]
 const SALE := [4,10,26,65,170]
@@ -59,11 +64,88 @@ const ITEMS := [
 	["Sello de bandido",2,3,0,0,5,0,4],["Corazón de roble",2,0,2,25,0,0,0],["Moneda doble",2,0,0,0,0,0,18],
 	["Runa de hueso",2,4,2,0,0,0,0],
 	["Ámbar antiguo",3,3,3,30,0,0,0],["Ojo de la tormenta",3,4,0,0,14,5,0],["Brújula dorada",3,0,2,0,0,7,22],
-	["Lágrima del mar",4,5,5,35,10,0,10],["Estrella del mercader",4,6,0,20,8,8,30]
+	["Lágrima del mar",4,5,5,35,10,0,10],["Estrella del mercader",4,6,0,20,8,8,30],
+	# Ampliación: diez piezas más por cada una de las cinco clases anteriores.
+	["Vara de peregrino",0,2,0,3,0,1,0],["Hachuela de cocina",0,3,0,0,1,0,0],["Hacha doble de leñador",1,8,0,0,0,0,0],
+	["Daga de plata",1,4,0,0,8,0,0],["Báculo de amatista",1,5,0,10,0,0,3],["Hacha del verdugo",2,12,0,0,5,0,0],
+	["Mazo de asedio",2,10,3,8,0,0,0],["Espada del juramento",3,15,3,10,0,0,5],["Báculo de tormentas",3,14,0,20,6,3,0],
+	["Hacha del dragón",4,23,4,15,8,0,0],
+	["Gorro de cocinero",0,0,0,3,0,0,1],["Corona de flores",0,0,0,0,1,0,2],["Turbante del desierto",1,0,1,0,0,2,3],
+	["Tricornio",1,1,1,0,2,0,3],["Casco con cuernos",1,2,2,4,0,0,0],["Sombrero de mago",2,2,1,12,5,0,4],
+	["Yelmo de justa",2,0,5,6,0,0,0],["Yelmo alado",3,2,5,10,0,6,0],["Máscara de dragón",3,5,4,15,6,0,0],["Halo solar",4,5,6,35,6,0,12],
+	["Hábito de monje",0,0,1,5,0,0,1],["Chaleco de pescador",0,0,1,0,0,1,2],["Brigantina",1,0,5,4,0,0,0],
+	["Casaca de duelista",1,2,2,0,5,0,0],["Túnica de mago",1,1,2,10,0,0,5],["Coraza de escamas",2,0,8,8,0,0,0],
+	["Arnés de gladiador",2,5,4,15,0,0,0],["Armadura de obsidiana",3,5,10,10,5,0,0],["Vestidura solar",3,0,8,30,0,0,15],
+	["Coraza del fénix",4,6,13,50,0,5,0],
+	["Botas de goma",0,0,0,2,0,1,0],["Mocasines",0,0,0,0,1,1,0],["Botas de montaña",1,0,2,3,0,2,0],
+	["Botas forradas",1,0,1,10,0,1,0],["Zapatos de baile",1,0,0,0,3,3,3],["Botas de escamas",2,0,3,8,0,4,0],
+	["Botas de duelista",2,3,1,0,5,3,0],["Botas glaciares",3,0,6,15,0,7,0],["Botas de lava",3,5,4,10,4,5,0],["Sandalias aladas",4,2,4,10,6,20,5],
+	["Botón de nácar",0,0,0,2,0,0,2],["Campanilla",0,0,0,0,1,1,0],["Llave oxidada",1,0,1,0,0,0,6],
+	["Medallón de guardia",1,0,2,8,0,0,0],["Colmillo doble",1,2,0,0,4,0,0],["Ojo de serpiente",2,2,0,0,9,2,0],
+	["Cristal de sal",2,0,1,15,0,0,9],["Luna de plata",3,2,2,15,8,4,0],["Sol de bronce",3,5,2,20,0,0,6],["Corazón de gólem",4,4,8,60,0,0,0],
+	# Guantes
+	["Mitones de lana",0,0,0,3,0,0,0],["Guantes de trabajo",0,1,0,0,0,0,0],["Vendas",0,0,0,0,1,0,0],
+	["Guantes de hilo",0,0,0,0,0,1,0],["Manoplas de cocina",0,0,1,0,0,0,0],["Guantes de jardín",0,0,0,0,0,0,2],
+	["Puños de cuero",0,1,0,2,0,0,0],["Guantes de pescador",0,0,0,2,0,0,1],["Guantes remendados",0,0,1,0,0,0,1],
+	["Guantes de arquero",1,1,0,0,3,0,0],["Brazales de bronce",1,0,2,0,0,0,0],["Guantes de ladrón",1,0,0,0,2,0,4],
+	["Guantes de jinete",1,0,0,0,0,3,0],["Manoplas de hierro",1,0,2,4,0,0,0],["Guantes de herrero",1,2,0,4,0,0,0],
+	["Guantes de seda",1,0,0,0,0,1,4],["Brazales de cazador",1,2,0,0,2,0,0],
+	["Guanteletes de acero",2,0,4,6,0,0,0],["Garras de lobo",2,4,0,0,4,0,0],["Guantes de tahúr",2,0,0,0,0,0,11],
+	["Manoplas de oso",2,3,0,14,0,0,0],["Guantes de sombra",2,0,0,0,7,2,0],["Brazales de cobra",2,3,0,0,3,3,0],
+	["Guantes de minero",2,0,3,0,0,0,6],
+	["Guanteletes de Fragua",3,6,5,0,0,0,0],["Garras del espectro",3,4,0,0,9,3,0],["Guantes del alquimista",3,0,0,25,0,0,12],
+	["Puños del gólem",3,0,7,25,0,0,0],
+	["Manos del titán",4,9,8,25,0,0,0],["Toque de Midas",4,4,4,0,0,0,28],
+	# Pantalones
+	["Calzones de lino",0,0,0,3,0,0,0],["Pantalón de faena",0,0,1,0,0,0,0],["Bombachos",0,0,0,0,0,1,0],
+	["Pantalón de paño",0,0,0,4,0,0,0],["Falda de lana",0,0,0,2,0,0,1],["Pantalón corto",0,0,0,0,0,2,0],
+	["Calzas a rayas",0,0,0,0,0,0,2],["Pantalón de pana",0,0,1,2,0,0,0],["Peto vaquero",0,0,1,0,0,0,1],
+	["Calzas de cuero",1,0,2,0,0,0,0],["Pantalón de jinete",1,0,0,0,0,4,0],["Pantalón de marinero",1,0,0,0,0,1,4],
+	["Calzas acolchadas",1,0,1,10,0,0,0],["Pantalón de cazador",1,1,1,0,2,0,0],["Quijotes de bronce",1,0,3,0,0,0,0],
+	["Falda de batalla",1,2,0,4,0,0,0],["Pantalón con bolsillos",1,0,0,0,0,0,6],
+	["Quijotes de acero",2,0,5,8,0,0,0],["Pantalón de pieles",2,0,2,18,0,0,0],["Calzas de sombra",2,0,0,0,5,4,0],
+	["Calzas de escamas",2,0,4,0,0,2,0],["Pantalón de pirata",2,2,0,0,0,0,9],["Calzas de malla",2,0,6,0,0,0,0],
+	["Pantalón del viento",2,0,0,0,0,7,0],
+	["Quijotes del centinela",3,0,8,22,0,0,0],["Calzas del espectro",3,3,0,0,7,5,0],["Pantalón del magnate",3,0,3,0,0,0,18],
+	["Quijotes de obsidiana",3,5,7,0,0,0,0],
+	["Quijotes del dragón",4,7,10,30,0,0,0],["Calzas de la aurora",4,0,5,20,0,10,10],
+	# Anillos
+	["Aro de madera",0,0,0,2,0,0,0],["Anillo de hueso",0,1,0,0,0,0,0],["Anillo de cuerda",0,0,0,0,0,1,0],
+	["Anillo de cristal",0,0,0,0,1,0,0],["Anillo de latón",0,0,1,0,0,0,0],["Anillo de trébol",0,0,0,0,0,0,2],
+	["Anillo de coral",0,0,0,1,0,0,1],["Anillo de barro",0,0,0,3,0,0,0],["Anillo de plomo",0,0,1,1,0,0,0],
+	["Anillo de plata",1,0,0,6,0,0,0],["Anillo de jade",1,0,0,0,0,0,4],["Anillo de rubí",1,2,0,0,0,0,0],
+	["Anillo de zafiro",1,0,2,0,0,0,0],["Anillo de topacio",1,0,0,0,0,2,0],["Anillo de ónice",1,0,0,0,3,0,0],
+	["Anillo de ámbar",1,0,0,4,0,0,2],["Anillo del escudero",1,1,1,0,0,0,0],
+	["Sello del capitán",2,2,1,5,0,0,0],["Anillo de la víbora",2,2,0,0,4,0,0],["Anillo del mercader",2,0,0,0,0,0,9],
+	["Anillo del roble",2,0,0,18,0,0,0],["Anillo del halcón",2,0,0,0,3,3,0],["Anillo del lobo",2,3,0,6,0,0,0],
+	["Anillo del faro",2,0,2,0,0,0,5],
+	["Anillo del eclipse",3,4,0,0,6,0,0],["Anillo del océano",3,0,3,22,0,0,0],["Anillo del trueno",3,3,0,0,2,5,0],
+	["Anillo de la fortuna",3,0,0,0,0,0,17],
+	["Anillo del rey",4,6,4,20,0,0,5],["Anillo del infinito",4,4,0,15,6,6,0]
 ]
 
-static func slot_of(id: int) -> int:
-	return int(id/PER_SLOT)
+# Clase de la pieza, que coincide con su hueco salvo en el segundo anillo.
+static func kind_of(id: int) -> int:
+	return int(id/20) if id<100 else int((id-100)/10) if id<150 else 5+int((id-150)/PER_KIND)
+
+# Posición dentro de su clase, de 0 a 29. Determina el modelo.
+static func index_of(id: int) -> int:
+	return id%20 if id<100 else 20+id%10 if id<150 else (id-150)%PER_KIND
+
+static func accepts(slot: int, id: int) -> bool:
+	return id>=0 and id<ITEMS.size() and kind_of(id)==mini(slot,RING)
+
+const ICON := 96
+const ICON_COLUMNS := 16
+static var icons := {}
+
+static func icon(id: int) -> Texture2D:
+	if not icons.has(id):
+		var texture := AtlasTexture.new()
+		texture.atlas = preload("res://armas/iconos.png")
+		texture.region = Rect2(Vector2(id%ICON_COLUMNS,int(id/ICON_COLUMNS))*ICON,Vector2.ONE*ICON)
+		icons[id] = texture
+	return icons[id]
 
 static func title(id: int) -> String:
 	return ITEMS[id][0]
@@ -88,13 +170,14 @@ static func sale(id: int) -> int:
 	return SALE[rarity(id)]
 
 static func cost(id: int) -> int:
-	return COST[rarity(id)]+(id%PER_SLOT)*8
+	return COST[rarity(id)]+(index_of(id)%20)*8
 
-# Cada población ofrece una pieza fija por ranura, hasta rareza Raro.
+# Cada población ofrece una pieza fija de cada clase, hasta rareza Raro.
 static func stock(town: int) -> Array[int]:
 	var list: Array[int] = []
-	for slot in SLOTS.size():
-		list.append(slot*PER_SLOT+1+(town*3+slot*(5+2*int(town/14)))%14)
+	for kind in KINDS.size():
+		var options := range(ITEMS.size()).filter(func(id): return kind_of(id)==kind and index_of(id)>0 and rarity(id)<=2)
+		list.append(options[(town*4+kind*5)%options.size()])
 	return list
 
 # pool limita el sorteo a las piezas propias de un monstruo.

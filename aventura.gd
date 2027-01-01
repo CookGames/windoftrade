@@ -22,7 +22,7 @@ var level := 1
 var xp := 0
 var hp := 60
 var stats: Array[int] = [0,0,0,0,0]
-var equipped: Array[int] = [0,-1,40,-1,-1]
+var equipped: Array[int] = [0,-1,40,-1,-1,-1,-1,-1,-1]
 var gear: Array[int] = []
 var tavern: Array[int] = [0,0,0,0,0]
 var loot: Array[int] = []
@@ -134,9 +134,16 @@ func room() -> int:
 func full() -> bool:
 	return gear.size()>=room()
 
+# Hueco donde iría la pieza: los anillos prefieren uno libre.
+func slot_for(id: int, wanted := -1) -> int:
+	if Gear.accepts(wanted,id):
+		return wanted
+	var kind: int = Gear.kind_of(id)
+	return kind+1 if kind==Gear.RING and equipped[kind]>=0 and equipped[kind+1]<0 else kind
+
 # Guarda una pieza. Se equipa sola si su ranura está libre.
 func take(id: int) -> bool:
-	var slot := Gear.slot_of(id)
+	var slot := slot_for(id)
 	if equipped[slot]<0:
 		equipped[slot] = id
 		return true
@@ -145,11 +152,19 @@ func take(id: int) -> bool:
 	gear.append(id)
 	return true
 
-func equip(index: int) -> void:
+func unequip(slot: int) -> bool:
+	if equipped[slot]<0 or full():
+		return false
+	gear.append(equipped[slot])
+	equipped[slot] = -1
+	hp = mini(hp,max_hp())
+	return true
+
+func equip(index: int, wanted := -1) -> void:
 	if index<0 or index>=gear.size():
 		return
 	var id := gear[index]
-	var slot := Gear.slot_of(id)
+	var slot := slot_for(id,wanted)
 	var previous := equipped[slot]
 	equipped[slot] = id
 	if previous>=0:
@@ -167,7 +182,7 @@ func sell_gear(game, index: int) -> bool:
 	return true
 
 func can_buy_gear(game, id: int) -> bool:
-	return game.town()>=0 and id in Gear.stock(game.town()) and game.affords(Gear.cost(id)) and (not full() or equipped[Gear.slot_of(id)]<0)
+	return game.town()>=0 and id in Gear.stock(game.town()) and game.affords(Gear.cost(id)) and (not full() or equipped[slot_for(id)]<0)
 
 func buy_gear(game, id: int) -> bool:
 	if not can_buy_gear(game,id):

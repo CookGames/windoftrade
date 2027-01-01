@@ -30,9 +30,11 @@ var attack_button: Button
 var player_button: Button
 var health: ProgressBar
 var profile: Panel
-var tavern: Button
+var npcs := preload("res://ciudadanos.gd").new()
+# Con quién se puede hablar ahora, o -1.
+var host := -1
+var view_size := Vector2(960,540)
 var next_page: Button
-var shop: Button
 var page := 0
 var checkpoint := 0
 var autosave := true
@@ -152,10 +154,12 @@ func _ready() -> void:
 	update_button = button(hud,Rect2(0,65,142,44),"¡Actualizar!",open_news)
 	update_button.add_theme_stylebox_override("normal",box(Color("b06f22")))
 	mission = button(hud,Rect2(13,65,257,44),"",contract)
-	action = button(hud,Rect2(0,0,224,55),"Mercado",open_market)
+	action = button(hud,Rect2(0,0,236,55),"",talk)
 	hint = label(hud,Rect2(0,0,430,45),"",16)
 	hint.add_theme_color_override("font_outline_color",INK)
 	hint.add_theme_constant_override("outline_size",5)
+	add_child(npcs)
+	npcs.setup(self)
 	add_child(combat)
 	combat.setup(self)
 	if autosave:
@@ -218,7 +222,8 @@ const OLD_SAVE := "user://valle-06.save"
 const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
 const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot","kills","earned"]
 # Formato 4: pueblos recolocados. Las posiciones anteriores ya no sirven.
-const FORMAT := 4
+# Formato 5: nueve huecos de equipo.
+const FORMAT := 5
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -287,7 +292,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -360,11 +365,15 @@ func restore(source: Dictionary) -> bool:
 			return false
 		while data[pair[0]].size()<pair[1]:
 			data[pair[0]].append(0)
+	# Las partidas anteriores tenían cinco huecos.
+	while data.equipped.size()>=5 and data.equipped.size()<Gear.SLOTS.size():
+		data.equipped.append(-1)
 	if data.equipped.size()!=Gear.SLOTS.size() or data.stats.size()!=5 or data.tavern.size()!=5:
 		return false
-	for i in 5:
-		if data.equipped[i]>=0 and (data.equipped[i]>=Gear.ITEMS.size() or Gear.slot_of(data.equipped[i])!=i):
+	for i in Gear.SLOTS.size():
+		if data.equipped[i]>=0 and not Gear.accepts(i,data.equipped[i]):
 			return false
+	for i in 5:
 		if data.tavern[i]>hero_data.TAVERN_COST[i].size():
 			return false
 	for field in TRADE_FIELDS:
@@ -413,7 +422,6 @@ func build_rpg() -> void:
 	message = label(hud,Rect2(0,0,438,44),"",18,GOLD)
 	message.add_theme_color_override("font_outline_color",INK)
 	message.add_theme_constant_override("outline_size",6)
-	tavern = button(hud,Rect2(0,0,146,55),"Taberna",open_profile.bind(3))
 	profile = preload("res://ficha.gd").new()
 	hud.add_child(profile)
 	profile.setup(self)
@@ -525,15 +533,13 @@ func resize() -> void:
 		node.position.x = 13+inset
 	toggle.position.x = size.x-128-inset
 	update_button.position = Vector2(toggle.position.x-28,65)
-	action.size = Vector2(203,56) if portrait else Vector2(224,55)
-	action.position = size-Vector2(219,192) if portrait else size-Vector2(355,99)
+	action.size = Vector2(203,56) if portrait else Vector2(236,55)
+	action.position = size-Vector2(219,192) if portrait else size-Vector2(367,99)
 	attack_button.position = size-Vector2(119,123)
 	for node in [action,attack_button]:
 		node.position.x -= inset
-	tavern.position = size-Vector2(273,118) if portrait else size-Vector2(509,99)
-	tavern.position.x -= inset
+	view_size = size
 	profile.arrange(not portrait)
-	profile.position = (size-profile.size)/2
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
 	message.position = Vector2((size.x-438)/2,size.y-252 if portrait else size.y-165)
@@ -545,8 +551,7 @@ func resize() -> void:
 	heading.size.x -= 127
 	heading.add_theme_font_size_override("font_size",19 if portrait else 23)
 	next_page.position.x = market.size.x-126
-	shop.position = Vector2(8,472) if portrait else Vector2(14,290)
-	note.position.x = 150
+	note.position.x = 8
 	for i in 4:
 		market.get_child(i+1).visible = not portrait
 		var y := 62+103*i
@@ -560,7 +565,7 @@ func resize() -> void:
 			b.position = Vector2(13+j*227,y+37) if portrait else Vector2(288+110*j,95+48*i)
 			b.size = Vector2(218,56) if portrait else Vector2(100,36)
 	note.position.y = 473 if portrait else 289
-	note.size.x = market.size.x-158
+	note.size.x = market.size.x-16
 	passage.position = Vector2(8,526) if portrait else Vector2(40,345)
 	passage.size = Vector2(234,60) if portrait else Vector2(322,42)
 	market.get_child(-1).position = Vector2(249,526) if portrait else Vector2(477,345)
@@ -614,10 +619,11 @@ func travel(i: int) -> void:
 	close()
 	if (i==4)!=game.island:
 		i = 4 if game.island else 3
-	if game.town()==i:
+	# El viaje termina junto al comerciante.
+	if game.town()==i and npcs.near(game.pos)==npcs.MERCHANT:
 		open_market()
 	else:
-		go(Trade.POINTS[i])
+		go(npcs.spot(i,npcs.MERCHANT)+npcs.FRONT)
 
 func hunt(target: Vector2) -> void:
 	close()
@@ -635,6 +641,30 @@ func go(target: Vector2) -> void:
 		path.append(target)
 		marker.position = Vector3(target.x,0.12,target.y)
 		marker.show()
+
+func talk() -> void:
+	if paused():
+		return
+	match npcs.near(game.pos):
+		npcs.MERCHANT: open_market()
+		npcs.INNKEEPER: open_profile(3)
+		npcs.SHOPKEEPER: open_profile(2)
+
+# Tocar a un personaje abre su menú o acerca al jugador.
+func approach(screen: Vector2) -> bool:
+	var place := game.town()
+	if place<0:
+		return false
+	for who in npcs.SPOTS.size():
+		var p: Vector2 = npcs.spot(place,who)
+		var on_screen := cam.unproject_position(Vector3(p.x,1.1,p.y))
+		if on_screen.distance_to(screen)<46:
+			if npcs.near(game.pos)==who:
+				talk()
+			else:
+				go(p+npcs.FRONT)
+			return true
+	return false
 
 func open_market() -> void:
 	if game.town()>=0 and not paused():
@@ -678,6 +708,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			stop_walk()
 			touch_id = event.index
 			press = event.position
+		elif event.pressed and touch_id==NO_TOUCH:
+			approach(event.position)
 		return
 	if event.device==InputEvent.DEVICE_ID_EMULATION or touch_id!=NO_TOUCH:
 		return
@@ -719,7 +751,7 @@ func _input(event: InputEvent) -> void:
 		if moving_touch:
 			stick = (offset/53).limit_length()
 	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
-		if not moving_touch:
+		if not moving_touch and not approach(event.position):
 			var ray := cam.project_ray_origin(event.position)
 			var point: Vector3 = Plane(Vector3.UP,0).intersects_ray(ray,cam.project_ray_normal(event.position))
 			go(Vector2(point.x,point.z))
@@ -745,7 +777,6 @@ func build_market() -> void:
 			"sell": button(market,Rect2(398,y,100,36),"Vender",exchange.bind(i,false))
 		})
 	next_page = button(market,Rect2(0,8,117,46),"Más  1/2",flip_page)
-	shop = button(market,Rect2(0,0,135,46),"Tienda",open_profile.bind(2))
 	note = label(market,Rect2(0,289,300,42),"",14,MUTED)
 	passage = button(market,Rect2(40,345,322,42),"",sail)
 	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
@@ -772,8 +803,10 @@ func refresh() -> void:
 	update_player()
 	if profile.visible:
 		profile.update()
-	action.visible = not paused() and last_town>=0
-	tavern.visible = action.visible
+	host = npcs.near(game.pos)
+	action.visible = not paused() and host>=0
+	if host>=0:
+		action.text = npcs.CALLS[host]
 	region.visible = not paused()
 	show_region()
 	toggle.visible = not paused()
@@ -791,7 +824,6 @@ func refresh() -> void:
 		hint.text = storage_warning
 		feedback = -1
 	if not market.visible:
-		action.text = "Mercado de "+Trade.TOWNS[last_town] if last_town>=0 else ""
 		return
 	heading.text = "%s   ·   %d oro   ·   %d/%d" % [Trade.TOWNS[last_town],game.gold,game.cargo(),game.capacity()]
 	next_page.text = "Más   %d/2" % (page+1)
@@ -909,7 +941,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if not paused(): combat.attack()
 		KEY_E:
 			if market.visible: close()
-			else: open_market()
+			else: talk()
 
 func _physics_process(delta: float) -> void:
 	if autosave:
@@ -967,5 +999,7 @@ func _physics_process(delta: float) -> void:
 			urgent = true
 			refresh()
 			notify_player("Alijo encontrado   +25 de oro")
-	if game.town()!=last_town:
+	if game.town()!=last_town or npcs.near(game.pos)!=host:
+		if game.town()>=0 and last_town<0 and game.rpg.level<4:
+			notify_player("Acércate al comerciante, al tabernero o al tendero")
 		refresh()

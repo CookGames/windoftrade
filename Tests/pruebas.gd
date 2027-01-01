@@ -131,6 +131,10 @@ func valley(world) -> void:
 		for i in 10:
 			world._physics_process(1.0/60)
 		check(world.stick==Vector2.ZERO and world.game.pos==resting,"Quieto al soltar el dedo %d" % id)
+	var center: Vector2 = world.game.pos
+	check(world.npcs.near(center)<0 and not world.action.visible,"Hay que acercarse para hablar")
+	meet(world,0)
+	check(world.action.visible and world.action.text.contains("comerciante"),"Botón para hablar")
 	var key := InputEventKey.new()
 	key.keycode = KEY_E
 	key.pressed = true
@@ -141,6 +145,7 @@ func valley(world) -> void:
 	check(world.game.gold == 94 and world.rows[0].qty.text == "1","Compra en interfaz")
 	await capture("mercado")
 	world.close()
+	world.game.pos = center
 	var start: Vector2 = world.game.pos
 	check(not world.game.clear(start+Vector2(-5,-5)),"Colisión de la casa")
 	world.go(start+Vector2(-8,-9))
@@ -171,6 +176,13 @@ func valley(world) -> void:
 	world.restart()
 	check(not world.victory.visible and world.game.gold == 100,"Reinicio")
 
+# Coloca al jugador junto a uno de los tres personajes del pueblo.
+func meet(w, who: int) -> void:
+	w.close()
+	w.game.pos = w.npcs.spot(w.game.town(),who)+w.npcs.FRONT
+	check(w.game.clear(w.game.pos) and w.npcs.near(w.game.pos)==who,"Hueco para hablar con "+w.npcs.TITLES[who])
+	w.refresh()
+
 func screens(w) -> void:
 	# Los paneles deben caber en horizontal con la interfaz de móvil y la de escritorio.
 	for touch in [true,false]:
@@ -179,7 +191,7 @@ func screens(w) -> void:
 		var base := Vector2(800,450) if touch else Vector2(960,540)
 		var window := Vector2(root.size)
 		var area := Rect2(Vector2.ZERO,window/minf(window.x/base.x,window.y/base.y)).grow(0.1)
-		for node in [w.profile,w.market,w.route_map,w.victory,w.toggle,w.action,w.tavern,w.attack_button,w.mission]:
+		for node in [w.profile,w.market,w.route_map,w.victory,w.toggle,w.action,w.attack_button,w.mission]:
 			check(area.encloses(Rect2(node.position,node.size)),"Cabe en pantalla: %s en %s" % [Rect2(node.position,node.size),area])
 	w.must_turn = true
 	var still: Vector2 = w.game.pos
@@ -257,14 +269,15 @@ func adventure(w) -> void:
 	root.push_input(tap,true)
 	tap.pressed = false
 	root.push_input(tap,true)
-	await process_frame
-	await process_frame
-	await process_frame
+	for i in 60:
+		await process_frame
+		if not w.path.is_empty():
+			break
 	for i in 600:
 		if w.path.is_empty():
 			break
 		w._physics_process(1.0/60)
-	check(w.game.pos.distance_to(wolf.pos)<3.0,"Ir a la caza desde el mapa")
+	check(w.game.pos.distance_to(wolf.pos)<3.0,"Ir a la caza desde el mapa (%s, lobo %s, vida %d)" % [w.game.pos,wolf.pos,a.hp])
 	w.restart()
 	a = w.game.rpg
 	for camp in battle.camps:
@@ -315,8 +328,14 @@ func adventure(w) -> void:
 	check(a.sell(w.game)==0 and not a.buy_gear(w.game,1) and not a.improve_tavern(w.game,0),"Sin comercio en campo")
 	w.game.pos = Trade.POINTS[6]
 	w.refresh()
-	w.open_market()
-	w.shop.pressed.emit()
+	meet(w,1)
+	w.action.pressed.emit()
+	check(w.profile.visible and w.profile.tab==3,"El tabernero abre la taberna")
+	w.close()
+	w.open_profile(2)
+	check(w.profile.tab==0,"Sin tienda lejos del tendero")
+	meet(w,2)
+	w.action.pressed.emit()
 	check(w.profile.visible and w.profile.tab==2,"Abrir tienda")
 	await capture("tienda")
 	w.profile.sell_loot.pressed.emit()
@@ -346,7 +365,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":5}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":6}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -440,19 +459,37 @@ func character(w) -> void:
 	var a = w.game.rpg
 	var Gear = a.Gear
 	a.gear.clear()
-	a.equipped = [0,-1,40,-1,-1] as Array[int]
-	check(Gear.SLOTS.size()==5 and Gear.ITEMS.size()==100,"Cien piezas")
+	a.equipped = [0,-1,40,-1,-1,-1,-1,-1,-1] as Array[int]
+	check(Gear.SLOTS.size()==9 and Gear.ITEMS.size()==240,"240 piezas")
 	var names := {}
 	var profiles := {}
-	for id in 100:
+	for id in 240:
 		var row: Array = Gear.ITEMS[id]
 		check(row.size()==8 and not Gear.describe(id).is_empty(),"Datos de "+Gear.title(id))
 		names[row[0]] = true
-		profiles[[Gear.slot_of(id)]+row.slice(2)] = true
-	check(names.size()==100 and profiles.size()==100,"Piezas distintas")
-	for slot in 5:
+		profiles[[Gear.kind_of(id)]+row.slice(2)] = true
+	check(names.size()==240 and profiles.size()==240,"Piezas distintas")
+	var looks := {}
+	for kind in 8:
+		check(range(240).filter(func(id): return Gear.kind_of(id)==kind).size()==30,"Treinta piezas por clase")
+		for index in 30:
+			looks[[kind,index]] = true
+	for id in 240:
+		looks.erase([Gear.kind_of(id),Gear.index_of(id)])
+	check(looks.is_empty(),"Un modelo por pieza")
+	var Outfit = w.combat.look.Outfit
+	for table in [Outfit.HEAD,Outfit.BODY,Outfit.FEET,Outfit.NECK,Outfit.HANDS,Outfit.LEGS,Outfit.BANDS]:
+		var unique := {}
+		for row in table:
+			unique[row] = true
+		check(table.size()==30 and unique.size()==30,"Treinta aspectos distintos")
+	var blades := {}
+	for i in 30:
+		blades[load("res://armas/%02d.res" % i).resource_name] = true
+	check(blades.size()==30,"Cada arma con su modelo")
+	for slot in 8:
 		for tier in 5:
-			check(range(slot*20,slot*20+20).any(func(id): return Gear.rarity(id)==tier),"Rareza en cada ranura")
+			check(range(240).any(func(id): return Gear.kind_of(id)==slot and Gear.rarity(id)==tier),"Rareza en cada ranura")
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
 	var tiers := [0,0,0,0,0]
@@ -478,6 +515,8 @@ func character(w) -> void:
 	# Taberna.
 	w.game.milestone = true
 	w.game.gold = 1000
+	meet(w,1)
+	w.profile.show()
 	w.profile.open(3)
 	w.profile.rows[0].main.pressed.emit()
 	check(w.game.capacity()==16 and w.game.gold==800,"Ampliar la mochila")
@@ -490,49 +529,71 @@ func character(w) -> void:
 	check(not a.improve_tavern(w.game,0),"Mejora sin oro")
 	w.game.gold = gold+6000
 	# Compra, cambio y venta.
+	meet(w,2)
+	w.game.gold = 9000
+	w.profile.show()
 	w.profile.open(2)
-	for i in 5:
-		w.profile.rows[i].main.pressed.emit()
-	check(a.equipped.all(func(id): return id>=0) and a.gear.size()==2,"Comprar y llenar ranuras")
+	for sheet in 2:
+		for i in 4:
+			w.profile.rows[i].main.pressed.emit()
+		w.profile.turn(1)
+	check(a.equipped.slice(0,8).all(func(id): return id>=0) and a.equipped[8]<0 and a.gear.size()==2,"Comprar y llenar huecos")
+	await capture("tienda")
 	a.take(18)
 	a.take(39)
-	w.profile.show()
+	a.take(238)
+	check(a.equipped[8]==238,"Segundo anillo")
 	w.profile.open(1)
+	check(w.profile.shown.size()==4,"Inventario completo")
 	w.profile.pick(0)
+	check(w.profile.shown.size()==2 and a.gear[w.profile.shown[0]]==18,"Filtrar por hueco")
+	w.profile.choose(0)
+	check(w.profile.change.text.contains("ATQ"),"Comparar con lo puesto")
 	await capture("equipamiento")
 	attack = a.power()
-	w.profile.rows[0].main.pressed.emit()
+	w.profile.wear_button.pressed.emit()
 	check(a.equipped[0]==18 and a.power()>attack and a.gear.size()==4,"Equipar conserva la pieza anterior")
 	gold = w.game.gold
-	var sale: int = Gear.sale(a.gear[w.profile.shown[0]])
-	w.profile.rows[0].second.pressed.emit()
+	w.profile.choose(0)
+	var sale: int = Gear.sale(a.gear[w.profile.chosen])
+	w.profile.sell_button.pressed.emit()
 	check(w.game.gold==gold+sale and a.gear.size()==3,"Vender una pieza")
+	w.profile.pick(8)
+	w.profile.wear_button.pressed.emit()
+	check(a.equipped[8]<0 and 238 in a.gear,"Quitar una pieza")
+	w.profile.choose(w.profile.shown.find(a.gear.find(238)))
+	w.profile.wear_button.pressed.emit()
+	check(a.equipped[8]==238 and a.gear.size()==3,"Poner el anillo en el hueco elegido")
 	while not a.full():
 		a.gear.append(1)
 	check(not a.take(2) and a.gear.size()==a.room(),"Inventario lleno")
 	a.gear.resize(3)
 	await wardrobe(w)
 	a.hp = a.max_hp()
-	a.equipped = [0,-1,40,-1,-1] as Array[int]
+	a.equipped = [0,-1,40,-1,-1,-1,-1,-1,-1] as Array[int]
 
 func wardrobe(w) -> void:
 	var a = w.game.rpg
 	var battle = w.combat
-	for row in 20:
-		a.equipped = [row,20+row,40+row,60+row,80+row] as Array[int]
+	for row in 30:
+		var full := []
+		for slot in 9:
+			var kind: int = mini(slot,7)
+			full.append(range(240).filter(func(id): return battle.Gear.kind_of(id)==kind and battle.Gear.index_of(id)==row)[0])
+		a.equipped.assign(full)
 		battle.dress()
 		check(not w.hero.hat.visible,"El casco sustituye al sombrero")
-		for node in [battle.head,battle.neck]+battle.boots[0]+battle.boots[1]:
-			check(node.get_children().any(func(n): return not n.is_queued_for_deletion()),"Pieza visible %d" % row)
+		for slot in 9:
+			check(battle.look.parts[slot].any(func(node): return node.get_children().any(func(n): return n is MeshInstance3D and not n.is_queued_for_deletion() or n.get_child_count()>0)),"Pieza visible %d en %d" % [row,slot])
 	w.profile.hide()
 	w.message.text = ""
 	w.refresh()
 	w.hero.heading = 0.32
 	w.hero.pose(0.1,Vector2.ZERO)
 	await capture("atuendo")
-	a.equipped = [0,-1,40,-1,-1] as Array[int]
+	a.equipped = [0,-1,40,-1,-1,-1,-1,-1,-1] as Array[int]
 	battle.dress()
-	check(w.hero.hat.visible and battle.head.get_children().all(func(n): return n.is_queued_for_deletion()),"Recuperar el sombrero")
+	check(w.hero.hat.visible and battle.look.parts[1][0].get_children().all(func(n): return n.is_queued_for_deletion()),"Recuperar el sombrero")
 
 func respawn(w) -> void:
 	var a = w.game.rpg
@@ -576,8 +637,8 @@ func migration(w) -> void:
 	w.restart()
 	check(w.decode_progress(JSON.stringify(old)),"Cargar partida 0.6")
 	var a = w.game.rpg
-	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==23 and a.loot.size()==a.LOOT.size() and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
-	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1]],["gold",-4],["stats","x"]]:
+	check(a.equipped==[5,-1,45,-1,-1,-1,-1,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==23 and a.loot.size()==a.LOOT.size() and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
+	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1,-1,-1,-1,-1]],["equipped",[0,-1,40,-1,-1,-1,-1,-1,160]],["gold",-4],["stats","x"]]:
 		var broken: Dictionary = JSON.parse_string(w.encode_progress())
 		broken[change[0]] = change[1]
 		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar dato dañado: "+change[0])

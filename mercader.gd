@@ -14,6 +14,8 @@ var pace := 0.0
 var rest := []
 var heading := 0.32
 var traveler := false
+# Silueta visible a través de los obstáculos; solo la necesita el jugador.
+var extras := true
 # El canal alfa indica cuánto cubre el tinte a los colores originales.
 var tint := Color(0,0,0,0)
 
@@ -142,7 +144,7 @@ func _ready() -> void:
 		hat.skeleton = NodePath("..")
 		hat.mesh = surface.commit()
 		hat.skin = body.skin
-	if not traveler:
+	if not traveler and extras:
 		var outline := MeshInstance3D.new()
 		rig.add_child(outline)
 		outline.skeleton = NodePath("..")

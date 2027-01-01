@@ -1,6 +1,7 @@
 extends Node3D
 const Trade = preload("res://comercio.gd")
 const Roads = preload("res://caminos.gd")
+const Town = preload("res://ciudadanos.gd")
 const WOOD := "73412b"
 const TIMBER := "aa6535"
 const ROAD := "e7b879"
@@ -550,6 +551,10 @@ func trade_quarter(i: int, p: Vector3, roof: String, wall: String) -> void:
 				block(anchor,1.4,0.8)
 			box(p+Vector3(0,0.06,32),Vector3(3,0.1,24),TIMBER)
 
+func dome_hat(p: Vector3) -> void:
+	oval(p+Vector3.UP*0.08,0.42,0.36,0.42,"8e98a0")
+	drum(p+Vector3.UP*0.04,0.5,0.06,"5f686f")
+
 func town(i: int) -> void:
 	var origin: Vector2 = Trade.POINTS[i]
 	var p := Vector3(origin.x,0,origin.y)
@@ -579,6 +584,16 @@ func town(i: int) -> void:
 			box(lamp+Vector3.UP*1.3,Vector3(0.16,2.6,0.16),WOOD)
 			box(lamp+Vector3.UP*2.7,Vector3(0.42,0.5,0.42),"ffd479")
 			block(lamp,0.6,0.6)
+	# Mostrador del tendero y sitio que ocupan los tres personajes.
+	var desk := p+Vector3(13.2,0,-2.6)
+	box(desk+Vector3.UP*0.45,Vector3(1.7,0.9,0.7),TIMBER)
+	box(desk+Vector3.UP*0.94,Vector3(1.85,0.1,0.85),WOOD)
+	box(desk+Vector3(-0.45,1.02,0),Vector3(0.1,0.05,0.6),"c6d2da",Vector3(0,0.5,0))
+	dome_hat(desk+Vector3(0.1,1,0))
+	box(desk+Vector3(0.6,1.13,0),Vector3(0.34,0.3,0.4),"8b3941")
+	block(desk,1.7,0.8)
+	for spot in Town.SPOTS:
+		model.obstacles[Vector2i((origin+spot).round())] = true
 	trade_quarter(i,p,roof,wall)
 
 var woods := PackedVector2Array()
