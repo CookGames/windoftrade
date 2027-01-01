@@ -42,6 +42,11 @@ var storage_warning := ""
 var message: Label
 
 var portrait := false
+# Pantallas táctiles en horizontal: interfaz más grande.
+var touch_screen := DisplayServer.is_touchscreen_available()
+# La página muestra el aviso de girar el móvil y el juego espera.
+var must_turn := false
+var inset := 0.0
 var action: Button
 var route_map: Panel
 var mission: Button
@@ -431,12 +436,13 @@ func build_map() -> void:
 
 # El mapa ocupa casi toda la pantalla.
 func fit_map(area: Vector2) -> void:
-	route_map.size = area-Vector2(8,16)
-	route_map.position = Vector2(4,8)
+	route_map.size = area-Vector2(8+inset*2,16)
+	route_map.position = Vector2(4+inset,8)
 	var inner := route_map.size
 	map_title.size.x = inner.x if portrait else 190.0
 	map_help.position = Vector2(0,inner.y-84) if portrait else Vector2(190,10)
 	map_help.size.x = inner.x if portrait else 380.0
+	map_help.visible = portrait or inner.x>=940
 	chart.size = inner-Vector2(16,132 if portrait else 52)
 	var x := 8.0 if portrait else inner.x-4*6-58*2-104-140
 	for tool in map_tools:
@@ -449,7 +455,7 @@ func fit_map(area: Vector2) -> void:
 func resize() -> void:
 	var window := get_window()
 	portrait = window.size.x < window.size.y
-	var base := Vector2i(480,800) if portrait else Vector2i(960,540)
+	var base := Vector2i(480,800) if portrait else Vector2i(800,450) if touch_screen else Vector2i(960,540)
 	if window.content_scale_size != base:
 		window.content_scale_size = base
 	var factor := minf(float(window.size.x)/base.x,float(window.size.y)/base.y)
@@ -457,11 +463,24 @@ func resize() -> void:
 		return
 
 	var size := Vector2(window.size)/factor
-	toggle.position.x = size.x-128
+	inset = 0
+	if OS.has_feature("web"):
+		must_turn = JavaScriptBridge.eval("!!window.windMustTurn?.()",true)
+		inset = float(JavaScriptBridge.eval("window.windInset?.()||0",true))/factor
+	if must_turn:
+		stop()
+	# Con muesca, los controles se apartan de los dos lados.
+	for node in [money.get_parent(),mission,player_button]:
+		node.position.x = 13+inset
+	toggle.position.x = size.x-128-inset
 	action.size = Vector2(203,56) if portrait else Vector2(224,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(355,99)
 	attack_button.position = size-Vector2(119,123)
+	for node in [action,attack_button]:
+		node.position.x -= inset
 	tavern.position = size-Vector2(273,118) if portrait else size-Vector2(509,99)
+	tavern.position.x -= inset
+	profile.arrange(not portrait)
 	profile.position = (size-profile.size)/2
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
@@ -510,7 +529,7 @@ func camera() -> void:
 	hero.rig.get_node("Silueta").visible = behind
 
 func paused() -> bool:
-	return market.visible or victory.visible or route_map.visible or profile.visible or sailing>0
+	return market.visible or victory.visible or route_map.visible or profile.visible or sailing>0 or must_turn
 
 func stop() -> void:
 	combat.cancel()
@@ -805,6 +824,8 @@ func _physics_process(delta: float) -> void:
 		save_interval += delta
 		if dirty and (urgent or save_interval>=2.0):
 			save_progress()
+	if must_turn:
+		return
 	if sailing>0:
 		voyage(delta)
 		return

@@ -21,6 +21,8 @@ var previous: Button
 var following: Button
 var sell_loot: Button
 var logout: Button
+var back: Button
+var content: Control
 # Posiciones del inventario que muestra cada fila de la pestaña Equipo.
 var shown := []
 
@@ -28,34 +30,53 @@ func setup(scene) -> void:
 	world = scene
 	size = Vector2(464,522)
 	add_theme_stylebox_override("panel",world.box(world.INK,8))
+	# El contenido va en un nodo propio para colocar las pestañas arriba o a la izquierda.
+	content = Control.new()
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(content)
 	title = world.label(self,Rect2(0,4,464,32),"",20,world.GOLD)
 	for i in TABS.size():
 		tabs.append(world.button(self,Rect2(10+i*112,40,108,42),TABS[i],open.bind(i)))
-	summary = world.label(self,Rect2(8,86,448,46),"",15)
+	summary = world.label(content,Rect2(8,86,448,46),"",15)
 	for i in Gear.SLOTS.size():
-		var b: Button = world.button(self,Rect2(10+i*89.5,88,86,42),Gear.SLOTS[i],pick.bind(i))
+		var b: Button = world.button(content,Rect2(10+i*89.5,88,86,42),Gear.SLOTS[i],pick.bind(i))
 		b.add_theme_font_size_override("font_size",14)
 		slots.append(b)
-	worn = world.label(self,Rect2(8,133,448,44),"",15)
+	worn = world.label(content,Rect2(8,133,448,44),"",15)
 	for i in 5:
-		var name_label: Label = world.label(self,Rect2(14,0,260,24),"",16)
-		var info: Label = world.label(self,Rect2(14,0,260,22),"",13,world.MUTED)
+		var name_label: Label = world.label(content,Rect2(14,0,260,24),"",16)
+		var info: Label = world.label(content,Rect2(14,0,260,22),"",13,world.MUTED)
 		for l in [name_label,info]:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			l.clip_text = true
-		var main: Button = world.button(self,Rect2(0,0,0,0),"",act.bind(i,0))
-		var second: Button = world.button(self,Rect2(0,0,0,0),"",act.bind(i,1))
+		var main: Button = world.button(content,Rect2(0,0,0,0),"",act.bind(i,0))
+		var second: Button = world.button(content,Rect2(0,0,0,0),"",act.bind(i,1))
 		for b in [main,second]:
 			b.add_theme_font_size_override("font_size",15)
 		rows.append({"name":name_label,"info":info,"main":main,"second":second})
-	previous = world.button(self,Rect2(10,402,72,44),"◀",turn.bind(-1))
-	following = world.button(self,Rect2(382,402,72,44),"▶",turn.bind(1))
-	footer = world.label(self,Rect2(86,402,292,44),"",15)
-	sell_loot = world.button(self,Rect2(10,402,444,44),"",sell_drops)
-	world.button(self,Rect2(10,462,218,50),"Volver al valle",world.close)
+	previous = world.button(content,Rect2(10,402,72,44),"<",turn.bind(-1))
+	following = world.button(content,Rect2(382,402,72,44),">",turn.bind(1))
+	footer = world.label(content,Rect2(86,402,292,44),"",15)
+	sell_loot = world.button(content,Rect2(10,402,444,44),"",sell_drops)
+	back = world.button(self,Rect2(10,462,218,50),"Volver al valle",world.close)
 	logout = world.button(self,Rect2(236,462,218,50),"Guardado local",world.leave_account)
 	logout.add_theme_font_size_override("font_size",14)
 	hide()
+
+# En horizontal las pestañas pasan a la izquierda y el panel cabe en pantallas bajas.
+func arrange(wide: bool) -> void:
+	var side := 158.0
+	size = Vector2(464+side,412) if wide else Vector2(464,522)
+	content.position = Vector2(side,-44) if wide else Vector2.ZERO
+	title.position = Vector2(side if wide else 0.0,4)
+	for i in tabs.size():
+		tabs[i].position = Vector2(10,10+i*54) if wide else Vector2(10+i*112,40)
+		tabs[i].size = Vector2(side-10,48) if wide else Vector2(108,42)
+	back.position = Vector2(10,352) if wide else Vector2(10,462)
+	back.size = Vector2(side-10,50) if wide else Vector2(218,50)
+	logout.position = Vector2(10,294) if wide else Vector2(236,462)
+	logout.size = Vector2(side-10,50) if wide else Vector2(218,50)
+	logout.add_theme_font_size_override("font_size",13 if wide else 14)
 
 func open(which: int) -> void:
 	tab = which
@@ -97,7 +118,8 @@ func update() -> void:
 		title.text += " de %s   ·   %d oro" % [Trade.TOWNS[town],world.game.gold]
 	for i in tabs.size():
 		tabs[i].disabled = town<0 and i in [SHOP,TAVERN]
-		tabs[i].add_theme_stylebox_override("normal",world.box(Color("c07a2c") if i==tab else Color("30655b")))
+		for state in ["normal","hover"]:
+			tabs[i].add_theme_stylebox_override(state,world.box(Color("c07a2c") if i==tab else Color("30655b")))
 	summary.visible = tab!=GEAR
 	worn.visible = tab==GEAR
 	previous.visible = tab==GEAR
@@ -111,7 +133,7 @@ func update() -> void:
 			part.hide()
 	var account: bool = world.cloud!=null and not str(world.cloud.user()).is_empty()
 	logout.disabled = not account
-	logout.text = "Cerrar sesión · "+str(world.cloud.status()) if account else "Guardado local"
+	logout.text = "Cerrar sesión\n"+str(world.cloud.status()) if account else "Guardado local"
 	match tab:
 		STATS: draw_stats(a)
 		GEAR: draw_gear(a,town)

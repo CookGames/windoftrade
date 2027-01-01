@@ -14,7 +14,7 @@ main,#status{position:fixed;inset:0;overflow:auto;background:radial-gradient(ell
 #status img{width:min(96vw,840px);height:65vh;object-fit:contain}
 progress{width:min(64vw,320px);height:7px;accent-color:#efbc65;margin:auto}
 form{width:min(100%,372px);margin:auto}
-.logo{display:block;margin:0 auto;width:100%;height:clamp(97px,26dvh,210px);object-fit:contain}
+.logo{display:block;margin:0 auto;width:100%;height:clamp(97px,26dvh,210px);object-fit:contain;mix-blend-mode:lighten}
 nav{display:flex;gap:4px;padding:4px;border:1px solid #47716c;border-radius:12px;background:#10272b}
 button,input{font:inherit}
 button,.file{cursor:pointer;min-height:46px;color:#c5dcd5;border:0;background:transparent;border-radius:8px;font-weight:600}
@@ -31,7 +31,21 @@ button:disabled{opacity:.6}
 .file{display:grid;place-items:center;color:#ffda8b;font-size:15px}
 small{display:block;font-size:14px;line-height:1.45;text-align:center;color:#c4d6cf}
 [hidden]{display:none!important}
-#warning{position:fixed;bottom:2px;left:2px;background:#7f2e21;padding:6px}
+#turn{position:fixed;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:18px;padding:24px;text-align:center;background:radial-gradient(ellipse at 50% 60%,#1d4546,#10292e 67%);touch-action:none}
+#turn h1{margin:0;font-size:25px;color:#ffda8b}
+#turn p{margin:0;font-size:17px;line-height:1.5;color:#c4d6cf}
+#turn svg{width:128px;height:128px}
+#turn .phone{transform-origin:64px 64px;animation:turn 2.6s ease-in-out infinite}
+#turn button{padding:0 22px;color:#10292e;background:#efbc65}
+@keyframes turn{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(90deg)}100%{transform:rotate(90deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){#turn .phone{animation:none;transform:rotate(90deg)}}
+@media(orientation:landscape) and (max-height:480px){
+form{width:min(100%,780px);display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:center}
+form>*{grid-column:2}
+.logo{grid-column:1;grid-row:1/span 7;height:min(74vh,300px)}
+.field{margin:9px 0 2px}.field input{height:44px}.remember{margin:10px 0}
+}
+#warning{z-index:6;position:fixed;bottom:2px;left:2px;background:#7f2e21;padding:6px}
 </style>
 </head>
 <body>
@@ -49,6 +63,13 @@ small{display:block;font-size:14px;line-height:1.45;text-align:center;color:#c4d
 <small>Tu partida se guarda en la nube. Usa una contraseña exclusiva y guárdala. Sin correo no hay recuperación automática.</small>
 </form>
 </main>
+<div id="turn" hidden role="alert">
+<svg viewBox="0 0 128 128" aria-hidden="true"><g class="phone"><rect x="40" y="18" width="48" height="92" rx="9" fill="#10272b" stroke="#efbc65" stroke-width="5"/><rect x="48" y="30" width="32" height="62" rx="2" fill="#346b62"/><circle cx="64" cy="101" r="3.4" fill="#efbc65"/></g></svg>
+<h1>Gira el móvil</h1>
+<p>Wind of Trade se juega en horizontal.<br>La partida está en pausa.</p>
+<button type="button" id="rotate" hidden>Girar y ver a pantalla completa</button>
+</div>
+<div id="insets" style="position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)"></div>
 <div id="warning" hidden role="alert"></div>
 <script src="$GODOT_URL"></script>
 <script>
@@ -59,6 +80,19 @@ const config=$GODOT_CONFIG
 const server={url:'https://rvldkdzwkjdjotistrzt.supabase.co',publishableKey:'sb_publishable_gI7vc8n4d6NCEcSjUwSoPg_Zp6YoZgD'}
 let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
 let pendingKey, cachedToken='', lastSent=0, timer=0, dueAt=Infinity
+// En móviles y tabletas el juego solo se muestra en horizontal. La cuenta se puede crear en vertical.
+const handheld=matchMedia('(hover:none) and (pointer:coarse)')
+window.windMustTurn=()=>launched&&handheld.matches&&innerHeight>innerWidth
+window.windInset=()=>{const s=getComputedStyle($('insets'));return Math.max(parseFloat(s.paddingLeft)||0,parseFloat(s.paddingRight)||0)*devicePixelRatio}
+function checkTurn(){$('turn').hidden=!window.windMustTurn()}
+window.addEventListener('resize',checkTurn)
+window.addEventListener('orientationchange',()=>setTimeout(checkTurn,250))
+// Android permite girar la pantalla desde la web. En iPhone hay que girarlo a mano.
+$('rotate').hidden=!(document.documentElement.requestFullscreen&&screen.orientation?.lock)
+$('rotate').onclick=async()=>{
+ try{await document.documentElement.requestFullscreen();await screen.orientation.lock('landscape')}catch{}
+ checkTurn()
+}
 // El juego consulta cuántos dedos siguen en la pantalla.
 for(const type of ['touchstart','touchend','touchcancel'])
  window.addEventListener(type,event=>{window.windTouches=event.touches.length},{capture:true,passive:true})
@@ -185,6 +219,7 @@ window.windSave={
 async function start(){
  if(launched)return
  launched=true
+ checkTurn()
  account.elements.password.value=''
  document.querySelector('main').hidden=true
  $('status').hidden=false

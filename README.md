@@ -2,13 +2,13 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.8.1 de comercio y aventura en 3D con cámara isométrica. Recorre diez poblaciones, acepta encargos y explora los territorios de lobos, bandidos, jabalíes, arañas, esqueletos y ogros. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.9.0 de comercio y aventura en 3D con cámara isométrica. Recorre diez poblaciones, acepta encargos y explora los territorios de lobos, bandidos, jabalíes, arañas, esqueletos y ogros. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
 ## Inicio
 
-Abre el enlace en un navegador con WebGL 2. En móvil, apoya el dedo en la mitad izquierda de la pantalla y arrástralo para dirigir al mercader. El joystick es invisible. Cuanto más deslices el dedo, más rápido caminarás. Suelta para detenerte. En ordenador puedes hacer clic en el terreno. Para cruzar el mar, entra al mercado del puerto y compra un pasaje.
+Abre el enlace en un navegador con WebGL 2. En móvil se juega en horizontal: si lo tienes en vertical, una pantalla te pide girarlo y la partida queda en pausa. Apoya el dedo en la mitad izquierda de la pantalla y arrástralo para dirigir al mercader. El joystick es invisible. Cuanto más deslices el dedo, más rápido caminarás. Suelta para detenerte. En ordenador puedes hacer clic en el terreno. Para cruzar el mar, entra al mercado del puerto y compra un pasaje.
 
 Para desarrollar, importa `project.godot` en Godot 4.7.2 y pulsa F5. La escena principal es `valle.tscn`. El escritorio utiliza Forward+ y la exportación web utiliza Compatibility con WebGL 2 y un solo hilo. Con las plantillas web instaladas, crea la carpeta `build` y ejecuta `godot --headless --path . --export-release Web build/index.html`. La rama `gh-pages` contiene la exportación pública.
 
@@ -40,7 +40,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 
 Los materiales PBR del terreno, la madera, las tejas y el yeso proceden de [Poly Haven](pbr/README.md) con licencia CC0.
 
-<img src="Docs/movil.png" alt="Partida en vertical" width="300">
+![Partida en un móvil en horizontal](Docs/movil.png)
 
 Los precios son fijos. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
 

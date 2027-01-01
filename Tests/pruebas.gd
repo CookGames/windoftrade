@@ -82,6 +82,9 @@ func valley(world) -> void:
 	check(world.chart.dot.position.is_equal_approx(world.chart.chart(world.game.pos)),"Posición en mapamundi")
 	await capture("mapamundi")
 	map_view(world)
+	screens(world)
+	world.show_map()
+	world.show_map()
 	world.close()
 	var finger := InputEventScreenTouch.new()
 	finger.pressed = true
@@ -156,6 +159,25 @@ func valley(world) -> void:
 	check(world.victory.visible,"Victoria")
 	world.restart()
 	check(not world.victory.visible and world.game.gold == 100,"Reinicio")
+
+func screens(w) -> void:
+	# Los paneles deben caber en horizontal con la interfaz de móvil y la de escritorio.
+	for touch in [true,false]:
+		w.touch_screen = touch
+		w.resize()
+		var base := Vector2(800,450) if touch else Vector2(960,540)
+		var window := Vector2(root.size)
+		var area := Rect2(Vector2.ZERO,window/minf(window.x/base.x,window.y/base.y)).grow(0.1)
+		for node in [w.profile,w.market,w.route_map,w.victory,w.toggle,w.action,w.tavern,w.attack_button,w.mission]:
+			check(area.encloses(Rect2(node.position,node.size)),"Cabe en pantalla: %s en %s" % [Rect2(node.position,node.size),area])
+	w.must_turn = true
+	var still: Vector2 = w.game.pos
+	w.stick = Vector2.RIGHT
+	w._physics_process(0.1)
+	check(w.paused() and w.game.pos==still,"En pausa mientras hay que girar el móvil")
+	w.must_turn = false
+	w.stop()
+	w.refresh()
 
 func map_view(w) -> void:
 	var map = w.chart
