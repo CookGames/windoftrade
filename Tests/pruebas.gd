@@ -62,6 +62,27 @@ func run() -> void:
 	world.hero.heading = 0.32
 	world.hero.pose(0.4,Vector2.ZERO)
 	await capture("valle")
+	world.show_map()
+	await process_frame
+	check(world.chart.dot.position.is_equal_approx(world.chart.chart(world.game.pos)),"Posición en mapamundi")
+	await capture("mapamundi")
+	world.close()
+	var finger := InputEventScreenTouch.new()
+	finger.pressed = true
+	finger.index = 3
+	finger.position = Vector2(837,321)
+	world._unhandled_input(finger)
+	check(world.touch_id<0,"No mover desde la derecha")
+	finger.position = Vector2(140,310)
+	world._unhandled_input(finger)
+	var drag := InputEventScreenDrag.new()
+	drag.index = 3
+	drag.position = finger.position+Vector2(70,0)
+	world._input(drag)
+	check(world.stick==Vector2.RIGHT,"Joystick izquierdo")
+	finger.pressed = false
+	world._input(finger)
+	check(world.stick==Vector2.ZERO and world.touch_id<0,"Soltar joystick")
 	var key := InputEventKey.new()
 	key.keycode = KEY_E
 	key.pressed = true

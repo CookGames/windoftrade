@@ -34,6 +34,8 @@ var zoom := 15.0
 var stick := Vector2.ZERO
 var press := Vector2.INF
 var moving_touch := false
+var touch_id := -1
+var chart: Control
 var sailing := 0.0
 var sailing_to_island := true
 var feedback := 0.0
@@ -127,22 +129,15 @@ func _ready() -> void:
 	resize()
 
 func build_map() -> void:
-	route_map = panel(hud,Rect2(0,0,466,405))
-	label(route_map,Rect2(0,10,466,42),"Rutas del valle",23,GOLD)
-	panel(route_map,Rect2(14,62,438,225),Color("296374"))
-	panel(route_map,Rect2(14,62,286,225),Color("6b8a52"))
-	panel(route_map,Rect2(331,71,112,94),Color("8fa65a"))
-	var points := [Vector2(82,231),Vector2(82,115),Vector2(231,231),Vector2(231,115),Vector2(386,115)]
-	for pair in $Mapa.LINKS:
-		var line := Line2D.new()
-		line.points = PackedVector2Array([points[pair[0]],points[pair[1]]])
-		line.width = 5
-		line.default_color = GOLD
-		route_map.add_child(line)
-	for i in 5:
-		button(route_map,Rect2(points[i]-Vector2(58,26),Vector2(116,52)),Trade.TOWNS[i],travel.bind(i))
-	label(route_map,Rect2(0,292,466,42),"Elige destino o explora a pie. El barco sale del puerto.",15)
-	button(route_map,Rect2(117,343,232,48),"Volver al valle",close)
+	route_map = panel(hud,Rect2(0,0,470,490))
+	label(route_map,Rect2(0,4,470,42),"Mapamundi",23,GOLD)
+	chart = preload("res://mapamundi.gd").new()
+	route_map.add_child(chart)
+	chart.position = Vector2(10,48)
+	chart.size = Vector2(450,348)
+	chart.setup(self)
+	label(route_map,Rect2(0,397,470,32),"Punto rojo · Tu posición     |     Toca para viajar",15)
+	button(route_map,Rect2(119,430,232,48),"Volver al valle",close)
 	route_map.hide()
 
 func resize() -> void:
@@ -206,6 +201,11 @@ func stop() -> void:
 	marker.hide()
 	stick = Vector2.ZERO
 	press = Vector2.INF
+	touch_id = -1
+
+func _notification(what: int) -> void:
+	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(marker):
+		stop()
 
 func show_map() -> void:
 	if sailing>0 or victory.visible:
@@ -259,6 +259,14 @@ func contract() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if paused():
 		return
+	if event is InputEventScreenTouch:
+		if event.pressed and touch_id<0 and event.position.x < get_viewport().get_visible_rect().size.x*0.5:
+			stop()
+			touch_id = event.index
+			press = event.position
+		return
+	if event.device==InputEvent.DEVICE_ID_EMULATION or touch_id>=0:
+		return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP or event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
 			zoom = clampf(zoom + (-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),8,24)
@@ -269,6 +277,15 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _input(event: InputEvent) -> void:
 	if press==Vector2.INF or paused():
+		return
+	if touch_id>=0:
+		if event is InputEventScreenDrag and event.index==touch_id:
+			var offset: Vector2 = event.position-press
+			stick = offset.normalized()*clampf((offset.length()-8.0)/52.0,0.0,1.0)
+		elif event is InputEventScreenTouch and event.index==touch_id and (not event.pressed or event.canceled):
+			stop()
+		return
+	if event.device==InputEvent.DEVICE_ID_EMULATION:
 		return
 	if event is InputEventMouseMotion:
 		var offset: Vector2 = event.position-press
@@ -312,6 +329,7 @@ func build_market() -> void:
 
 
 func refresh() -> void:
+	money.get_parent().visible = not route_map.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
 	money.text = "%d / 500 oro" % game.gold
@@ -331,7 +349,7 @@ func refresh() -> void:
 		var ready_to_deliver: bool = last_town==job[0] and game.bag[job[1]]>=job[2]
 		mission.text = ("Entregar   " if ready_to_deliver else "")+"%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
 	hint.visible = not paused()
-	hint.text = "Toca para caminar o arrastra para dirigir" if portrait else "WASD   ·   Clic para caminar   ·   M mapa"
+	hint.text = "Arrastra en la mitad izquierda para caminar" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Clic para caminar   ·   M mapa"
 	feedback = 5
 	if not market.visible:
 		action.text = "Mercado de "+Trade.TOWNS[last_town] if last_town>=0 else ""

@@ -7,6 +7,28 @@ const GRASS := "8eaf50"
 const ROOFS := ["b64728","335565","8b3941","297372","ce6337"]
 const LINKS := [[0,1],[0,2],[1,3],[2,3]]
 var batches := {}
+var surfaces := {}
+const MATERIALS := [
+	["grass_ground",4.8,1.08,0.4],
+	["dirt_floor",3.9,1.32,0.44],
+	["clay_roof_tiles",3.0,1.72,0.19],
+	["oak_wood_planks",2.5,1.6,0.51],
+	["white_plaster_02",2.5,1.75,0.53]
+]
+
+func finish(id: int) -> ShaderMaterial:
+	if not surfaces.has(id):
+		var data: Array = MATERIALS[id-1]
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://pbr/surface.gdshader")
+		for layer in [["diffuse","Diffuse"],["relief","nor_gl"],["rough","Rough"]]:
+			mat.set_shader_parameter(layer[0],load("res://pbr/%s_%s.webp" % [data[0],layer[1]]))
+		mat.set_shader_parameter("span",data[1])
+		mat.set_shader_parameter("strength",data[2])
+		mat.set_shader_parameter("midpoint",data[3])
+		mat.set_shader_parameter("roofing",id==3)
+		surfaces[id] = mat
+	return surfaces[id]
 var rng := RandomNumberGenerator.new()
 var model
 var blades := []
@@ -17,7 +39,18 @@ var discoveries := []
 const CACHE := [Vector2(-45,36),Vector2(-67,-36),Vector2(12,40),Vector2(-23,2),Vector2(-32,-61),Vector2(100,-32)]
 
 func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO) -> void:
-	var key := Vector3i(floori(p.x/24),kind,floori(p.z/24))
+	var layer := 0
+	if color==GRASS:
+		layer = 1
+	elif color==ROAD:
+		layer = 2
+	elif color in ROOFS and kind==0 and size.x>4:
+		layer = 3
+	elif color in [TIMBER,WOOD] and kind==0:
+		layer = 4
+	elif color in ["ffdfa1","edc488","e8d2a3"]:
+		layer = 5
+	var key := Vector3i(floori(p.x/24),kind+layer*4,floori(p.z/24))
 	if not batches.has(key):
 		batches[key] = []
 	batches[key].append([Transform3D(Basis.from_euler(rot)*Basis.from_scale(size),p),Color(color)])
@@ -53,12 +86,14 @@ func flush() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
-		mm.mesh = meshes[key.y]
+		mm.mesh = meshes[key.y%4]
 		mm.instance_count = list.size()
 		for i in list.size():
 			mm.set_instance_transform(i,list[i][0])
 			mm.set_instance_color(i,list[i][1])
 		var node := MultiMeshInstance3D.new()
+		if key.y>=4:
+			node.material_override = finish(int(key.y/4))
 		node.multimesh = mm
 		add_child(node)
 	batches.clear()
