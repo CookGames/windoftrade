@@ -1,7 +1,7 @@
 extends Node3D
 
 const Trade = preload("res://comercio.gd")
-const Merchant = preload("res://mercader.gd")
+const Monster = preload("res://monstruos.gd")
 const REACH := 2.85
 const INTERVAL := 0.53
 const Roads = preload("res://caminos.gd")
@@ -39,7 +39,6 @@ const TYPES := [
 	{"name":"Dragón","life":420,"damage":28,"speed":2.6,"xp":450,"drop":1.00,"boss":true,"tall":5.0,"color":"ff3b6b","reach":2.75,
 		"gear":[59,19,38,78,98,15,107,117,128,129,145,167,168,170,172,176,205]}
 ]
-const HUMANOIDS := [1,4,5,7,10]
 # Monstruos habituales de cada franja. La franja depende de la distancia al camino.
 const ZONES := [[0,1,2,6,7],[0,2,3,6,7],[1,3,4,7,8],[4,8,9],[8,9,10],[9,10]]
 const BANDS := [13.0,22.0,33.0,46.0,62.0]
@@ -205,163 +204,22 @@ func calm() -> void:
 			e.angry = 0.0
 			e.pos = e.base
 
-func humanoid(kind: int) -> Node3D:
-	var actor := Merchant.new()
-	actor.traveler = true
-	if kind==4:
-		actor.tint = Color("efe8d0",0.86)
-	elif kind==5:
-		actor.tint = Color("6f8f4a",0.68)
-	elif kind==7:
-		actor.tint = Color("5fa83f",0.6)
-	elif kind==10:
-		actor.tint = Color("7fd4f2",0.85)
-	add_child(actor)
-	Outfit.weapon(hand(actor,14),{1:9,4:5,5:1,7:3,10:2}[kind])
-	if kind==1:
-		piece(actor,Vector3(0,1.63,0.18),Vector3(0.35,0.14,0.14),"271d26")
-		piece(actor,Vector3(0,1.98,0),Vector3(0.54,0.26,0.54),"442a37")
-	elif kind==4:
-		piece(actor,Vector3(0,1.98,0),Vector3(0.5,0.3,0.5),"6c7480")
-		for side in [-1,1]:
-			piece(actor,Vector3(side*0.09,1.73,0.23),Vector3(0.1,0.1,0.05),"d83a2c")
-	elif kind==7:
-		actor.scale = Vector3.ONE*0.74
-		piece(actor,Vector3(0,1.98,0),Vector3(0.48,0.24,0.48),"8a3b2e")
-		piece(actor,Vector3(0,1.64,0.3),Vector3(0.09,0.09,0.2),"78c455")
-		for side in [-1,1]:
-			piece(actor,Vector3(side*0.37,1.76,0),Vector3(0.34,0.14,0.06),"78c455").rotation.z = side*0.35
-			piece(actor,Vector3(side*0.1,1.75,0.24),Vector3(0.09,0.09,0.04),"ffe14d")
-	elif kind==10:
-		actor.scale = Vector3.ONE*1.12
-		piece(actor,Vector3(0,1.9,-0.04),Vector3(0.58,0.44,0.56),"27425f")
-		piece(actor,Vector3(0,1.66,-0.26),Vector3(0.58,0.6,0.12),"27425f")
-		piece(actor,Vector3(0,0.55,0),Vector3(0.72,0.95,0.56),"345a7d")
-		for side in [-1,1]:
-			piece(actor,Vector3(side*0.1,1.73,0.24),Vector3(0.1,0.07,0.05),"f2ffff").material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	else:
-		actor.scale = Vector3.ONE*1.6
-		piece(actor,Vector3(0,1.98,0),Vector3(0.52,0.28,0.52),"5c3a2a")
-		for side in [-1,1]:
-			piece(actor,Vector3(side*0.3,2.1,0),Vector3(0.13,0.4,0.13),"f2e6c4").rotation.z = -side*0.5
-			piece(actor,Vector3(side*0.1,1.62,0.25),Vector3(0.06,0.16,0.06),"fff6dc")
-	return actor
-
-func legs(actor: Node3D, positions: Array, size: Vector3, color: String, lean := 0.0) -> void:
-	for spot in positions:
-		var foot := piece(actor,spot,size,color)
-		foot.rotation.z = lean*signf(spot.x)
-		foot.set_meta("stride",signf(spot.x)*(1 if int(round(spot.z*10))%2==0 else -1))
-
-func beast(kind: int) -> Node3D:
-	var actor := Node3D.new()
-	add_child(actor)
-	match kind:
-		0:
-			piece(actor,Vector3(0,0.71,0),Vector3(0.58,0.66,1.32),"585665")
-			piece(actor,Vector3(0,0.89,0.48),Vector3(0.71,0.69,0.64),"363343")
-			piece(actor,Vector3(0,1.11,0.79),Vector3(0.62,0.54,0.59),"706d7b")
-			piece(actor,Vector3(0,1.01,1.13),Vector3(0.35,0.23,0.3),"dad4c2")
-			piece(actor,Vector3(0,1.09,1.27),Vector3(0.24,0.12,0.14),"29212a")
-			piece(actor,Vector3(0,0.76,-0.97),Vector3(0.21,0.2,0.83),"353243").rotation.x = 0.49
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.2,1.43,0.68),Vector3(0.18,0.29,0.16),"392e39").rotation.z = -side*0.19
-				piece(actor,Vector3(side*0.17,1.19,1.09),Vector3(0.103,0.072,0.046),"ff9027")
-			legs(actor,[Vector3(-0.22,0.29,-0.5),Vector3(0.22,0.29,-0.5),Vector3(-0.22,0.29,0.4),Vector3(0.22,0.29,0.4)],Vector3(0.16,0.58,0.19),"373242")
-		2:
-			piece(actor,Vector3(0,0.72,-0.05),Vector3(0.82,0.78,1.4),"6b4630")
-			piece(actor,Vector3(0,1.18,0.05),Vector3(0.24,0.2,1.3),"33241f")
-			piece(actor,Vector3(0,0.78,0.85),Vector3(0.62,0.58,0.55),"7c5339")
-			piece(actor,Vector3(0,0.66,1.2),Vector3(0.34,0.28,0.24),"c98b78")
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.25,0.7,1.2),Vector3(0.09,0.34,0.09),"fff3d2").rotation.z = side*0.35
-				piece(actor,Vector3(side*0.25,1.12,0.78),Vector3(0.18,0.2,0.1),"4b3023")
-				piece(actor,Vector3(side*0.2,0.93,1.13),Vector3(0.08,0.07,0.04),"e0452b")
-			legs(actor,[Vector3(-0.28,0.2,-0.5),Vector3(0.28,0.2,-0.5),Vector3(-0.28,0.2,0.4),Vector3(0.28,0.2,0.4)],Vector3(0.2,0.42,0.2),"33241f")
-		3:
-			piece(actor,Vector3(0,0.72,-0.5),Vector3(0.95,0.72,0.95),"3b2a4d")
-			piece(actor,Vector3(0,1.09,-0.5),Vector3(0.4,0.06,0.5),"d35cff")
-			piece(actor,Vector3(0,0.6,0.3),Vector3(0.6,0.46,0.66),"53396b")
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.14,0.72,0.64),Vector3(0.13,0.12,0.05),"ff3e4e")
-				piece(actor,Vector3(side*0.1,0.38,0.68),Vector3(0.07,0.2,0.07),"efe3ff")
-			var feet := []
-			for side in [-1,1]:
-				for j in 4:
-					feet.append(Vector3(side*0.72,0.42,-0.35+j*0.3))
-			legs(actor,feet,Vector3(0.1,1.0,0.1),"2a1d38",0.75)
-		6:
-			for i in 7:
-				piece(actor,Vector3(sin(i*1.25)*0.28,0.17,0.35-i*0.27),Vector3(0.34-i*0.032,0.3-i*0.025,0.34),"5f9e3d" if i%2==0 else "3f7230")
-			piece(actor,Vector3(0,0.5,0.5),Vector3(0.24,0.7,0.24),"5f9e3d")
-			piece(actor,Vector3(0,0.68,0.4),Vector3(0.62,0.5,0.1),"86c455")
-			piece(actor,Vector3(0,0.93,0.63),Vector3(0.32,0.22,0.46),"5f9e3d")
-			piece(actor,Vector3(0,0.86,0.94),Vector3(0.05,0.03,0.24),"e0333f")
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.13,1.0,0.8),Vector3(0.07,0.08,0.08),"ffd83d")
-		8:
-			piece(actor,Vector3(0,0.42,0),Vector3(0.78,0.34,1.1),"9a4a24")
-			piece(actor,Vector3(0,0.46,0.58),Vector3(0.6,0.3,0.32),"b75d2e")
-			var tail := [Vector3(0,0.5,-0.64),Vector3(0,0.74,-0.82),Vector3(0,1.02,-0.84),Vector3(0,1.28,-0.7),Vector3(0,1.42,-0.45)]
-			for i in tail.size():
-				piece(actor,tail[i],Vector3(0.27,0.32,0.32),"9a4a24" if i%2==0 else "b75d2e")
-			piece(actor,Vector3(0,1.36,-0.2),Vector3(0.12,0.32,0.14),"2b1a1a").rotation.x = 0.7
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.55,0.42,0.72),Vector3(0.18,0.17,0.5),"b75d2e").rotation.y = side*0.35
-				piece(actor,Vector3(side*0.62,0.46,1.12),Vector3(0.36,0.26,0.34),"c96b35")
-				piece(actor,Vector3(side*0.13,0.64,0.72),Vector3(0.08,0.08,0.05),"fff04d")
-			var claws := []
-			for side in [-1,1]:
-				for j in 3:
-					claws.append(Vector3(side*0.56,0.26,-0.35+j*0.3))
-			legs(actor,claws,Vector3(0.1,0.62,0.1),"6b3018",0.7)
-		9:
-			piece(actor,Vector3(0,1.0,-0.1),Vector3(1.12,1.06,1.75),"6a4529")
-			piece(actor,Vector3(0,1.4,0.35),Vector3(0.95,0.55,0.7),"74502f")
-			piece(actor,Vector3(0,1.33,1.02),Vector3(0.76,0.68,0.6),"7d5735")
-			piece(actor,Vector3(0,1.18,1.4),Vector3(0.38,0.3,0.3),"c9a27a")
-			piece(actor,Vector3(0,1.27,1.56),Vector3(0.17,0.11,0.07),"241813")
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.29,1.72,0.95),Vector3(0.22,0.22,0.12),"5a3a22")
-				piece(actor,Vector3(side*0.19,1.42,1.33),Vector3(0.08,0.08,0.04),"20120c")
-			legs(actor,[Vector3(-0.38,0.3,-0.7),Vector3(0.38,0.3,-0.7),Vector3(-0.38,0.3,0.6),Vector3(0.38,0.3,0.6)],Vector3(0.34,0.62,0.38),"4d3220")
-		11:
-			piece(actor,Vector3(0,2.05,0),Vector3(1.75,1.35,1.05),"7e8288")
-			piece(actor,Vector3(0,1.25,0),Vector3(1.1,0.55,0.8),"666a70")
-			piece(actor,Vector3(0,3.0,0.12),Vector3(0.72,0.62,0.7),"8f9399")
-			piece(actor,Vector3(0,2.1,0.54),Vector3(0.42,0.42,0.08),"ffb52e").material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			piece(actor,Vector3(-0.5,2.76,0.1),Vector3(0.7,0.14,0.8),"6f9a4a")
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.17,3.05,0.49),Vector3(0.14,0.1,0.05),"ffd24a").material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				piece(actor,Vector3(side*1.15,1.9,0.1),Vector3(0.5,1.15,0.55),"74787e")
-				piece(actor,Vector3(side*1.2,1.05,0.2),Vector3(0.66,0.72,0.72),"8f9399")
-			legs(actor,[Vector3(-0.38,0.5,0),Vector3(0.38,0.5,0)],Vector3(0.5,1.0,0.58),"666a70")
-		12:
-			piece(actor,Vector3(0,1.35,-0.3),Vector3(1.35,1.25,2.3),"a3283a")
-			piece(actor,Vector3(0,0.95,-0.25),Vector3(1.0,0.6,2.0),"f0b45a")
-			piece(actor,Vector3(0,2.15,0.95),Vector3(0.6,1.35,0.62),"a3283a").rotation.x = 0.45
-			piece(actor,Vector3(0,2.95,1.45),Vector3(0.72,0.58,0.85),"b93045")
-			piece(actor,Vector3(0,2.83,2.0),Vector3(0.5,0.34,0.55),"b93045")
-			piece(actor,Vector3(0,2.63,1.95),Vector3(0.42,0.1,0.5),"f0b45a")
-			for i in 4:
-				piece(actor,Vector3(0,1.2-i*0.2,-1.65-i*0.5),Vector3(0.62-i*0.13,0.55-i*0.11,0.62),"a3283a" if i%2==0 else "8b2033")
-			for i in 5:
-				piece(actor,Vector3(0,2.08,0.5-i*0.42),Vector3(0.12,0.34,0.24),"f0b45a").rotation.x = PI/4
-			for side in [-1,1]:
-				piece(actor,Vector3(side*0.24,3.38,1.15),Vector3(0.13,0.5,0.13),"f6e7c4").rotation.x = -0.5
-				piece(actor,Vector3(side*0.28,3.05,1.85),Vector3(0.12,0.12,0.1),"ffe84d").material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				piece(actor,Vector3(side*1.45,2.45,-0.35),Vector3(1.9,0.09,1.35),"d9523f").rotation.z = side*0.5
-				piece(actor,Vector3(side*1.4,2.52,0.3),Vector3(2.0,0.16,0.16),"8b2033").rotation.z = side*0.5
-			legs(actor,[Vector3(-0.55,0.4,-1.0),Vector3(0.55,0.4,-1.0),Vector3(-0.55,0.4,0.4),Vector3(0.55,0.4,0.4)],Vector3(0.38,0.82,0.45),"8b2033")
-	return actor
-
 func model(e: Dictionary) -> void:
-	var actor := humanoid(e.kind) if e.kind in HUMANOIDS else beast(e.kind)
+	var actor := Monster.new()
+	add_child(actor)
+	actor.setup(e.kind)
+	if e.kind==4:
+		var grip := BoneAttachment3D.new()
+		actor.rig.add_child(grip)
+		grip.bone_name = "handslot.r"
+		Outfit.weapon(grip,5)
 	e.node = actor
 	var tag := Label3D.new()
 	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	tag.no_depth_test = true
-	tag.position.y = TYPES[e.kind].tall/actor.scale.y
+	tag.position.y = TYPES[e.kind].tall
+	tag.layers = 2
+	actor.tag = tag
 	tag.font_size = 34
 	tag.outline_size = 10
 	tag.pixel_size = 0.016
@@ -454,6 +312,7 @@ func attack() -> void:
 	victim.flash = 0.17
 	victim.angry = GRUDGE
 	show_life(victim)
+	world.ambience.particles.burst(victim.pos,Color(1,0.85,0.4) if critical else Color(1,0.6,0.35))
 	if victim.hp>0:
 		if critical:
 			world.notify_player("¡Golpe crítico!")
@@ -462,7 +321,9 @@ func attack() -> void:
 	victim.sleep = RESPAWN
 	victim.angry = 0.0
 	if victim.node:
-		victim.node.hide()
+		victim.node.die()
+		world.ambience.particles.burst(victim.pos,Color(TYPES[victim.kind].color),1.2)
+		world.ambience.particles.mark(victim.pos,1.7 if type.boss else 1.0)
 	var previous: int = stats.level
 	var xp: int = stats.reward(victim.kind,int(type.xp*(1+0.25*(victim.rank-1))),victim.rank)
 	world.dirty = true
@@ -562,17 +423,7 @@ func tick(delta: float) -> void:
 		e.step += delta*10
 		var lunge: float = maxf(0,e.cool-1.18)*1.75 if chase else 0.0
 		var pos: Vector2 = e.pos+dir*lunge
-		e.node.visible = true
+		if not e.node.visible or e.node.dying>0:
+			e.node.revive()
 		e.node.position = Vector3(pos.x,0.06+e.flash+absf(sin(e.step))*0.06*int(moving),pos.y)
-		if e.kind in HUMANOIDS:
-			e.node.pose(delta,dir*2.5 if moving else Vector2.ZERO)
-			if chase:
-				e.node.heading = atan2(dir.x,dir.y)
-			if lunge>0:
-				e.node.rig.set_bone_pose_rotation(12,Quaternion(Vector3.RIGHT,-1.45))
-		else:
-			if dir!=Vector2.ZERO:
-				e.node.rotation.y = atan2(dir.x,dir.y)
-			for leg in e.node.get_children():
-				if leg.has_meta("stride"):
-					leg.rotation.x = sin(e.step)*0.55*leg.get_meta("stride") if moving else 0.0
+		e.node.pose(delta,moving,dir,clampf(lunge/0.38,0,1))

@@ -3,6 +3,7 @@ const Trade = preload("res://comercio.gd")
 const Roads = preload("res://caminos.gd")
 const Town = preload("res://ciudadanos.gd")
 const Plots = preload("res://ciudad.gd")
+const Grain = preload("res://ruido.gd")
 const WOOD := "73412b"
 const TIMBER := "aa6535"
 const ROAD := "e7b879"
@@ -13,6 +14,9 @@ const WALLS := ["ffdfa1",TIMBER,"f3d9c4","fff7ea","aaa59e","f6cf7c","e5c3a8","df
 var batches := {}
 # Faroles y fuegos para el resplandor: [posición, tamaño del halo].
 var lamps := []
+# Chimeneas que echan humo y fuegos con ascuas.
+var vents := []
+var flames := []
 static var surfaces := {}
 # Textura, metros que cubre, detalle, color medio, relieve y factor de rugosidad.
 const MATERIALS := [
@@ -23,20 +27,36 @@ const MATERIALS := [
 	["white_plaster_02",2.5,0.9,Color(0.54,0.52,0.48),0.8,0.95],
 	["castle_wall_slates",2.6,0.7,Color(0.54,0.49,0.4),0.9,1.15],
 	["cobblestone_floor_04",3.4,0.62,Color(0.54,0.49,0.38),0.9,0.85],
-	["rock_face",7.0,1.5,Color(0.38,0.27,0.19),2.2,1.0]
+	["rock_face",7.0,1.5,Color(0.38,0.27,0.19),2.2,1.0],
+	["bark_brown_02",1.5,0.9,Color(0.37,0.34,0.25),1.6,1.0],
+	["coast_sand_01",5.0,0.8,Color(0.51,0.45,0.36),1.0,1.0],
+	["rough_linen",1.1,0.8,Color(0.57,0.67,0.8),0.8,1.1]
 ]
+# Cuánto varía cada material con el ruido.
+const VARIETY := [0.3,0.24,0.14,0.14,0.1,0.14,0.2,0.16,0.14,0.16,0.06]
 # Colores de las piezas de piedra, de las rocas y de las que dan luz.
 const STONES := ["908073","aaa59e","b6b0a6","94908a","bdab90","c9bda4","d3c3a6","b6a387","c4b295","a8967b","7b6f6a","a87558","73504a","54494a","b8ad9b","9a9082","6b5f5c"]
 const ROCKS := ["858678","6d7077","7b7e84","85888e","4a4447","8a5a44"]
 const SHINING := {"ffd479":2.2,"ffba49":1.25,"ff8a2b":2.6}
 const COBBLE := "c6a67c"
-const EMITTER := 9
+const SAND := ["f4cb85","efcb81"]
+const LEAVES := ["235841","347646","568f48","608737","92b339"]
+const CLOTH := 11
+const EMITTER := 12
+const FOLIAGE := 13
+# Capa que la cámara espejo del agua no dibuja.
+const UNSEEN := 2
 
 func finish(id: int) -> ShaderMaterial:
 	if not surfaces.has(id):
 		var mat := ShaderMaterial.new()
 		if id==EMITTER:
 			mat.shader = preload("res://pbr/luz.gdshader")
+			surfaces[id] = mat
+			return mat
+		if id==FOLIAGE:
+			mat.shader = preload("res://pbr/follaje.gdshader")
+			mat.set_shader_parameter("noise",Grain.texture())
 			surfaces[id] = mat
 			return mat
 		var data: Array = MATERIALS[id-1]
@@ -49,28 +69,42 @@ func finish(id: int) -> ShaderMaterial:
 		mat.set_shader_parameter("depth",data[4])
 		mat.set_shader_parameter("polish",data[5])
 		mat.set_shader_parameter("roofing",id==3)
+		mat.set_shader_parameter("noise",Grain.texture())
+		mat.set_shader_parameter("variety",VARIETY[id-1])
 		surfaces[id] = mat
 	return surfaces[id]
 var rng := RandomNumberGenerator.new()
 var model
 var blades := []
 var hull: Node3D
+var water: ShaderMaterial
+# Solo con gráficos altos: hierba y calcomanías de los sectores.
+var lush := true
 var ship: Node3D
 var clock := 0.0
+var thickness := FastNoiseLite.new()
 var travelers := []
 var discoveries := []
 const CACHE := [Vector2(-50,45),Vector2(-141,-129),Vector2(55,86),Vector2(30,-60),Vector2(-90,-172),Vector2(325,-63)]
 
-func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO) -> void:
-	var layer := 0
-	if color==GRASS:
+func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO, cover := 0) -> void:
+	var layer := cover
+	if cover>0:
+		pass
+	elif color==GRASS:
 		layer = 1
 	elif color==ROAD:
 		layer = 2
 	elif color in ROOFS and kind==0 and size.x>4:
 		layer = 3
-	elif color in [TIMBER,WOOD] and kind==0:
+	elif color==WOOD and kind==2:
+		layer = 9
+	elif color in [TIMBER,WOOD] and kind in [0,2]:
 		layer = 4
+	elif color in SAND:
+		layer = 10
+	elif color in LEAVES and kind in [1,3]:
+		layer = FOLIAGE
 	elif color in WALLS or color in ["edc488","e8d2a3"]:
 		layer = 5
 	elif color in STONES and kind!=3:
@@ -130,6 +164,8 @@ func flush(parent: Node3D = self) -> void:
 		var node := MultiMeshInstance3D.new()
 		if key.y>=4:
 			node.material_override = finish(int(key.y/4))
+		if int(key.y/4) in [1,10]:
+			node.layers = UNSEEN
 		node.multimesh = mm
 		parent.add_child(node)
 	batches.clear()
@@ -158,6 +194,8 @@ func surface(points: PackedVector2Array, triangles: PackedInt32Array, y: float, 
 		mat.albedo_color = Color(color)
 		mat.roughness = 1
 		node.material_override = mat
+	# Desde debajo del agua el terreno taparía el reflejo.
+	node.layers = UNSEEN
 	add_child(node)
 
 func ribbon(line: PackedVector2Array, y: float) -> void:
@@ -207,6 +245,7 @@ func cottage(p: Vector3,roof: String,wall := "ffdfa1") -> void:
 		box(p+Vector3(s*2.15,1.64,0),Vector3(0.08,1.05,0.97),WOOD)
 		box(p+Vector3(s*2.21,1.64,0),Vector3(0.08,0.83,0.72),"ffba49")
 	box(p+Vector3(1.38,4,-0.52),Vector3(0.56,1.64,0.6),"a87558")
+	vents.append(p+Vector3(1.38,5.1,-0.52))
 	box(p+Vector3(1.38,4.85,-0.52),Vector3(0.69,0.19,0.73),"73504a")
 	box(p+Vector3(0,1,1.8),Vector3(1.04,2,0.13),WOOD)
 	for i in 5:
@@ -239,8 +278,8 @@ func stall(p: Vector3, tint: String) -> void:
 		box(p+Vector3(s*1.55,1.27,0),Vector3(0.14,2.6,0.14),WOOD)
 	for i in 9:
 		var col: String = tint if i%2==0 else "ffedbe"
-		box(p+Vector3(-1.6+0.4*i,2.49,0),Vector3(0.409,0.12,2.17),col,Vector3(0.25,0,0))
-		box(p+Vector3(-1.6+0.4*i,2.08,1.04),Vector3(0.4,0.32,0.09),col)
+		put(0,p+Vector3(-1.6+0.4*i,2.49,0),Vector3(0.409,0.12,2.17),col,Vector3(0.25,0,0),CLOTH)
+		put(0,p+Vector3(-1.6+0.4*i,2.08,1.04),Vector3(0.4,0.32,0.09),col,Vector3.ZERO,CLOTH)
 	box(p+Vector3.UP*0.49,Vector3(3.1,0.91,1.18),TIMBER)
 	for i in 3:
 		box(p+Vector3(i-1,1,0),Vector3(0.94,0.18,1.03),WOOD)
@@ -324,6 +363,7 @@ func glow(p: Vector3, size: Vector3) -> void:
 	fire.material_override.albedo_color = Color("ff8a2b")*1.4
 	fire.material_override.albedo_color.a = 1
 	lamps.append([p+Vector3(0,0.2,0.4),2.5+size.length()])
+	flames.append(p+Vector3(0,0.1,0.25))
 
 func crate(p: Vector3, size := 0.95) -> void:
 	box(p+Vector3.UP*size/2,Vector3.ONE*size,TIMBER)
@@ -639,6 +679,8 @@ func steer(to_island: bool) -> void:
 func build(state) -> void:
 	model = state
 	rng.seed = 123456
+	thickness.seed = 5
+	thickness.frequency = 0.045
 	var middle := Trade.LAND.get_center()
 	var sea := MeshInstance3D.new()
 	sea.mesh = PlaneMesh.new()
@@ -646,19 +688,18 @@ func build(state) -> void:
 	sea.position = Vector3(middle.x,-0.43,middle.y)
 	sea.material_override = ShaderMaterial.new()
 	sea.material_override.shader = preload("res://pbr/agua.gdshader")
+	sea.material_override.set_shader_parameter("noise",Grain.texture())
+	sea.layers = UNSEEN
+	water = sea.material_override
 	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sea)
 	var sand: PackedVector2Array = Trade.coast(2.6)
-	surface(sand,Geometry2D.triangulate_polygon(sand),-0.1,"f4cb85",0)
+	surface(sand,Geometry2D.triangulate_polygon(sand),-0.1,"f4cb85",10)
 	var land: PackedVector2Array = Trade.coast(0.4)
 	surface(land,Geometry2D.triangulate_polygon(land),0,GRASS,1)
 	var isle: Vector2 = Trade.POINTS[4]
 	drum(Vector3(isle.x,-0.65,isle.y),Trade.ISLE*2+6,1.28,"efcb81")
 	drum(Vector3(isle.x,-0.49,isle.y),Trade.ISLE*2+3,1,GRASS)
-	for i in 2600:
-		var angle := rng.randf()*TAU
-		var spot: Vector2 = middle+Vector2.from_angle(angle)*(Trade.shore(angle)+rng.randf_range(4,42))
-		box(Vector3(spot.x,-0.42,spot.y),Vector3(rng.randf_range(0.4,2.6),0.025,0.09),"76c7cc")
 	for i in Roads.lines.size():
 		var line: PackedVector2Array = Roads.lines[i]
 		ribbon(line,0.014+i*0.0015)
@@ -747,6 +788,7 @@ func grow(key: Vector2i) -> void:
 	add_child(sector)
 	grown[key] = sector
 	rng.seed = hash(key)
+	var decals := []
 	for item in wild.get(key,[]):
 		if item[1]>0:
 			tree(item[0],item[1],item[2])
@@ -754,9 +796,20 @@ func grow(key: Vector2i) -> void:
 			oval(item[0],1.8,1.7,1.6,"858678")
 	for i in 90:
 		var spot := (Vector2(key)+Vector2(rng.randf(),rng.randf()))*SECTOR
-		if Trade.inland(spot)<1 or clearance(spot)<1.8:
+		if Trade.inland(spot)<1:
 			continue
+		var free := clearance(spot)
 		var p := Vector3(spot.x,0,spot.y)
+		if free<1.8:
+			if free<0.6 and i%3==0:
+				# Caminos y plazas: tierra, musgo, charcos y grietas.
+				var paved := Roads.distance(spot)>2.4
+				var type: int = [2,0,1,3,0][i%5] if paved else [2,0,0,4,0][i%5]
+				decals.append([p,rng.randf_range(1.6,3.6),type])
+			continue
+		if i%7==0:
+			var grove := sin(spot.x*0.13)+cos(spot.y*0.15)>0.0
+			decals.append([p,rng.randf_range(2.5,5.0),4 if grove else 0 if i%2 else 1])
 		put(2,p,Vector3(1.18,0.02,0.87),"86a74a" if i%2 else "7c9c42")
 		if i%2==0:
 			cone(p+Vector3.UP*0.13,0.18,0.27,"568434")
@@ -764,8 +817,114 @@ func grow(key: Vector2i) -> void:
 			if i%6==0:
 				oval(p+Vector3.UP*0.26,0.16,0.12,0.16,"ffdb69" if i%4 else "fff7ce")
 	flush(sector)
+	paint(sector,decals)
+	sow(sector,key)
+
+const INKS := ["8a6840","66753f","6b6c62","3d342c","a8692c"]
+
+# Calcomanías: planos pegados al suelo cuya forma sale del ruido.
+func paint(sector: Node3D, decals: Array) -> void:
+	if decals.is_empty():
+		return
+	if not surfaces.has("calco"):
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://pbr/calco.gdshader")
+		mat.set_shader_parameter("noise",Grain.texture())
+		surfaces["calco"] = mat
+		surfaces["plano"] = PlaneMesh.new()
+		surfaces["plano"].size = Vector2.ONE
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = surfaces["plano"]
+	mm.instance_count = decals.size()
+	for i in decals.size():
+		var item: Array = decals[i]
+		mm.set_instance_transform(i,Transform3D(Basis(Vector3.UP,rng.randf()*TAU)*Basis.from_scale(Vector3(item[1],1,item[1]*rng.randf_range(0.6,1.0))),item[0]+Vector3.UP*(0.056+i*0.0003)))
+		mm.set_instance_color(i,Color(Color(INKS[item[2]]),item[2]/5.0))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = surfaces["calco"]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.layers = UNSEEN
+	node.add_to_group("detalle")
+	node.visible = lush
+	sector.add_child(node)
+
+# Hierba instanciada: el ruido decide dónde crece espesa y dónde clarea.
+const TUFTS := 460
+const PATCH := 4.0
+const BLADES := ["7f9c43","93ad4c","6c8f3c","a5b457"]
+
+static func tuft() -> ArrayMesh:
+	if not surfaces.has("mata"):
+		var tool := SurfaceTool.new()
+		tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+		tool.set_normal(Vector3.UP)
+		for i in 5:
+			var way := Vector3(sin(i*2.5),0,cos(i*2.5))
+			var base := way*0.09
+			var wide := way.cross(Vector3.UP)*0.045
+			tool.set_uv(Vector2(0,0))
+			tool.add_vertex(base-wide)
+			tool.set_uv(Vector2(1,0))
+			tool.add_vertex(base+wide)
+			tool.set_uv(Vector2(0.5,1))
+			tool.add_vertex(base+way*0.16+Vector3.UP*(0.4+0.06*(i%3)))
+		surfaces["mata"] = tool.commit()
+		var mat := ShaderMaterial.new()
+		mat.shader = preload("res://pbr/hierba.gdshader")
+		mat.set_shader_parameter("noise",Grain.texture())
+		surfaces["hierba"] = mat
+	return surfaces["mata"]
+
+func sow(sector: Node3D, key: Vector2i) -> void:
+	var mesh := tuft()
+	var cells := int(SECTOR/PATCH)
+	var open := []
+	var corner := Vector2(key)*SECTOR
+	for x in cells:
+		for z in cells:
+			var middle := corner+Vector2(x+0.5,z+0.5)*PATCH
+			if Trade.inland(middle)>4 and clearance(middle)>3.2:
+				open.append(middle)
+	if open.is_empty():
+		return
+	var list := []
+	for i in int(TUFTS*open.size()/float(cells*cells)):
+		var spot: Vector2 = open[rng.randi()%open.size()]+Vector2(rng.randf()-0.5,rng.randf()-0.5)*PATCH
+		var thick := thickness.get_noise_2dv(spot)
+		if thick<-0.12:
+			continue
+		var size := rng.randf_range(0.7,1.25)*(1.0+thick*0.7)
+		list.append([Transform3D(Basis(Vector3.UP,rng.randf()*TAU).scaled(Vector3(size*1.25,size,size*1.25)),Vector3(spot.x,0,spot.y)),Color(BLADES[i%4])])
+	if list.is_empty():
+		return
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		mm.set_instance_transform(i,list[i][0])
+		mm.set_instance_color(i,list[i][1])
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = surfaces["hierba"]
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.layers = UNSEEN
+	node.add_to_group("detalle")
+	node.visible = lush
+	sector.add_child(node)
+
+func detail(value: bool) -> void:
+	lush = value
+	for node in get_tree().get_nodes_in_group("detalle"):
+		node.visible = value
 
 func _process(delta: float) -> void:
+	if surfaces.has("hierba"):
+		surfaces["hierba"].set_shader_parameter("hero",Vector3(model.pos.x,0,model.pos.y))
 	clock += delta
 	for i in travelers.size():
 		var line: PackedVector2Array = Roads.lines[i]

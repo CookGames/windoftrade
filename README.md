@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.16.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.17.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -58,7 +58,7 @@ Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pr
 
 ## Gráficos
 
-`ambiente.gd` reúne la luz, el resplandor, los rayos de sol, los faroles y la corrección de color; los materiales están en `pbr/`. En la web los rayos y halos son mallas. En Forward+ se añaden niebla volumétrica, reflejos en pantalla y oclusión ambiental, que el navegador no admite. El modo de compatibilidad ilumina en sRGB, por eso usa otras intensidades. **Gráficos: altos/bajos** está en la pestaña Atributos; en la web bajan solos por debajo de 26 fotogramas por segundo.
+`ambiente.gd` reúne la luz, el resplandor, los rayos de sol, los faroles y la corrección de color; los materiales están en `pbr/`. Los rayos, los halos y la niebla baja son mallas y valen para la web; en Forward+ se añaden niebla volumétrica y oclusión ambiental, que el navegador no admite. Cerca de la costa, una segunda cámara dibuja la escena simétrica respecto al agua y el mar la usa como reflejo plano. `ruido.gd` genera el ruido que varía los materiales, el follaje, el agua, la niebla y las calcomanías. `mapa.gd` instancia la hierba y las calcomanías de cada sector, `particulas.gd` reúne las partículas y `monstruos.gd` los monstruos con esqueleto (créditos en `monstruos/README.md`). El modo de compatibilidad ilumina en sRGB, por eso usa otras intensidades. **Gráficos: altos/bajos** está en la pestaña Atributos; en la web bajan solos por debajo de 26 fotogramas por segundo.
 
 ## Publicar una versión
 

@@ -53,6 +53,7 @@ func rebuild() -> void:
 			world.grid.set_point_solid(spot)
 	if world.ambience.world:
 		world.ambience.extra = lamps.filter(func(l): return l[1]>0)
+		world.ambience.extra_vents = vents.duplicate()
 		world.ambience.cell = Vector2i(1<<20,0)
 
 func lot(i: int) -> void:

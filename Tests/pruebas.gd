@@ -663,8 +663,37 @@ func graphics(w) -> void:
 	scene.apply()
 	scene._process(0.016)
 	check(not scene.env.glow_enabled and not scene.rays.visible and scene.lights.all(func(l): return not l.visible),"Efectos bajos")
+	check(scene.mirror.render_target_update_mode==SubViewport.UPDATE_DISABLED and not scene.particles.air.emitting,"Sin reflejo ni partículas en bajos")
+	check(w.get_tree().get_nodes_in_group("detalle").all(func(n): return not n.visible),"Sin hierba en bajos")
 	scene.high = true
 	scene.apply()
+	# Reflejo plano solo junto al agua, con la cámara simétrica.
+	w.game.pos = Trade.POINTS[3]+Vector2(38,0)
+	w.camera()
+	scene._process(0.6)
+	check(scene.mirror.render_target_update_mode==SubViewport.UPDATE_ALWAYS and scene.mirroring>0,"Reflejo en la costa")
+	check(absf(scene.mirror_cam.global_position.y+w.cam.global_position.y-2*scene.SEA)<0.01 and scene.mirror_cam.global_basis.determinant()>0.9,"Cámara espejo")
+	w.game.pos = Trade.POINTS[0]+Vector2(3,9)
+	w.camera()
+	scene._process(0.6)
+	check(scene.mirror.render_target_update_mode==SubViewport.UPDATE_DISABLED,"Sin reflejo tierra adentro")
+	check(scene.particles.smokes[0].emitting,"Humo en las chimeneas")
+	w.game.pos = Vector2(-106,-60)
+	map._process(0.02)
+	var growth: Array = w.get_tree().get_nodes_in_group("detalle")
+	check(growth.size()>=2 and growth.any(func(n): return n.visible and n.multimesh.instance_count>100),"Hierba y calcomanías")
+	for kind in w.combat.TYPES.size():
+		var beast = load("res://monstruos.gd").new()
+		w.add_child(beast)
+		beast.setup(kind)
+		beast.pose(0.1,true,Vector2.RIGHT,0.0)
+		check(beast.rig.get_bone_count()>=10 and not beast.find_children("*","MeshInstance3D",true,false).is_empty(),"Esqueleto de "+w.combat.TYPES[kind].name)
+		beast.die()
+		beast._process(2.0)
+		check(not beast.visible,"Muerte de "+w.combat.TYPES[kind].name)
+		beast.revive()
+		check(beast.visible and beast.scale==Vector3.ONE,"Reaparición de "+w.combat.TYPES[kind].name)
+		beast.free()
 
 # Fundar, construir, producir y guardar una ciudad propia.
 func own_city(w) -> void:

@@ -1,4 +1,12 @@
 [
+ {"version":"0.17.0","fecha":"2027-01-02","titulo":"Un mundo vivo","puntos":[
+  "Monstruos nuevos con esqueleto: andan, atacan y caen al morir.",
+  "El mar refleja el barco, el muelle y la costa.",
+  "Hierba que se mece con el viento y se aparta al pasar.",
+  "Charcos, musgo, grietas y hojas en el suelo, y marcas donde cae un monstruo.",
+  "Humo en las chimeneas, ascuas, polvo al correr, hojas que caen y chispas al golpear.",
+  "Niebla baja en la costa y el bosque, y rayos de sol con polvo.",
+  "Corteza, arena y tela con relieve, y suelos menos repetidos."]},
  {"version":"0.16.0","fecha":"2027-01-01","titulo":"Luz nueva","puntos":[
   "Materiales con relieve: adoquines, piedra, madera, tejas y roca.",
   "Mar con oleaje, reflejos y destellos del sol.",

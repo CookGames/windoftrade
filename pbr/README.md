@@ -9,4 +9,7 @@ Texturas originales de [Poly Haven](https://polyhaven.com/license) bajo CC0 1.0.
 - [Castle Wall Slates](https://polyhaven.com/a/castle_wall_slates)
 - [Cobblestone Floor 04](https://polyhaven.com/a/cobblestone_floor_04)
 - [Rock Face](https://polyhaven.com/a/rock_face)
+- [Bark Brown 02](https://polyhaven.com/a/bark_brown_02)
+- [Coast Sand 01](https://polyhaven.com/a/coast_sand_01)
+- [Rough Linen](https://polyhaven.com/a/rough_linen)
 - [White Plaster 02](https://polyhaven.com/a/white_plaster_02)

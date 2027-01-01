@@ -136,6 +136,7 @@ func _ready() -> void:
 	add_child(ambience)
 	ambience.setup(self)
 	ambience.spots = $Mapa.lamps.filter(func(l): return l[1]>0)
+	ambience.particles.flames = $Mapa.flames
 	prepare_grid()
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
