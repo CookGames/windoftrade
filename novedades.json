@@ -1,4 +1,9 @@
 [
+ {"version":"0.17.2","fecha":"2027-01-02","titulo":"Guardado más seguro","puntos":[
+  "Con mala cobertura ya no aparece por error «Hay una partida más reciente» ni se pierde lo último que hiciste.",
+  "Si caes en Isla Sal, siempre conservas el oro del pasaje de vuelta.",
+  "Una partida dañada en el ordenador se aparta en una copia en lugar de borrarse.",
+  "El teclado no abre menús mientras lees las novedades."]},
  {"version":"0.17.1","fecha":"2027-01-02","titulo":"Arreglos","puntos":[
   "Ya no te quedas atrapado al fundar la ciudad ni al cargar junto a un cartel.",
   "La muralla vacía las guaridas que quedan dentro de la zona segura.",
