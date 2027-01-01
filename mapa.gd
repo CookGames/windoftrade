@@ -132,6 +132,26 @@ func cottage(p: Vector3,roof: String) -> void:
 		box(p+Vector3(-0.38+i*0.19,1,1.883),Vector3(0.16,1.84,0.06),TIMBER)
 	box(p+Vector3(0,0.14,2),Vector3(1.4,0.23,0.69),"bdab90")
 
+func tavern(p: Vector3) -> void:
+	box(p+Vector3(0,2.72,2.5),Vector3(2.5,0.66,0.12),WOOD)
+	box(p+Vector3(0,2.72,2.57),Vector3(2.32,0.5,0.04),"ffcf70")
+	var sign := Label3D.new()
+	sign.text = "TABERNA"
+	sign.font_size = 64
+	sign.pixel_size = 0.0068
+	sign.outline_size = 0
+	sign.modulate = Color("54291d")
+	sign.position = p+Vector3(0,2.72,2.61)
+	add_child(sign)
+	for s in [-1,1]:
+		var barrel := p+Vector3(s*1.6,0,2.35)
+		block(barrel,0.8,0.8)
+		drum(barrel+Vector3.UP*0.42,0.66,0.84,TIMBER)
+		for y in [0.18,0.66]:
+			drum(barrel+Vector3.UP*y,0.7,0.06,"473633")
+		drum(barrel+Vector3.UP*0.95,0.2,0.24,"ffcf70")
+		oval(barrel+Vector3.UP*1.09,0.24,0.12,0.24,"fff7e3")
+
 func stall(p: Vector3, tint: String) -> void:
 	block(p,3.6,1.8)
 	for s in [-1,1]:
@@ -216,6 +236,7 @@ func build(state) -> void:
 		drum(p+Vector3.UP*0.016,12,0.043,ROAD)
 		cottage(p+Vector3(-5,0,-5),ROOFS[i%5])
 		cottage(p+Vector3(5,0,-6),ROOFS[(i+2)%5])
+		tavern(p+Vector3(5,0,-6))
 		cottage(p+Vector3(-7,0,6),ROOFS[(i+1)%5])
 		stall(p+Vector3(-3.65,0,1.7),ROOFS[i%5])
 		if i in [5,8]:

@@ -1,33 +1,72 @@
 extends RefCounted
 
-const LOOT := ["Colmillo","Insignia"]
-const VALUE := [12,20]
-const NAMES := [["Daga","Espada","Sable real"],["Camisa","Cuero","Cota de malla"]]
-const COST := [[0,70,185],[0,55,145]]
-const BONUS := [[0,5,11],[0,3,7]]
+const Gear = preload("res://equipo.gd")
+const LOOT := ["Colmillo","Insignia","Cuerno","Seda","Hueso","Maza de ogro"]
+const VALUE := [12,20,15,18,26,70]
+
+const STATS := ["Fuerza","Vitalidad","Resistencia","Destreza","Suerte"]
+const STAT_HELP := ["+2 de ataque","+12 de vida máxima","+1 de defensa","+2% crítico, +1% velocidad","+4 de suerte: más y mejor equipo"]
+const POINTS_PER_LEVEL := 2
+
+const TAVERN := ["Mochila más grande","Baúl de equipo","Guiso del tabernero","Historias de veteranos","Atajos del valle"]
+const TAVERN_HELP := ["+4 de carga comercial","+6 huecos para equipo","+10 de vida máxima","+10% de experiencia","+4% de velocidad"]
+const TAVERN_COST := [[80,160,280,450,700],[60,130,240,400],[70,140,250,400,600],[90,190,340,550],[75,160,300,500]]
+
 var level := 1
 var xp := 0
 var hp := 60
-var owned := [0,0]
-var equipped := [0,0]
-var loot := [0,0]
+var stats: Array[int] = [0,0,0,0,0]
+var equipped: Array[int] = [0,-1,40,-1,-1]
+var gear: Array[int] = []
+var tavern: Array[int] = [0,0,0,0,0]
+var loot: Array[int] = [0,0,0,0,0,0]
 var kills := 0
 var earned := 0
+var rng := RandomNumberGenerator.new()
+
+func sum(stat: int) -> int:
+	var total := 0
+	for id in equipped:
+		total += Gear.bonus(id,stat)
+	return total
 
 func max_hp() -> int:
-	return 60+(level-1)*10
+	return 60+(level-1)*10+stats[1]*12+tavern[2]*10+sum(Gear.LIFE)
 
 func power() -> int:
-	return 10+2*(level-1)+BONUS[0][equipped[0]]
+	return 10+2*(level-1)+stats[0]*2+sum(Gear.ATTACK)
 
 func defense() -> int:
-	return int(level/2)+BONUS[1][equipped[1]]
+	return int(level/2)+stats[2]+sum(Gear.DEFENSE)
+
+func crit() -> int:
+	return mini(60,5+stats[3]*2+sum(Gear.CRIT))
+
+func speed() -> int:
+	return mini(50,stats[3]+tavern[4]*4+sum(Gear.SPEED))
+
+func luck() -> int:
+	return stats[4]*4+sum(Gear.LUCK)
 
 func required() -> int:
 	return 40+20*(level-1)
 
-func reward(kind: int) -> int:
-	var gain := 20+kind*10
+func points() -> int:
+	var spent := 0
+	for value in stats:
+		spent += value
+	return (level-1)*POINTS_PER_LEVEL-spent
+
+func improve(stat: int) -> bool:
+	if points()<=0:
+		return false
+	var before := max_hp()
+	stats[stat] += 1
+	hp += max_hp()-before
+	return true
+
+func reward(kind: int, experience: int) -> int:
+	var gain := experience+int(experience*tavern[3]/10.0)
 	xp += gain
 	kills += 1
 	loot[kind] += 1
@@ -37,8 +76,17 @@ func reward(kind: int) -> int:
 		hp = max_hp()
 	return gain
 
+# Devuelve la pieza que suelta un enemigo, o -1.
+func drop(chance: float, rank: int, minimum := 0) -> int:
+	if rng.randf()>=chance*(1.0+luck()/100.0):
+		return -1
+	return Gear.roll(rng,rank,luck(),minimum)
+
 func price() -> int:
-	return loot[0]*VALUE[0]+loot[1]*VALUE[1]
+	var total := 0
+	for i in loot.size():
+		total += loot[i]*VALUE[i]
+	return total
 
 func sell(game) -> int:
 	if game.town()<0:
@@ -46,20 +94,67 @@ func sell(game) -> int:
 	var total := price()
 	game.gold += total
 	earned += total
-	loot = [0,0]
+	loot.fill(0)
 	return total
 
-func can_upgrade(game, slot: int) -> bool:
-	var next: int = owned[slot]+1
-	return game.town()>=0 and next<NAMES[slot].size() and game.gold >= COST[slot][next]+(game.FARE if game.island else 0)
+func room() -> int:
+	return 20+tavern[1]*6
 
-func upgrade(game, slot: int) -> bool:
-	if not can_upgrade(game,slot):
+func full() -> bool:
+	return gear.size()>=room()
+
+# Guarda una pieza. Se equipa sola si su ranura está libre.
+func take(id: int) -> bool:
+	var slot := Gear.slot_of(id)
+	if equipped[slot]<0:
+		equipped[slot] = id
+		return true
+	if full():
 		return false
-	owned[slot] += 1
-	game.gold -= COST[slot][owned[slot]]
-	equipped[slot] = owned[slot]
+	gear.append(id)
 	return true
 
-func cycle(slot: int) -> void:
-	equipped[slot] = (equipped[slot]+1)%(owned[slot]+1)
+func equip(index: int) -> void:
+	if index<0 or index>=gear.size():
+		return
+	var id := gear[index]
+	var slot := Gear.slot_of(id)
+	var previous := equipped[slot]
+	equipped[slot] = id
+	if previous>=0:
+		gear[index] = previous
+	else:
+		gear.remove_at(index)
+	hp = mini(hp,max_hp())
+
+func sell_gear(game, index: int) -> bool:
+	if game.town()<0 or index<0 or index>=gear.size():
+		return false
+	game.gold += Gear.sale(gear[index])
+	earned += Gear.sale(gear[index])
+	gear.remove_at(index)
+	return true
+
+func can_buy_gear(game, id: int) -> bool:
+	return game.town()>=0 and id in Gear.stock(game.town()) and game.affords(Gear.cost(id)) and (not full() or equipped[Gear.slot_of(id)]<0)
+
+func buy_gear(game, id: int) -> bool:
+	if not can_buy_gear(game,id):
+		return false
+	game.gold -= Gear.cost(id)
+	return take(id)
+
+func tavern_cost(upgrade: int) -> int:
+	return -1 if tavern[upgrade]>=TAVERN_COST[upgrade].size() else TAVERN_COST[upgrade][tavern[upgrade]]
+
+func can_improve_tavern(game, upgrade: int) -> bool:
+	return game.town()>=0 and tavern_cost(upgrade)>=0 and game.affords(tavern_cost(upgrade))
+
+func improve_tavern(game, upgrade: int) -> bool:
+	if not can_improve_tavern(game,upgrade):
+		return false
+	game.gold -= tavern_cost(upgrade)
+	var before := max_hp()
+	tavern[upgrade] += 1
+	hp += max_hp()-before
+	return true

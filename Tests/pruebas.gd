@@ -20,7 +20,23 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
+# Sin argumentos ejecuta todo. Con "-- comercio" o "-- aventura", solo ese bloque.
 func run() -> void:
+	var part := OS.get_cmdline_user_args()
+	if not "aventura" in part:
+		economy()
+	var world = load("res://valle.tscn").instantiate()
+	world.autosave = false
+	root.add_child(world)
+	await process_frame
+	if not "aventura" in part:
+		await valley(world)
+	if not "comercio" in part:
+		await adventure(world)
+	print("Pruebas completadas. Fallos: ",failures)
+	quit(1 if failures else 0)
+
+func economy() -> void:
 	check(not t.sail() and not t.trade(0,false),"Inicio")
 	for lap in 3:
 		for i in 12:
@@ -50,10 +66,8 @@ func run() -> void:
 	check(t.sail() and t.town()==4,"Ida")
 	check(t.trade(3,true) and not t.trade(3,true),"Reserva de vuelta")
 	check(t.sail() and t.trade(3,false) and t.gold==9,"Vuelta")
-	var world = load("res://valle.tscn").instantiate()
-	world.autosave = false
-	root.add_child(world)
-	await process_frame
+
+func valley(world) -> void:
 	check(world.hero.rig.get_bone_count()==15 and world.hero.body.skin.get_bind_count()==15,"Esqueleto y piel")
 	var bones = world.hero.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
 	# ArrayMesh guarda los pesos normalizados con precisión limitada.
@@ -123,9 +137,6 @@ func run() -> void:
 	check(world.victory.visible,"Victoria")
 	world.restart()
 	check(not world.victory.visible and world.game.gold == 100,"Reinicio")
-	await adventure(world)
-	print("Pruebas completadas. Fallos: ",failures)
-	quit(1 if failures else 0)
 
 func adventure(w) -> void:
 	check(Trade.TOWNS.size()==10 and Trade.GOODS.size()==8,"Mapa y economía")
@@ -143,7 +154,9 @@ func adventure(w) -> void:
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
-	check(battle.camps.size()>=26,"Campamentos")
+	check(battle.camps.size()>=70,"Campamentos")
+	for kind in battle.TYPES.size():
+		check(battle.camps.any(func(c): return c.kind==kind),"Aparece "+battle.TYPES[kind].name)
 	var wolf: Dictionary = battle.camps[0]
 	w.show_map()
 	var tap := InputEventMouseButton.new()
@@ -163,6 +176,7 @@ func adventure(w) -> void:
 		check(battle.wilderness(camp.base),"Aparición fuera de caminos")
 	for pair in w.get_node("Mapa").LINKS:
 		check(not battle.wilderness(Trade.POINTS[pair[0]].lerp(Trade.POINTS[pair[1]],0.5)),"Camino seguro")
+	a.rng.seed = 7
 	for index in [0,1]:
 		for i in 35:
 			w._physics_process(1.0/60)
@@ -202,38 +216,161 @@ func adventure(w) -> void:
 		left.pressed = false
 		w._input(left)
 	check(a.level==2 and a.kills==2 and a.price()==32,"Nivel y botín")
-	check(a.sell(w.game)==0 and not a.can_upgrade(w.game,0),"Sin comercio en campo")
+	check(a.points()==2,"Puntos por nivel")
+	check(a.sell(w.game)==0 and not a.buy_gear(w.game,1) and not a.improve_tavern(w.game,0),"Sin comercio en campo")
 	w.game.pos = Trade.POINTS[6]
 	w.refresh()
 	w.open_market()
 	w.shop.pressed.emit()
+	check(w.profile.visible and w.profile.tab==2,"Abrir tienda")
 	await capture("tienda")
-	w.sell_loot.pressed.emit()
+	w.profile.sell_loot.pressed.emit()
 	check(w.game.gold==132 and a.price()==0,"Venta de botín")
-	w.shop_buttons[0].pressed.emit()
-	w.shop_buttons[1].pressed.emit()
-	check(w.game.gold==7 and a.power()==17 and a.defense()==4,"Arma y protección")
-	w.cycle_gear(0)
-	check(a.power()==12,"Cambio de arma")
+	await character(w)
 	w.close()
 	w.game.pos = battle.camps[2].base
 	a.hp = 1
 	for i in 80:
 		w._physics_process(1.0/60)
 	check(w.game.town()==6 and a.hp==a.max_hp(),"Rescate tras derrota")
+	await respawn(w)
+	w.game.pos = Trade.POINTS[6]
+	w.refresh()
 	w.game.gold = 501
 	w.refresh()
 	w.continue_game()
 	check(not w.paused() and w.game.allowed(0,true),"Seguir tras 500 de oro")
 	var saved = bytes_to_var(var_to_bytes(w.snapshot()))
+	var before: String = w.encode_progress()
 	w.restart()
+	check(w.game.capacity()==12 and w.game.rpg.gear.is_empty(),"La partida nueva empieza sin mejoras")
 	w.restore(saved)
 	w.refresh()
-	check(w.game.rpg.level==2 and w.game.gold==501 and w.game.rpg.owned[1]==1 and w.game.town()==6,"Recuperar progreso")
+	check(w.encode_progress()==before and w.game.town()==6,"Recuperar progreso")
 	var wire: String = w.encode_progress()
 	w.restart()
-	check(w.decode_progress(wire) and w.game.rpg.level==2 and w.game.rpg.owned[1]==1 and w.game.gold==501,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":2}'),"No sobrescribir partidas de versiones futuras")
+	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
+	check(not w.decode_progress('{"format":3}'),"No sobrescribir partidas de versiones futuras")
+
+	migration(w)
+
+func character(w) -> void:
+	var a = w.game.rpg
+	var Gear = a.Gear
+	a.gear.clear()
+	a.equipped = [0,-1,40,-1,-1] as Array[int]
+	check(Gear.SLOTS.size()==5 and Gear.ITEMS.size()==100,"Cien piezas")
+	var names := {}
+	var profiles := {}
+	for id in 100:
+		var row: Array = Gear.ITEMS[id]
+		check(row.size()==8 and not Gear.describe(id).is_empty(),"Datos de "+Gear.title(id))
+		names[row[0]] = true
+		profiles[[Gear.slot_of(id)]+row.slice(2)] = true
+	check(names.size()==100 and profiles.size()==100,"Piezas distintas")
+	for slot in 5:
+		for tier in 5:
+			check(range(slot*20,slot*20+20).any(func(id): return Gear.rarity(id)==tier),"Rareza en cada ranura")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var tiers := [0,0,0,0,0]
+	for i in 4000:
+		tiers[Gear.rarity(Gear.roll(rng,1,0))] += 1
+		check(Gear.rarity(Gear.roll(rng,4,0,2))>=2,"Botín mínimo del ogro")
+	check(tiers[0]>tiers[1] and tiers[1]>tiers[2] and tiers[2]>tiers[3] and tiers[3]>tiers[4] and tiers[4]>0,"Reparto de rarezas")
+	# Atributos.
+	w.profile.open(0)
+	var attack: int = a.power()
+	var life: int = a.max_hp()
+	w.profile.rows[0].main.pressed.emit()
+	w.profile.rows[1].main.pressed.emit()
+	check(a.power()==attack+2 and a.max_hp()==life+12 and a.points()==0,"Mejorar atributos")
+	check(w.profile.rows[0].main.disabled and not a.improve(0),"Sin puntos")
+	await capture("atributos")
+	# Taberna.
+	w.game.milestone = true
+	w.game.gold = 1000
+	w.profile.open(3)
+	w.profile.rows[0].main.pressed.emit()
+	check(w.game.capacity()==16 and w.game.gold==920,"Ampliar la mochila")
+	await capture("taberna")
+	for i in 10:
+		a.improve_tavern(w.game,1)
+	check(a.tavern[1]==4 or w.game.gold<a.tavern_cost(1),"Límite de mejoras")
+	var gold: int = w.game.gold
+	w.game.gold = 0
+	check(not a.improve_tavern(w.game,0),"Mejora sin oro")
+	w.game.gold = gold+1000
+	# Compra, cambio y venta.
+	w.profile.open(2)
+	for i in 5:
+		w.profile.rows[i].main.pressed.emit()
+	check(a.equipped.all(func(id): return id>=0) and a.gear.size()==2,"Comprar y llenar ranuras")
+	a.take(18)
+	a.take(39)
+	w.profile.show()
+	w.profile.open(1)
+	w.profile.pick(0)
+	await capture("equipamiento")
+	attack = a.power()
+	w.profile.rows[0].main.pressed.emit()
+	check(a.equipped[0]==18 and a.power()>attack and a.gear.size()==4,"Equipar conserva la pieza anterior")
+	gold = w.game.gold
+	var sale: int = Gear.sale(a.gear[w.profile.shown[0]])
+	w.profile.rows[0].second.pressed.emit()
+	check(w.game.gold==gold+sale and a.gear.size()==3,"Vender una pieza")
+	while not a.full():
+		a.gear.append(1)
+	check(not a.take(2) and a.gear.size()==a.room(),"Inventario lleno")
+	a.gear.resize(3)
+	a.hp = a.max_hp()
+	a.equipped = [0,-1,40,-1,-1] as Array[int]
+
+func respawn(w) -> void:
+	var a = w.game.rpg
+	var battle = w.combat
+	w.restart()
+	a = w.game.rpg
+	var ogre: Dictionary = battle.camps.filter(func(c): return c.kind==5)[0]
+	w.game.pos = ogre.base+Vector2(-1.9,0.6)
+	a.equipped[4] = 99
+	a.hp = a.max_hp()
+	w.refresh()
+	battle.tick(0.1)
+	await capture("ogro")
+	ogre.hp = 1
+	battle.cooldown = 0
+	battle.attack()
+	check(ogre.sleep>0 and battle.drops.size()==1,"El ogro suelta equipo")
+	var id: int = battle.drops[0].id
+	check(a.Gear.rarity(id)>=2,"Calidad del botín del ogro")
+	battle.drops[0].pos = w.game.pos
+	battle.collect(0.01)
+	check(battle.drops.is_empty() and (id in a.gear or id in a.equipped),"Recoger equipo")
+	for enemy in battle.camps:
+		if enemy!=ogre:
+			enemy.sleep = 999
+	w.game.pos = Trade.POINTS[0]
+	for i in 118:
+		battle.tick(1)
+	check(ogre.sleep>0,"Reaparición pendiente")
+	for i in 4:
+		battle.tick(1)
+	check(ogre.sleep<=0 and ogre.hp==ogre.max,"Reaparición del enemigo")
+	w.restart()
+
+func migration(w) -> void:
+	var old := {"format":1,"checkpoint":3,"chests":[false,true,true,true,true,true],"camps":[12.0],"gold":77,
+		"bag":[1,0,0,0],"pos":[24,-46],"island":false,"delivered":2,"milestone":false,"level":4,"xp":5,"hp":50,
+		"owned":[2,1],"equipped":[1,1],"loot":[3,1],"kills":9,"earned":40}
+	w.restart()
+	check(w.decode_progress(JSON.stringify(old)),"Cargar partida 0.6")
+	var a = w.game.rpg
+	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and w.game.gold==77,"Convertir equipo 0.6")
+	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1]],["gold",-4],["stats","x"]]:
+		var broken: Dictionary = JSON.parse_string(w.encode_progress())
+		broken[change[0]] = change[1]
+		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar dato dañado: "+change[0])
 
 func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless":

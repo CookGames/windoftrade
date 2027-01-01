@@ -110,8 +110,10 @@ func _draw() -> void:
 		if not visible_enemy(enemy):
 			continue
 		var p := chart(enemy.pos)
-		draw_circle(p,6.0,Color("55263c"))
-		draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5,p+Vector2.RIGHT*4,p+Vector2.DOWN*5,p+Vector2.LEFT*4]),Color("ffba64"))
+		var data: Dictionary = world.combat.TYPES[enemy.kind]
+		var big := 1.45 if data.boss else 0.8
+		draw_circle(p,6.0*big,Color("55263c"))
+		draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5*big,p+Vector2.RIGHT*4*big,p+Vector2.DOWN*5*big,p+Vector2.LEFT*4*big]),Color(data.color))
 	var compass := Vector2(380,257)
 	draw_arc(compass,26,0,TAU,48,PAPER,1.5,true)
 	for j in 4:

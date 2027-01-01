@@ -10,6 +10,7 @@ const PRICES := [
 	[7,11,15,11,15,4,14,16],[9,16,18,13,19,11,5,17],[11,17,13,17,9,19,13,19],
 	[12,15,16,10,22,13,18,3]]
 const CAPACITY := 12
+const POUCH := 4
 const GOAL := 500
 const FARE := 10
 
@@ -19,6 +20,13 @@ var rpg := preload("res://aventura.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]
 var island := false
+
+func capacity() -> int:
+	return CAPACITY+rpg.tavern[0]*POUCH
+
+# En la isla siempre se reserva el pasaje de vuelta.
+func affords(cost: int) -> bool:
+	return gold >= cost+(FARE if island else 0)
 
 func cargo() -> int:
 	var total := 0
@@ -61,7 +69,7 @@ func clear(p: Vector2) -> bool:
 	return on_land(p) and not obstacles.has(cell(p))
 
 func walk(direction: Vector2, delta: float) -> void:
-	var dest := pos + direction.limit_length() * 5.4 * minf(delta,0.1)
+	var dest := pos + direction.limit_length() * 5.4 * (1.0+rpg.speed()/100.0) * minf(delta,0.1)
 	if clear(Vector2(dest.x,pos.y)):
 		pos.x = dest.x
 	if clear(Vector2(pos.x,dest.y)):
@@ -73,7 +81,7 @@ func allowed(item: int, buy: bool) -> bool:
 		return false
 	if not buy:
 		return bag[item] > 0
-	return cargo() < CAPACITY and gold >= PRICES[place][item] + (FARE if island else 0)
+	return cargo() < capacity() and affords(PRICES[place][item])
 
 func trade(item: int, buy: bool) -> bool:
 	if not allowed(item,buy):

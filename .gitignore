@@ -1,4 +1,6 @@
 /.godot/
+/supabase/.temp/
+/supabase/.branches/
 /build/
 *.log
 *.tmp

@@ -9,6 +9,8 @@ var pace := 0.0
 var rest := []
 var heading := 0.32
 var traveler := false
+# El canal alfa indica cuánto cubre el tinte a los colores originales.
+var tint := Color(0,0,0,0)
 
 func bone(title: String, parent: int, joint: Vector3) -> int:
 	var id := rig.get_bone_count()
@@ -29,7 +31,7 @@ func vertex(p: Vector3, n: Vector3, a: int, b: int, blend: float) -> void:
 	surface.add_vertex(p)
 
 func form(joint: int, color: String, base: Vector3, rings: Array, sides := 10, other := 0) -> void:
-	surface.set_color(Color(color))
+	surface.set_color(Color(color).lerp(Color(tint,1),tint.a))
 	var loops := []
 	var weights := []
 	for ring in rings:

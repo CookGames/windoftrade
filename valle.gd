@@ -1,5 +1,6 @@
 extends Node3D
 const Trade = preload("res://comercio.gd")
+const Gear = preload("res://equipo.gd")
 const INK := Color("16282c")
 const GOLD := Color("ffd584")
 const PAPER := Color("fff3d4")
@@ -25,11 +26,7 @@ var attack_button: Button
 var player_button: Button
 var health: ProgressBar
 var profile: Panel
-var details: Label
-var stash: Label
-var sell_loot: Button
-var equipment := []
-var shop_buttons := []
+var tavern: Button
 var next_page: Button
 var shop: Button
 var page := 0
@@ -37,11 +34,12 @@ var checkpoint := 0
 var autosave := true
 var save_interval := 0.0
 var dirty := false
+# Pide enviar el cambio a la nube sin esperar al siguiente envío periódico.
+var urgent := false
 var cloud
 var logout: Button
 var storage_warning := ""
 var message: Label
-var loot_panel: Label
 
 var portrait := false
 var action: Button
@@ -160,10 +158,11 @@ func _ready() -> void:
 const SAVE := "user://windoftrade.save"
 const OLD_SAVE := "user://valle-06.save"
 const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
-const HERO_FIELDS := ["level","xp","hp","owned","equipped","loot","kills","earned"]
+const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot","kills","earned"]
+const FORMAT := 2
 
 func snapshot() -> Dictionary:
-	var data := {"checkpoint":checkpoint,"chests":[],"camps":[]}
+	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
 	for field in TRADE_FIELDS:
 		data[field] = game.get(field)
 	for field in HERO_FIELDS:
@@ -179,17 +178,20 @@ func save_progress() -> void:
 	if not storage_warning.is_empty():
 		return
 	if cloud!=null:
-		cloud.write(encode_progress())
+		cloud.write(encode_progress(),urgent)
 		dirty = false
+		urgent = false
 		return
 	var file := FileAccess.open(SAVE,FileAccess.WRITE)
 	if file:
 		file.store_var(snapshot())
 		file.close()
 		dirty = false
+		urgent = false
 
 func load_progress() -> void:
-	if OS.has_feature("web"):
+	# get_interface devuelve un objeto aunque windSave sea null.
+	if OS.has_feature("web") and JavaScriptBridge.eval("!!window.windSave",true):
 		cloud = JavaScriptBridge.get_interface("windSave")
 	if cloud!=null:
 		var saved: String = cloud.read()
@@ -214,62 +216,105 @@ func load_progress() -> void:
 	if file:
 		var data = file.get_var(false)
 		if data is Dictionary:
-			restore(data)
+			if number(data.get("format")) and data.format>FORMAT:
+				storage_warning = "Partida de una versión más reciente. Guardado detenido."
+			else:
+				restore(data)
 
 func encode_progress() -> String:
 	var data := snapshot()
-	data.format = 1
 	data.pos = [game.pos.x,game.pos.y]
 	return JSON.stringify(data)
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format")!=1:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0] or not data.get("pos") is Array:
 		return false
-	if not data.has_all(TRADE_FIELDS+HERO_FIELDS+["checkpoint","chests","camps"]):
+	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
-	for field in ["bag","owned","equipped","loot","pos","chests","camps"]:
-		if not data[field] is Array:
-			return false
-	for field in ["gold","checkpoint","level","xp","hp","kills","earned","delivered"]:
-		if typeof(data[field]) not in [TYPE_INT,TYPE_FLOAT] or data[field]<0:
-			return false
-		data[field] = int(data[field])
-	for field in ["bag","owned","equipped","loot"]:
-		var numbers: Array[int] = []
-		for n in data[field]:
-			if typeof(n) not in [TYPE_INT,TYPE_FLOAT] or n<0:
-				return false
-			numbers.append(int(n))
-		data[field] = numbers
-	if data.pos.size()!=2 or data.bag.size()>Trade.GOODS.size() or data.checkpoint>=Trade.POINTS.size():
-		return false
-	if not data.island is bool or not data.milestone is bool or data.level<1 or data.hp<1:
-		return false
-	if data.owned.size()!=2 or data.equipped.size()!=2 or data.loot.size()!=2:
-		return false
-	for i in 2:
-		if data.owned[i]>2 or data.equipped[i]>data.owned[i] or typeof(data.pos[i]) not in [TYPE_INT,TYPE_FLOAT]:
-			return false
-	for v in data.chests:
-		if not v is bool: return false
-	for v in data.camps:
-		if typeof(v) not in [TYPE_INT,TYPE_FLOAT]: return false
-	while data.bag.size()<Trade.GOODS.size():
-		data.bag.append(0)
 	data.pos = Vector2(data.pos[0],data.pos[1])
-	restore(data)
+	return restore(data)
+
+func number(value) -> bool:
+	return typeof(value) in [TYPE_INT,TYPE_FLOAT]
+
+# Convierte una lista a enteros. Devuelve una lista vacía si algún valor no es válido.
+func integers(value, minimum := 0) -> Array[int]:
+	var list: Array[int] = []
+	if not value is Array:
+		return list
+	for n in value:
+		if not number(n) or n<minimum:
+			return [] as Array[int]
+		list.append(int(n))
+	return list
+
+# Las partidas de la versión 0.6 tenían dos ranuras con mejoras consecutivas.
+func migrate(data: Dictionary) -> bool:
+	var owned := integers(data.get("owned"))
+	var used := integers(data.get("equipped"))
+	if owned.size()!=2 or used.size()!=2:
+		return false
+	var line := [[0,5,11],[40,45,51]]
+	var equipped: Array[int] = [0,-1,40,-1,-1]
+	var gear: Array[int] = []
+	for i in 2:
+		if owned[i]>2 or used[i]>owned[i]:
+			return false
+		equipped[i*2] = line[i][used[i]]
+		for step in range(1,owned[i]+1):
+			if step!=used[i]:
+				gear.append(line[i][step])
+	data.equipped = equipped
+	data.gear = gear
+	data.stats = [0,0,0,0,0]
+	data.tavern = [0,0,0,0,0]
+	data.erase("owned")
 	return true
 
-func restore(data: Dictionary) -> void:
+func restore(source: Dictionary) -> bool:
+	var data := source.duplicate(true)
+	if data.has("owned") and not migrate(data):
+		return false
 	if not data.has_all(TRADE_FIELDS+HERO_FIELDS+["checkpoint","chests","camps"]):
-		return
-	if data.bag.size()!=Trade.GOODS.size() or data.checkpoint<0 or data.checkpoint>=Trade.POINTS.size():
-		return
+		return false
+	for field in ["gold","checkpoint","level","xp","hp","kills","earned","delivered"]:
+		if not number(data[field]) or data[field]<0:
+			return false
+		data[field] = int(data[field])
+	if not data.pos is Vector2 or not data.island is bool or not data.milestone is bool or data.level<1 or data.hp<1:
+		return false
+	if not data.chests is Array or not data.camps is Array or data.checkpoint>=Trade.POINTS.size():
+		return false
+	if not data.chests.all(func(v): return v is bool) or not data.camps.all(number):
+		return false
+	if not data.gear is Array:
+		return false
+	var hero_data = game.rpg
+	var pieces: int = data.gear.size()
+	for field in ["bag","loot","stats","tavern","equipped","gear"]:
+		data[field] = integers(data[field],-1 if field=="equipped" else 0)
+	if data.gear.size()!=pieces or data.gear.any(func(id): return id>=Gear.ITEMS.size()):
+		return false
+	for pair in [["bag",Trade.GOODS.size()],["loot",hero_data.LOOT.size()]]:
+		if data[pair[0]].is_empty() or data[pair[0]].size()>pair[1]:
+			return false
+		while data[pair[0]].size()<pair[1]:
+			data[pair[0]].append(0)
+	if data.equipped.size()!=Gear.SLOTS.size() or data.stats.size()!=5 or data.tavern.size()!=5:
+		return false
+	for i in 5:
+		if data.equipped[i]>=0 and (data.equipped[i]>=Gear.ITEMS.size() or Gear.slot_of(data.equipped[i])!=i):
+			return false
+		if data.tavern[i]>hero_data.TAVERN_COST[i].size():
+			return false
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
 	for field in HERO_FIELDS:
 		game.rpg.set(field,data[field])
+	if game.rpg.points()<0:
+		game.rpg.stats.fill(0)
+	game.rpg.hp = mini(game.rpg.hp,game.rpg.max_hp())
 	checkpoint = data.checkpoint
 	if not game.clear(game.pos):
 		game.pos = Trade.POINTS[checkpoint]
@@ -279,6 +324,7 @@ func restore(data: Dictionary) -> void:
 	for i in mini(data.camps.size(),combat.camps.size()):
 		combat.camps[i].sleep = data.camps[i]
 	combat.dress()
+	return true
 
 func build_rpg() -> void:
 	player_button = button(hud,Rect2(13,116,257,55),"",open_profile)
@@ -304,19 +350,10 @@ func build_rpg() -> void:
 	message = label(hud,Rect2(0,0,438,44),"",18,GOLD)
 	message.add_theme_color_override("font_outline_color",INK)
 	message.add_theme_constant_override("outline_size",6)
-	profile = panel(hud,Rect2(0,0,464,510))
-	profile.hide()
-	label(profile,Rect2(0,8,464,36),"Personaje y equipo",22,GOLD)
-	details = label(profile,Rect2(0,47,464,60),"",16)
-	for slot in 2:
-		equipment.append(button(profile,Rect2(12,115+slot*64,214,55),"",cycle_gear.bind(slot)))
-		shop_buttons.append(button(profile,Rect2(236,115+slot*64,216,55),"",buy_gear.bind(slot)))
-	stash = label(profile,Rect2(0,248,464,39),"",17,GOLD)
-	loot_panel = label(profile,Rect2(0,291,464,59),"",16)
-	sell_loot = button(profile,Rect2(30,362,404,58),"",sell_drops)
-	button(profile,Rect2(14,435,213,54),"Volver al valle",close)
-	logout = button(profile,Rect2(237,435,213,54),"Cerrar sesión" if cloud!=null else "Guardado local",leave_account)
-	logout.disabled = cloud==null
+	tavern = button(hud,Rect2(0,0,146,55),"Taberna",open_profile.bind(3))
+	profile = preload("res://ficha.gd").new()
+	hud.add_child(profile)
+	profile.setup(self)
 
 func leave_account() -> void:
 	if cloud!=null:
@@ -331,7 +368,7 @@ func update_player() -> void:
 	var stats = game.rpg
 	health.max_value = stats.max_hp()
 	health.value = stats.hp
-	player_button.text = "Nv. %d   ·   Vida %d/%d   ·   Equipo" % [stats.level,stats.hp,stats.max_hp()]
+	player_button.text = "Nv. %d  ·  Vida %d/%d  ·  %s" % [stats.level,stats.hp,stats.max_hp(),"+%d puntos" % stats.points() if stats.points()>0 else "Equipo"]
 	attack_button.modulate = Color("ffc19c") if combat.cooldown>0.15 else Color.WHITE
 
 func notify_player(text: String) -> void:
@@ -346,48 +383,19 @@ func rescue() -> void:
 	game.pos = Trade.POINTS[checkpoint]
 	game.island = checkpoint==4
 	game.rpg.hp = game.rpg.max_hp()
+	urgent = true
 	refresh()
 	notify_player("Rescate en %s   ·   −%d oro" % [Trade.TOWNS[checkpoint],lost])
 
-func open_profile() -> void:
+func open_profile(tab := 0) -> void:
 	if sailing>0 or victory.visible:
 		return
 	stop()
 	route_map.hide()
 	market.hide()
+	profile.tab = tab
+	profile.page = 0
 	profile.visible = not profile.visible
-	refresh()
-
-func update_profile() -> void:
-	var a = game.rpg
-	if cloud!=null:
-		logout.text = "Cerrar sesión · "+str(cloud.status())
-	details.text = "Nivel %d    ·    EXP %d/%d    ·    Vida %d/%d\nAtaque %d    ·    Defensa %d    ·    Bajas %d" % [a.level,a.xp,a.required(),a.hp,a.max_hp(),a.power(),a.defense(),a.kills]
-	for slot in 2:
-		var equipped: int = a.equipped[slot]
-		equipment[slot].text = "%s   +%d %s" % [a.NAMES[slot][equipped],a.BONUS[slot][equipped],"ATQ" if slot==0 else "DEF"]
-		equipment[slot].disabled = a.owned[slot]==0
-		var next: int = a.owned[slot]+1
-		shop_buttons[slot].disabled = not a.can_upgrade(game,slot)
-		shop_buttons[slot].text = "Mejora máxima" if next==3 else "%s · %d oro" % [a.NAMES[slot][next],a.COST[slot][next]]
-	stash.text = ("%s   ·   %d oro" % [Trade.TOWNS[last_town],game.gold]) if last_town>=0 else "Visita un pueblo para comprar o vender"
-	loot_panel.text = "Colmillos %d × 12   ·   Insignias %d × 20\nPulsa el equipo adquirido para cambiarlo." % [a.loot[0],a.loot[1]]
-	sell_loot.text = "Vender botín   ·   %d oro" % a.price()
-	sell_loot.disabled = last_town<0 or a.price()==0
-
-func cycle_gear(slot: int) -> void:
-	game.rpg.cycle(slot)
-	dirty = true
-	combat.dress()
-	update_profile()
-
-func buy_gear(slot: int) -> void:
-	if game.rpg.upgrade(game,slot):
-		combat.dress()
-		refresh()
-
-func sell_drops() -> void:
-	game.rpg.sell(game)
 	refresh()
 
 func flip_page() -> void:
@@ -425,6 +433,7 @@ func resize() -> void:
 	action.size = Vector2(203,56) if portrait else Vector2(224,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(355,99)
 	attack_button.position = size-Vector2(119,123)
+	tavern.position = size-Vector2(273,118) if portrait else size-Vector2(509,99)
 	profile.position = (size-profile.size)/2
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
@@ -490,6 +499,7 @@ func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(marker):
 		stop()
 		if autosave and is_node_ready():
+			urgent = true
 			save_progress()
 
 func show_map() -> void:
@@ -539,16 +549,15 @@ func contract() -> void:
 		return
 	var payment := game.deliver()
 	if payment>0:
+		urgent = true
 		refresh()
-		hint.text = "Entrega completada   +%d de oro" % payment
-		feedback = 3
+		notify_player("Entrega completada   +%d de oro" % payment)
 	else:
 		var job: Array = Trade.JOBS[game.delivered]
 		if game.bag[job[1]]>=job[2]:
 			travel(job[0])
 		else:
-			hint.text = "Consigue %d de %s. Prima de %d de oro." % [job[2],Trade.GOODS[job[1]],job[3]]
-			feedback = 3
+			notify_player("Consigue %d de %s. Prima de %d de oro." % [job[2],Trade.GOODS[job[1]],job[3]])
 
 func _unhandled_input(event: InputEvent) -> void:
 	if paused():
@@ -625,7 +634,7 @@ func build_market() -> void:
 			"sell": button(market,Rect2(398,y,100,36),"Vender",exchange.bind(i,false))
 		})
 	next_page = button(market,Rect2(0,8,117,46),"Más  1/2",flip_page)
-	shop = button(market,Rect2(0,0,135,46),"Tienda",open_profile)
+	shop = button(market,Rect2(0,0,135,46),"Tienda",open_profile.bind(2))
 	note = label(market,Rect2(0,289,300,42),"",14,MUTED)
 	passage = button(market,Rect2(40,345,322,42),"",sail)
 	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
@@ -637,7 +646,7 @@ func refresh() -> void:
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
 	money.text = "%d oro" % game.gold
-	cargo.text = "Carga %d / %d" % [game.cargo(),Trade.CAPACITY]
+	cargo.text = "Carga %d / %d" % [game.cargo(),game.capacity()]
 	victory.visible = game.gold>=Trade.GOAL and not game.milestone and sailing<=0
 	if victory.visible:
 		profile.hide()
@@ -651,8 +660,9 @@ func refresh() -> void:
 	message.visible = not paused()
 	update_player()
 	if profile.visible:
-		update_profile()
+		profile.update()
 	action.visible = not paused() and last_town>=0
+	tavern.visible = action.visible
 	region.visible = not paused()
 	region.text = Trade.TOWNS[last_town] if last_town>=0 else ("Camino seguro" if not combat.wilderness(game.pos) else "Tierras salvajes")
 	toggle.visible = not paused()
@@ -662,15 +672,16 @@ func refresh() -> void:
 		var ready_to_deliver: bool = last_town==job[0] and game.bag[job[1]]>=job[2]
 		mission.text = ("Entregar   " if ready_to_deliver else "")+"%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
 	hint.visible = not paused()
-	hint.text = "Izquierda para andar   ·   Mantén ATACAR" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
-	feedback = 5
+	if message.text.is_empty():
+		hint.text = "Izquierda para andar   ·   Mantén ATACAR" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
+		feedback = 5
 	if not storage_warning.is_empty():
 		hint.text = storage_warning
 		feedback = -1
 	if not market.visible:
 		action.text = "Mercado de "+Trade.TOWNS[last_town] if last_town>=0 else ""
 		return
-	heading.text = "%s   ·   %d oro   ·   %d/12" % [Trade.TOWNS[last_town],game.gold,game.cargo()]
+	heading.text = "%s   ·   %d oro   ·   %d/%d" % [Trade.TOWNS[last_town],game.gold,game.cargo(),game.capacity()]
 	next_page.text = "Más   %d/2" % (page+1)
 	for i in rows.size():
 		var index := page*4+i
@@ -698,6 +709,7 @@ func restart() -> void:
 	checkpoint = 0
 	combat.reset()
 	message.text = ""
+	urgent = true
 	for chest in $Mapa.discoveries:
 		chest.show()
 	refresh()
@@ -712,10 +724,12 @@ func close() -> void:
 
 func exchange(item: int, buy: bool) -> void:
 	game.trade(item+page*4,buy)
+	urgent = true
 	refresh()
 
 func sail() -> void:
 	if game.sail():
+		urgent = true
 		sailing_to_island = game.island
 		sailing = 4.0
 		hero.hide()
@@ -749,7 +763,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 func _physics_process(delta: float) -> void:
 	if autosave:
 		save_interval += delta
-		if save_interval>=2.0 and dirty:
+		if dirty and (urgent or save_interval>=2.0):
 			save_progress()
 	if sailing>0:
 		voyage(delta)
@@ -795,8 +809,8 @@ func _physics_process(delta: float) -> void:
 		if chest.visible and hero.position.distance_squared_to(chest.position)<2.25:
 			chest.hide()
 			game.gold += 25
+			urgent = true
 			refresh()
-			hint.text = "Alijo encontrado   +25 de oro"
-			feedback = 3
+			notify_player("Alijo encontrado   +25 de oro")
 	if game.town()!=last_town:
 		refresh()
