@@ -1,5 +1,6 @@
 extends Node3D
 const Trade = preload("res://comercio.gd")
+const Roads = preload("res://caminos.gd")
 const Gear = preload("res://equipo.gd")
 const INK := Color("16282c")
 const OFF_ROAD := 4.0
@@ -128,23 +129,9 @@ func _ready() -> void:
 	env.ambient_light_color = Color("dce6ff")
 	env.ambient_light_energy = 0.47
 	cam.environment = env
+	Roads.setup()
 	$Mapa.build(game)
-	grid.region = Rect2i(Vector2i(Trade.LAND.position),Vector2i(537,int(Trade.LAND.size.y)+1))
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
-	for cell in game.obstacles:
-		grid.set_point_solid(cell)
-	for x in range(int(Trade.LAND.end.x)+1,int(Trade.POINTS[4].x)-23):
-		for z in range(int(Trade.LAND.position.y),int(Trade.LAND.end.y)+1):
-			grid.set_point_solid(Vector2i(x,z))
-	# Los viajes automáticos prefieren los caminos, que son seguros.
-	grid.fill_weight_scale_region(grid.region,OFF_ROAD)
-	for pair in $Mapa.LINKS:
-		var a: Vector2 = Trade.POINTS[pair[0]]
-		var b: Vector2 = Trade.POINTS[pair[1]]
-		grid.fill_weight_scale_region(Rect2i(Rect2(a.min(b),(a-b).abs()).grow(2)),1.0)
-	for spot in Trade.POINTS:
-		grid.fill_weight_scale_region(Rect2i(Rect2(spot,Vector2.ZERO).grow(6)),1.0)
+	prepare_grid()
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
 	marker.mesh.inner_radius = 0.31
@@ -183,12 +170,55 @@ func _ready() -> void:
 	get_window().size_changed.connect(resize)
 	resize()
 
+# Terreno transitable para los viajes automáticos.
+func prepare_grid() -> void:
+	var land := Rect2i(Trade.LAND).grow(1)
+	var isle := Rect2i(Rect2(Trade.POINTS[4],Vector2.ZERO).grow(Trade.ISLE+1))
+	grid.region = land.merge(isle)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	grid.fill_solid_region(grid.region)
+	# Abre cada fila entre los cortes de la costa.
+	var coast: PackedVector2Array = Trade.coast()
+	var rows := {}
+	for i in coast.size():
+		var a := coast[i]
+		var b := coast[(i+1)%coast.size()]
+		for z in range(ceili(minf(a.y,b.y)),ceili(maxf(a.y,b.y))):
+			if not rows.has(z):
+				rows[z] = []
+			rows[z].append(lerpf(a.x,b.x,(z-a.y)/(b.y-a.y)))
+	for z in rows:
+		rows[z].sort()
+		for i in range(0,rows[z].size()-1,2):
+			var from := ceili(rows[z][i])
+			var to := floori(rows[z][i+1])
+			while from<to and Trade.inland(Vector2(from,z))<0:
+				from += 1
+			while to>from and Trade.inland(Vector2(to,z))<0:
+				to -= 1
+			grid.fill_solid_region(Rect2i(from,z,to-from+1,1),false)
+	for z in range(isle.position.y,isle.end.y):
+		for x in range(isle.position.x,isle.end.x):
+			if Vector2(x,z).distance_to(Trade.POINTS[4])<Trade.ISLE:
+				grid.set_point_solid(Vector2i(x,z),false)
+	for cell in game.obstacles:
+		if grid.is_in_boundsv(cell):
+			grid.set_point_solid(cell)
+	# Se prefieren los caminos, que son seguros.
+	grid.fill_weight_scale_region(grid.region,OFF_ROAD)
+	for line in Roads.lines:
+		for p in line:
+			grid.fill_weight_scale_region(Rect2i(Vector2i(p.round())-Vector2i(2,2),Vector2i(5,5)),1.0)
+	for spot in Trade.POINTS:
+		grid.fill_weight_scale_region(Rect2i(Rect2(spot,Vector2.ZERO).grow(16)),1.0)
+
 const SAVE := "user://windoftrade.save"
 const OLD_SAVE := "user://valle-06.save"
 const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
 const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot","kills","earned"]
-# Formato 3: pueblos más separados. Las posiciones anteriores ya no sirven.
-const FORMAT := 3
+# Formato 4: pueblos recolocados. Las posiciones anteriores ya no sirven.
+const FORMAT := 4
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -257,7 +287,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -345,13 +375,16 @@ func restore(source: Dictionary) -> bool:
 		game.rpg.stats.fill(0)
 	game.rpg.hp = mini(game.rpg.hp,game.rpg.max_hp())
 	checkpoint = data.checkpoint
-	var moved: bool = not number(data.get("format")) or data.format<3
+	var moved: bool = not number(data.get("format")) or data.format<4
+	if moved and checkpoint==4:
+		# El pasaje ha subido: nadie debe quedarse atrapado en la isla.
+		checkpoint = 3
 	if moved or not game.clear(game.pos):
 		game.pos = Trade.POINTS[checkpoint]
 		game.island = checkpoint==4
 	for i in mini(data.chests.size(),$Mapa.discoveries.size()):
 		$Mapa.discoveries[i].visible = data.chests[i]
-	for i in mini(data.camps.size(),combat.camps.size()):
+	for i in 0 if moved else mini(data.camps.size(),combat.camps.size()):
 		combat.camps[i].sleep = data.camps[i]
 	combat.dress()
 	return true
@@ -699,7 +732,7 @@ func build_market() -> void:
 	heading = label(market,Rect2(0,10,730,41),"",23,GOLD)
 	for i in 4:
 		label(market,Rect2([12,124,206,502][i],55,[112,82,82,220][i],30),
-			["Producto","Precio","Carga","Mejor venta"][i],14,MUTED)
+			["Producto","Comp./Vend.","Carga","Mejor venta"][i],14,MUTED)
 	for i in 4:
 		var y := 95+i*48
 		var item := label(market,Rect2(12,y,112,36),Trade.GOODS[i])
@@ -770,14 +803,14 @@ func refresh() -> void:
 				best = town
 		rows[i].name.text = Trade.GOODS[index]
 		rows[i].best.text = "%s  ·  %d" % [Trade.TOWNS[best],Trade.PRICES[best][index]]
-		rows[i].price.text = str(Trade.PRICES[last_town][index]) + (" oro" if portrait else "")
+		rows[i].price.text = "%d / %d" % [game.cost(last_town,index),Trade.PRICES[last_town][index]]
 		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[index])
 		rows[i].buy.disabled = not game.allowed(index,true)
 		rows[i].sell.disabled = not game.allowed(index,false)
 	passage.visible = last_town in [3,4]
 	passage.disabled = not game.can_sail()
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
-	note.text = "Reserva 10 de oro para volver." if passage.visible else "A la derecha, el mejor precio de venta."
+	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s: aquí es más barato." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
 
 
 # Consulta a la página si el juego debe esperar y si hay una versión nueva.
@@ -811,7 +844,7 @@ func open_news() -> void:
 func show_region() -> void:
 	var place := game.town()
 	var danger: bool = place<0 and combat.wilderness(game.pos)
-	region.text = Trade.TOWNS[place] if place>=0 else "Zona peligrosa" if danger else "Camino seguro"
+	region.text = Trade.TOWNS[place] if place>=0 else "Peligro · Nivel %d" % combat.tier(game.pos) if danger else "Camino seguro"
 	region.add_theme_color_override("font_color",PAPER if place>=0 else DANGER if danger else SAFE)
 	if danger and not in_danger and warning_wait<=0 and not paused():
 		warning_wait = 30
@@ -848,6 +881,7 @@ func sail() -> void:
 	if game.sail():
 		urgent = true
 		sailing_to_island = game.island
+		$Mapa.steer(sailing_to_island)
 		sailing = 4.0
 		hero.hide()
 		close()
@@ -856,7 +890,7 @@ func sail() -> void:
 func voyage(delta: float) -> void:
 	sailing = maxf(0,sailing-delta)
 	var t := 1.0-sailing/4
-	var x := lerpf(97,119,t if sailing_to_island else 1-t)
+	var x: float = Trade.POINTS[3].x+lerpf(46,64,t if sailing_to_island else 1-t)
 	$Mapa.hull.position.x = x
 	hero.position = Vector3(x,0,Trade.POINTS[4].y)
 	camera()

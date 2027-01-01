@@ -47,7 +47,9 @@ func release_notes() -> void:
 func economy() -> void:
 	release_notes()
 	check(not t.sail() and not t.trade(0,false),"Inicio")
-	for lap in 3:
+	for lap in 8:
+		if t.gold>=Trade.GOAL:
+			break
 		for i in 12:
 			check(t.trade(0,true),"Compra de trigo")
 		check(not t.trade(0,true),"Capacidad")
@@ -69,12 +71,12 @@ func economy() -> void:
 		t.walk(Vector2.RIGHT,0.1)
 	check(t.on_land(t.pos) and t.pos.x<=Trade.LAND.end.x and not t.trade(0,true),"Costa")
 	visit(3)
-	t.gold = 19
+	t.gold = 39
 	check(not t.sail(),"Reserva")
-	t.gold = 24
+	t.gold = 47
 	check(t.sail() and t.town()==4,"Ida")
 	check(t.trade(3,true) and not t.trade(3,true),"Reserva de vuelta")
-	check(t.sail() and t.trade(3,false) and t.gold==9,"Vuelta")
+	check(t.sail() and t.trade(3,false) and t.gold==10,"Vuelta")
 
 func valley(world) -> void:
 	check(world.hero.rig.get_bone_count()==15 and world.hero.body.skin.get_bind_count()==15,"Esqueleto y piel")
@@ -136,7 +138,7 @@ func valley(world) -> void:
 	await process_frame
 	check(world.market.visible,"Abrir mercado con E")
 	world.rows[0].buy.pressed.emit()
-	check(world.game.gold == 96 and world.rows[0].qty.text == "1","Compra en interfaz")
+	check(world.game.gold == 94 and world.rows[0].qty.text == "1","Compra en interfaz")
 	await capture("mercado")
 	world.close()
 	var start: Vector2 = world.game.pos
@@ -147,16 +149,16 @@ func valley(world) -> void:
 	check(world.game.pos.distance_to(start+Vector2(-8,-9))<0.2,"Atajo fuera de caminos rodeando una casa")
 	world.game.pos = start
 	world.go(Trade.POINTS[1])
-	for i in 1600:
+	for i in 3600:
 		world._physics_process(1.0/60)
 	check(world.game.town()==1,"Camino completo hasta Pinar")
 	world.game.bag[0] = 4
 	world.contract()
-	check(world.game.delivered==1 and world.game.gold==172,"Entrega de trigo")
+	check(world.game.delivered==1 and world.game.gold==156,"Entrega de trigo")
 	world.game.pos = world.get_node("Mapa").CACHE[0]
 	world._physics_process(1.0/60)
 	world._physics_process(1.0/60)
-	check(world.game.gold==197,"Alijo de campo de un solo uso")
+	check(world.game.gold==181,"Alijo de campo de un solo uso")
 	world.game.pos = Trade.POINTS[3]
 	world.market.show()
 	world.refresh()
@@ -236,12 +238,12 @@ func adventure(w) -> void:
 	w.open_market()
 	w.flip_page()
 	w.rows[0].buy.pressed.emit()
-	check(w.game.bag[4]==1 and w.game.gold==82,"Compra de hierro")
+	check(w.game.bag[4]==1 and w.game.gold==73,"Compra de hierro")
 	w.rows[0].sell.pressed.emit()
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
-	check(battle.camps.size()>=250,"Campamentos")
+	check(battle.camps.size()>=500,"Campamentos")
 	check(a.KINDS==battle.TYPES.size() and a.LOOT.size()==a.KINDS*2 and a.VALUE.size()==a.LOOT.size(),"Trofeos por monstruo")
 	loot_tables(battle)
 	for kind in battle.TYPES.size():
@@ -256,17 +258,20 @@ func adventure(w) -> void:
 	tap.pressed = false
 	root.push_input(tap,true)
 	await process_frame
-	for i in 200:
+	await process_frame
+	await process_frame
+	for i in 600:
+		if w.path.is_empty():
+			break
 		w._physics_process(1.0/60)
 	check(w.game.pos.distance_to(wolf.pos)<3.0,"Ir a la caza desde el mapa")
 	w.restart()
 	a = w.game.rpg
 	for camp in battle.camps:
 		check(battle.wilderness(camp.base),"Aparición fuera de caminos")
-	for pair in w.get_node("Mapa").LINKS:
-		check(not battle.wilderness(Trade.POINTS[pair[0]].lerp(Trade.POINTS[pair[1]],0.5)),"Camino seguro")
+	world_shape(w)
 	a.rng.seed = 7
-	a.xp = 10
+	a.xp = 70
 	for index in [0,1]:
 		for i in 35:
 			w._physics_process(1.0/60)
@@ -323,6 +328,7 @@ func adventure(w) -> void:
 	for i in 80:
 		w._physics_process(1.0/60)
 	check(w.game.town()==6 and a.hp==a.max_hp(),"Rescate tras derrota")
+	pursuit(w)
 	await respawn(w)
 	w.game.pos = Trade.POINTS[6]
 	w.refresh()
@@ -340,9 +346,82 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":4}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":5}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
+
+func world_shape(w) -> void:
+	var battle = w.combat
+	for line in w.Roads.lines:
+		var turned := 0.0
+		for i in range(1,line.size()-1):
+			turned += absf((line[i]-line[i-1]).angle_to(line[i+1]-line[i]))
+		check(turned>1.2,"Camino con curvas")
+		for p in line:
+			check(Trade.inland(p)>4 and not battle.wilderness(p),"Camino seguro")
+	# Distancia rápida frente a la exacta.
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for n in 60:
+		var p: Vector2 = Trade.POINTS[0]+Vector2(rng.randf_range(-150,150),rng.randf_range(-150,150))
+		var exact := INF
+		for line in w.Roads.lines:
+			for i in line.size()-1:
+				exact = minf(exact,p.distance_to(Geometry2D.get_closest_point_to_segment(p,line[i],line[i+1])))
+		check(absf(exact-w.Roads.distance(p))<(0.3 if exact<w.Roads.NEAR else 7.0),"Distancia al camino")
+	# Cuanto más lejos del camino, más fuertes.
+	var life := [0.0,0.0]
+	var count := [0,0]
+	for camp in battle.camps:
+		if battle.TYPES[camp.kind].boss:
+			check(camp.rank>=5 and battle.road_distance(camp.base)>25,"Jefes lejos de los caminos")
+			continue
+		var far := int(battle.road_distance(camp.base)>40)
+		life[far] += camp.max
+		count[far] += 1
+	check(count[0]>100 and count[1]>50 and life[1]/count[1]>life[0]/count[0]*2.5,"Enemigos más fuertes lejos del camino")
+	for i in Trade.POINTS.size():
+		check(Trade.PRICES[i].min()==Trade.PRICES[i][Trade.MAIN[i]],"Producto propio de "+Trade.TOWNS[i])
+		for item in 8:
+			check(w.game.cost(i,item)>Trade.PRICES[i][item],"Comprar cuesta más que vender")
+	var a = w.game.rpg
+	a.level = 12
+	check(a.learning(1)<0.3 and a.learning(4)==1.0,"Menos experiencia con enemigos débiles")
+	a.level = 1
+
+func pursuit(w) -> void:
+	# Un monstruo golpeado desde el camino debe entrar en él y atacar.
+	w.restart()
+	var battle = w.combat
+	var a = w.game.rpg
+	var line: PackedVector2Array = w.Roads.lines[0]
+	var spot: Vector2 = line[int(line.size()/2)]
+	var side: Vector2 = line[int(line.size()/2)-1].direction_to(spot).orthogonal()
+	var foe: Dictionary = battle.camps[0]
+	for enemy in battle.camps:
+		if enemy!=foe:
+			enemy.sleep = 999
+	w.game.pos = spot+side*2
+	foe.base = spot+side*4.4
+	foe.pos = foe.base
+	foe.hp = 500
+	a.hp = a.max_hp()
+	for i in 120:
+		battle.tick(1.0/60)
+	check(a.hp==a.max_hp() and foe.pos==foe.base,"El camino es seguro si no atacas")
+	battle.cooldown = 0
+	battle.attack()
+	check(foe.hp<500 and foe.angry>0,"Golpear desde el camino")
+	w.game.pos = spot-side*2
+	for i in 150:
+		battle.tick(1.0/60)
+	check(a.hp<a.max_hp() and not battle.wilderness(foe.pos),"El monstruo herido ataca dentro del camino")
+	w.game.pos = spot-side*27
+	a.hp = 1000
+	for i in 1500:
+		battle.tick(1.0/60)
+	check(foe.angry<=0 and foe.pos.distance_to(foe.base)<0.3,"Vuelve a su guarida")
+	w.restart()
 
 func loot_tables(battle) -> void:
 	var Gear = battle.Gear

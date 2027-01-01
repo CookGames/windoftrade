@@ -3,11 +3,12 @@ extends Control
 # Los rótulos y enemigos van en "pins", que conserva su tamaño con cualquier zoom.
 
 const Trade = preload("res://comercio.gd")
+const Roads = preload("res://caminos.gd")
 const SEA := Color("32727b")
 const INK := Color("243d38")
 const PAPER := Color("ffedc5")
 # Zona visible en metros, con margen de mar.
-const WORLD := Rect2(-385,-160,567,495)
+const WORLD := Rect2(-560,-350,930,760)
 const BASE := 2.0
 const CLOSEST := 3.4
 const START := 1.5
@@ -86,9 +87,11 @@ func draw_player() -> void:
 	dot.draw_circle(Vector2.ZERO,6.6,Color.WHITE)
 	dot.draw_circle(Vector2.ZERO,4.7,Color("ed322b"))
 
-# De lejos se ocultan los enemigos que taparían los rótulos.
+# De lejos solo se ven los jefes, y no sobre los rótulos.
 func visible_enemy(enemy: Dictionary) -> bool:
 	if enemy.sleep>0:
+		return false
+	if zoom<0.9 and not world.combat.TYPES[enemy.kind].boss:
 		return false
 	var p := chart(enemy.pos)
 	return zoom>=1.4 or not Trade.POINTS.any(func(t): return absf(chart(t).x-p.x)<44 and absf(chart(t).y-p.y-26)<17)
@@ -150,34 +153,38 @@ func draw_land() -> void:
 	for i in 900:
 		var p := Vector2(rng.randf_range(WORLD.position.x-150,WORLD.end.x+150),rng.randf_range(WORLD.position.y,WORLD.end.y))*BASE
 		sheet.draw_line(p,p+Vector2(12,0),Color("569599"),1.5)
-	var land := Rect2(Trade.LAND.position*BASE,Trade.LAND.size*BASE)
 	var island: Vector2 = Trade.POINTS[4]*BASE
 	for j in 4:
 		var grow: int = [16,10,4,0][j]
 		var col := Color(["428b90","67aba1","f1d392","c9c77c"][j])
-		sheet.draw_rect(land.grow(grow),col)
-		sheet.draw_circle(island,22*BASE+grow,col)
-	for i in 1000:
-		var p := Vector2(rng.randf_range(Trade.LAND.position.x+1,Trade.LAND.end.x-1),rng.randf_range(Trade.LAND.position.y+1,Trade.LAND.end.y-1))
-		sheet.draw_circle(p*BASE,rng.randf_range(1.0,3.5),Color("b3b668"))
-	for cell in world.game.obstacles:
-		var loc := Vector2(cell)
-		if loc.x>Trade.LAND.end.x or loc.y<Trade.LAND.position.y+16 or rng.randf()>0.49:
+		var line: PackedVector2Array = Trade.coast(grow/BASE)
+		for i in line.size():
+			line[i] *= BASE
+		sheet.draw_colored_polygon(line,col)
+		sheet.draw_circle(island,Trade.ISLE*BASE+grow,col)
+	for i in 1400:
+		var p := Vector2(rng.randf_range(Trade.LAND.position.x,Trade.LAND.end.x),rng.randf_range(Trade.LAND.position.y,Trade.LAND.end.y))
+		if Trade.inland(p)>3:
+			sheet.draw_circle(p*BASE,rng.randf_range(1.0,3.5),Color("b3b668"))
+	var woods: Array = world.get_node("Mapa").woods
+	for i in range(0,woods.size(),3):
+		pine(woods[i]*BASE)
+	for i in 30:
+		var spot := Vector2(-500+i*23,Trade.LAND.position.y+52+rng.randf_range(-9,9))
+		if Trade.inland(spot)<9:
 			continue
-		if Trade.POINTS.any(func(t): return t.distance_squared_to(loc)<144):
-			continue
-		pine(loc*BASE)
-	for i in 18:
-		var base := Vector2(-345+i*24,Trade.LAND.position.y+11+rng.randf_range(-3,3))*BASE
+		var base := spot*BASE
 		sheet.draw_colored_polygon(PackedVector2Array([base+Vector2(-22,10),base-Vector2(0,20),base+Vector2(22,10)]),Color("86845b"))
 		sheet.draw_colored_polygon(PackedVector2Array([base+Vector2(-9,-8),base-Vector2(0,20),base+Vector2(9,-8)]),PAPER)
-	for pair in world.get_node("Mapa").LINKS:
-		var a: Vector2 = Trade.POINTS[pair[0]]*BASE
-		var b: Vector2 = Trade.POINTS[pair[1]]*BASE
-		sheet.draw_line(a,b,Color("997647"),7)
-		sheet.draw_line(a,b,PAPER,4)
+	for pass_index in 2:
+		for line in Roads.lines:
+			var scaled := PackedVector2Array()
+			for i in line.size():
+				if i%2==0 or i==line.size()-1:
+					scaled.append(line[i]*BASE)
+			sheet.draw_polyline(scaled,Color("997647") if pass_index==0 else PAPER,9 if pass_index==0 else 5)
 	sheet.draw_dashed_line(Trade.POINTS[3]*BASE,island,PAPER,3.4,9)
-	for i in [0,2,11]:
+	for i in [0]:
 		for j in 4:
 			var a: Vector2 = Trade.POINTS[i]*BASE+Vector2(10,15+j*4)
 			sheet.draw_line(a,a+Vector2(28,0),Color("c28c2d"),3)

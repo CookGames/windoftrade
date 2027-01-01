@@ -1,4 +1,13 @@
 [
+ {"version":"0.13.0","fecha":"2027-01-01","titulo":"Un mundo nuevo","puntos":[
+  "Mundo mucho más grande, con costa irregular, ciudades repartidas sin cuadrícula y caminos con curvas.",
+  "Ciudades más grandes, cada una con edificios propios según lo que produce.",
+  "Cuanto más te alejas de los caminos, más fuertes son los monstruos. La pantalla muestra el nivel de la zona.",
+  "Los monstruos heridos te persiguen y atacan también en los caminos y los pueblos.",
+  "Subir de nivel cuesta mucho más y los monstruos débiles dan menos experiencia a los jugadores avanzados.",
+  "Comprar en los mercados cuesta un 50 % más, las primas de los encargos bajan y el pasaje en barco vale 20 de oro.",
+  "Nuevo velero para viajar a Isla Sal.",
+  "Tu partida continúa en la última ciudad que visitaste."]},
  {"version":"0.12.0","fecha":"2027-01-01","titulo":"Historial y actualizaciones","puntos":[
   "Historial con los cambios de cada versión, en Personaje y en la pantalla de inicio.",
   "Botón para actualizar a la última versión cuando haya una nueva.",

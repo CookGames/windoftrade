@@ -59,7 +59,7 @@ func luck() -> int:
 
 func required() -> int:
 	var step := level-1
-	return 60+45*step+12*step*step
+	return 120+110*step+45*step*step
 
 func points() -> int:
 	var spent := 0
@@ -75,8 +75,12 @@ func improve(stat: int) -> bool:
 	hp += max_hp()-before
 	return true
 
-func reward(kind: int, experience: int) -> int:
-	var gain := experience+int(experience*tavern[3]/10.0)
+# Los enemigos demasiado débiles para el nivel del jugador enseñan menos.
+func learning(rank: int) -> float:
+	return clampf(1.0-0.12*(level-rank*4),0.15,1.0)
+
+func reward(kind: int, experience: int, rank := 1) -> int:
+	var gain := maxi(1,int(experience*learning(rank)*(1+tavern[3]/10.0)))
 	xp += gain
 	kills += 1
 	loot[kind] += 1

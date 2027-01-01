@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.12.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.13.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -18,8 +18,10 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 
 - Arrastra el pulgar izquierdo para moverte. Mantén **ATACAR** a la derecha para golpear al enemigo más cercano que esté a tu alcance. En ordenador puedes mantener la barra espaciadora.
 - El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras; fuera de ellos abundan los monstruos. El viaje automático a un punto del mapa prefiere los caminos.
+- Si golpeas a un monstruo, te persigue y ataca también dentro de los caminos y los pueblos hasta que te alejas o pasan 12 segundos sin lucha. Mientras te persigue no recuperas vida.
 - Cada monstruo deja su propio trofeo y, a veces, uno raro más valioso. No ocupan carga y se venden en **Mercado → Tienda**. Todos reaparecen a los 2 minutos de juego, salvo que estés a menos de 7 metros de su guarida.
-- Cuanto más lejos de Trigales y de los caminos, más fuertes son. Los ogros y los gólems ocupan el centro de las regiones, y dos dragones, los rincones del sur.
+- Cuanto más lejos de los caminos, más fuertes son. La pantalla indica el nivel de la zona, de 1 a 6. Los jefes (ogros, gólems y dragones) viven en los puntos más apartados.
+- Los monstruos débiles enseñan cada vez menos: la experiencia baja cuando tu nivel supera en más de cuatro veces el del monstruo.
 - Cada monstruo puede soltar sus propias piezas de equipo y, con menos frecuencia, cualquier otra. Acércate al cofre con el haz de color antes de 90 segundos para recogerlo. Los ogros y los gólems siempre sueltan una pieza rara o mejor; los dragones, una épica o legendaria.
 - Hay cinco ranuras (arma, casco, armadura, botas y amuleto) con 20 piezas cada una y cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas. Las piezas equipadas se ven en el personaje.
 - Cada nivel aumenta el ataque y la vida máxima, y da 2 puntos para repartir entre fuerza, vitalidad, resistencia, destreza y suerte. La defensa aumenta cada dos niveles. Se recupera vida en los pueblos. Una derrota te devuelve a la última población visitada y cuesta el 10 % del oro, redondeado hacia abajo.
@@ -32,18 +34,20 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.
 - Todos los pueblos tienen **Taberna**. Allí se compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
-- Viaja entre Puerto Sol e Isla Sal por 10 de oro por trayecto. Se reservan 10 para el regreso.
+- Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
 - Pulsa **Más** en el mercado para comerciar con hierro, miel, vino y pescado. Fragua, Colmenar, Viñedos y Caleta ofrecen los mejores precios de compra de esos productos.
 
 ![Compraventa en Trigales](Docs/mercado.png)
 
 ![Mapamundi con la posición del jugador](Docs/mapamundi.png)
 
+Cada ciudad tiene edificios según su producto: molino y trigal, aserradero, telar, salinas, herrería, colmenas, bodega o barcas de pesca, entre otros. El velero procede del [Pirate Kit de Kenney](barco/README.md) con licencia CC0.
+
 Los materiales PBR del terreno, la madera, las tejas y el yeso proceden de [Poly Haven](pbr/README.md) con licencia CC0.
 
 ![Partida en un móvil en horizontal](Docs/movil.png)
 
-Los precios son fijos. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
+Los precios son fijos. Comprar cuesta un 50 % más que el precio de venta en el mismo mercado. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
 
 El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje de `mercader.gd` usa una malla con pesos de deformación y 15 huesos. La animación depende de la velocidad. Los viajeros siguen caminos y el jugador puede explorar libremente.
 
@@ -59,4 +63,4 @@ Cambia el número en `project.godot` y en `VERSION` de `web/inicio.html`, y aña
 
 La web usa Supabase con la URL y la clave publicable de `web/inicio.html`. El proyecto necesita autenticación por contraseña, sin confirmación por correo, y la migración de `supabase/migrations`. Si dejas vacías la URL y la clave, el juego guarda en el navegador y no pide cuenta. No incluyas claves privadas en la web.
 
-El navegador conserva cada cambio y lo envía a la nube cada 20 segundos. Las compras, entregas, mejoras y derrotas se envían con una separación mínima de 3 segundos. También se envía al ocultar la página. Las partidas de versiones anteriores se convierten al cargarlas. Como en la 0.8 los pueblos están más separados, esas partidas continúan en el último pueblo visitado.
+El navegador conserva cada cambio y lo envía a la nube cada 20 segundos. Las compras, entregas, mejoras y derrotas se envían con una separación mínima de 3 segundos. También se envía al ocultar la página. Las partidas de versiones anteriores se convierten al cargarlas. Como en la 0.13 las ciudades han cambiado de sitio, las partidas anteriores continúan en el último pueblo visitado.

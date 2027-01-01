@@ -2,12 +2,14 @@ extends RefCounted
 
 const TOWNS := ["Trigales","Pinar","Villalba","Puerto Sol","Isla Sal","Fragua","Colmenar","Viñedos","Cantera","Caleta",
 	"Robledal","Dehesa","Pedregal","Olivares","Almadraba"]
-# Separación entre pueblos: 130 m de este a oeste y 120 m de norte a sur.
-const POINTS := [Vector2(-56,28),Vector2(-56,-92),Vector2(74,28),Vector2(74,-92),Vector2(148,-92),
-	Vector2(-186,-92),Vector2(-186,28),Vector2(-186,148),Vector2(-56,148),Vector2(74,148),
-	Vector2(-316,-92),Vector2(-316,28),Vector2(-316,148),Vector2(-186,268),Vector2(-56,268)]
-# Tierra firme transitable. La isla va aparte.
-const LAND := Rect2(-365,-140,456,455)
+const POINTS := [Vector2(-70,20),Vector2(-118,-150),Vector2(78,62),Vector2(206,-90),Vector2(318,-90),
+	Vector2(-268,-238),Vector2(-252,-42),Vector2(-212,160),Vector2(-12,196),Vector2(186,165),
+	Vector2(-432,-158),Vector2(-402,22),Vector2(-440,205),Vector2(-300,300),Vector2(-75,338)]
+# Rectángulo que contiene la tierra firme. La costa es irregular y la isla va aparte.
+const LAND := Rect2(-545,-335,790,730)
+const ISLE := 32.0
+# Radio en el que se puede comerciar.
+const TOWN := 16.0
 const GOODS := ["Trigo","Madera","Tela","Sal","Hierro","Miel","Vino","Pescado"]
 const PRICES := [
 	[4,12,16,14,18,11,15,12],[10,5,14,12,20,16,19,18],[9,13,7,15,16,14,16,13],
@@ -15,10 +17,14 @@ const PRICES := [
 	[7,11,15,11,15,4,14,16],[9,16,18,13,19,11,5,17],[11,17,13,17,9,19,13,19],
 	[12,15,16,10,22,13,18,3],
 	[12,6,15,15,17,13,18,19],[8,12,8,17,20,12,14,18],[14,16,17,14,7,18,20,21],[10,14,15,19,18,10,7,16],[13,13,18,21,21,17,16,5]]
+# Producto propio de cada pueblo: allí es donde más barato está.
+const MAIN := [0,1,2,7,3,4,5,6,4,7,1,2,4,6,7]
+# Los mercados venden más caro de lo que compran.
+const MARKUP := 1.5
 const CAPACITY := 12
 const POUCH := 4
 const GOAL := 500
-const FARE := 10
+const FARE := 20
 
 var gold := 100
 var bag: Array[int] = [0,0,0,0,0,0,0,0]
@@ -42,20 +48,41 @@ func cargo() -> int:
 
 func town() -> int:
 	for i in POINTS.size():
-		if pos.distance_to(POINTS[i]) <= 6.5:
+		if pos.distance_to(POINTS[i]) <= TOWN:
 			return i
 	return -1
 
+# Distancia del centro a la costa en cada dirección.
+static func shore(angle: float) -> float:
+	var half := LAND.size/2
+	var base := pow(pow(absf(cos(angle)/half.x),4)+pow(absf(sin(angle)/half.y),4),-0.25)
+	return base*(1-0.06*(1+0.6*sin(5*angle+1)+0.4*sin(11*angle+2.3)))
+
+# Metros que faltan hasta el mar; negativo en el agua.
+static func inland(p: Vector2) -> float:
+	var from := p-LAND.get_center()
+	return shore(from.angle())-from.length()
+
+static func coast(margin := 0.0) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for i in 360:
+		var angle := TAU*i/360
+		line.append(LAND.get_center()+Vector2.from_angle(angle)*(shore(angle)+margin))
+	return line
+
+func cost(place: int, item: int) -> int:
+	return ceili(PRICES[place][item]*MARKUP)
+
 func on_land(p: Vector2) -> bool:
 	if island:
-		return p.distance_to(POINTS[4]) < 22
-	return p.x>=LAND.position.x and p.x<=LAND.end.x and p.y>=LAND.position.y and p.y<=LAND.end.y
+		return p.distance_to(POINTS[4]) < ISLE
+	return inland(p)>=0
 
 var obstacles := {}
 var delivered := 0
-const JOBS := [[1,0,4,36],[2,1,6,56],[3,2,6,60],[4,0,5,85],[0,3,7,90],
-	[8,5,4,56],[9,4,5,65],[7,7,6,70],[5,6,7,85],[6,4,6,60],
-	[10,7,6,90],[11,3,7,95],[12,6,7,120],[13,3,8,130],[14,4,8,150]]
+const JOBS := [[1,0,4,22],[2,1,6,34],[3,2,6,36],[4,0,5,50],[0,3,7,54],
+	[8,5,4,34],[9,4,5,40],[7,7,6,42],[5,6,7,50],[6,4,6,36],
+	[10,7,6,55],[11,3,7,58],[12,6,7,72],[13,3,8,78],[14,4,8,90]]
 
 func deliver() -> int:
 	if delivered >= JOBS.size():
@@ -88,14 +115,16 @@ func allowed(item: int, buy: bool) -> bool:
 		return false
 	if not buy:
 		return bag[item] > 0
-	return cargo() < capacity() and affords(PRICES[place][item])
+	return cargo() < capacity() and affords(cost(place,item))
 
 func trade(item: int, buy: bool) -> bool:
 	if not allowed(item,buy):
 		return false
-	var count := 1 if buy else -1
-	gold -= PRICES[town()][item] * count
-	bag[item] += count
+	if buy:
+		gold -= cost(town(),item)
+	else:
+		gold += PRICES[town()][item]
+	bag[item] += 1 if buy else -1
 	return true
 
 func can_sail() -> bool:

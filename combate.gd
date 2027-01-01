@@ -4,6 +4,7 @@ const Trade = preload("res://comercio.gd")
 const Merchant = preload("res://mercader.gd")
 const REACH := 2.85
 const INTERVAL := 0.53
+const Roads = preload("res://caminos.gd")
 const Gear = preload("res://equipo.gd")
 const Outfit = preload("res://atuendo.gd")
 # Todos reaparecen a los 2 minutos de juego.
@@ -38,9 +39,15 @@ const TYPES := [
 		"gear":[59,19,38,78,98,15]}
 ]
 const HUMANOIDS := [1,4,5,7,10]
-# Monstruos habituales según el peligro de la zona.
-const ZONES := [[0,1,2,6,7],[0,1,2,3,4,6,7,8],[3,4,8,9,10],[4,9,10,8]]
+# Monstruos habituales de cada franja. La franja depende de la distancia al camino.
+const ZONES := [[0,1,2,6,7],[0,2,3,6,7],[1,3,4,7,8],[4,8,9],[8,9,10],[9,10]]
+const BANDS := [13.0,22.0,33.0,46.0,62.0]
 const SPACING := 25.0
+# Radio de los pueblos en el que no entran monstruos.
+const REFUGE := 24.0
+# Segundos que un monstruo herido persigue al jugador, también por caminos y pueblos.
+const GRUDGE := 12.0
+const PURSUIT := 25.0
 const PICKUP := 1.7
 const DROP_TIME := 90.0
 var world
@@ -49,6 +56,8 @@ var drops := []
 var cooldown := 0.0
 var heal := 0.0
 var held := false
+# Algún monstruo herido persigue al jugador: no se recupera vida en el pueblo.
+var hunted := false
 # Los navegadores pueden identificar un dedo con un número negativo.
 const NO_TOUCH := -(1<<40)
 var finger := NO_TOUCH
@@ -157,16 +166,12 @@ func reset() -> void:
 	drops.clear()
 	for i in Trade.POINTS.size():
 		var origin: Vector2 = Trade.POINTS[i]
-		var offsets := [Vector2(14,-6),Vector2(-16,15),Vector2(16,19)]
+		var offsets := [Vector2(30,-12),Vector2(-29,19),Vector2(24,27)]
 		if i==4:
-			offsets = [Vector2(-9,12),Vector2(13,-6)]
+			offsets = [Vector2(-12,25),Vector2(14,-24)]
 		for j in offsets.size():
-			spawn(origin+offsets[j],(i+j)%2,1 if i<5 else 2)
-	# Jefes: en el centro de cada región y en los dos rincones sin pueblos.
-	for boss in [[-121,-32,5],[9,-32,5],[-121,88,11],[9,88,5],[-251,-32,11],[-251,88,5],[-121,208,11]]:
-		spawn(Vector2(boss[0],boss[1]),boss[2],4)
-	for lair in [Vector2(-306,255),Vector2(58,255)]:
-		spawn(lair,12,6)
+			spawn(origin+offsets[j],(i+j)%2,2 if i==4 else 1)
+	lairs()
 	populate()
 	cooldown = 0
 	swing = 0
@@ -175,8 +180,28 @@ func reset() -> void:
 	cancel()
 	dress()
 
-# Reparte monstruos por todo el terreno salvaje. Cuanto más lejos de Trigales
-# y de los caminos, más peligrosos.
+# Los jefes viven en los puntos más alejados de los caminos.
+func lairs() -> void:
+	var spots := []
+	for x in range(int(Trade.LAND.position.x),int(Trade.LAND.end.x),12):
+		for z in range(int(Trade.LAND.position.y),int(Trade.LAND.end.y),12):
+			var p := Vector2(x,z)
+			if Trade.inland(p)>12:
+				var d := minf(road_distance(p),town_distance(p))
+				if d>40:
+					spots.append([d,p])
+	spots.sort_custom(func(a,b): return a[0]>b[0])
+	var used := []
+	for spot in spots:
+		if used.any(func(p): return p.distance_squared_to(spot[1])<9000):
+			continue
+		var order := used.size()
+		spawn(spot[1],12 if order<3 else 11 if order<8 else 5,7 if order<3 else 6 if order<8 else 5)
+		used.append(spot[1])
+		if used.size()==16:
+			return
+
+# Reparte monstruos por todo el terreno salvaje.
 func populate() -> void:
 	var dice := RandomNumberGenerator.new()
 	dice.seed = 2027
@@ -184,37 +209,52 @@ func populate() -> void:
 	while x<Trade.LAND.end.x-4:
 		var z := Trade.LAND.position.y+8
 		while z<Trade.LAND.end.y-4:
-			var p := Vector2(x+dice.randf_range(-7,7),z+dice.randf_range(-7,7)).clamp(Trade.LAND.position+Vector2.ONE*3,Trade.LAND.end-Vector2.ONE*3)
+			var p := Vector2(x+dice.randf_range(-8,8),z+dice.randf_range(-8,8))
 			z += SPACING
-			if camps.any(func(e): return e.base.distance_squared_to(p)<150):
+			if Trade.inland(p)<4 or camps.any(func(e): return e.base.distance_squared_to(p)<150):
 				continue
-			var far := p.distance_to(Trade.POINTS[0])
-			var danger := int(far>105)+int(far>215)+int(road_distance(p)>34)
-			var options: Array = ZONES[danger]
-			spawn(p,options[dice.randi_range(0,options.size()-1)],1+danger)
+			var rank := tier(p)
+			var options: Array = ZONES[rank-1]
+			spawn(p,options[dice.randi_range(0,options.size()-1)],rank)
 		x += SPACING
 
+# Nivel de los monstruos: cuanto más lejos de los caminos, más fuertes.
+func tier(p: Vector2) -> int:
+	var d := minf(road_distance(p),maxf(0,town_distance(p)-12))
+	return 1+BANDS.filter(func(limit): return d>=limit).size()
+
 func road_distance(p: Vector2) -> float:
+	return Roads.distance(p)
+
+func town_distance(p: Vector2) -> float:
 	var nearest := INF
-	for pair in world.get_node("Mapa").LINKS:
-		nearest = minf(nearest,p.distance_to(Geometry2D.get_closest_point_to_segment(p,Trade.POINTS[pair[0]],Trade.POINTS[pair[1]])))
+	for spot in Trade.POINTS:
+		nearest = minf(nearest,p.distance_to(spot))
 	return nearest
 
 func spawn(point: Vector2, kind: int, rank: int) -> void:
 	for step in 24:
 		var p := point+Vector2.RIGHT.rotated(step*2.4)*floorf((step+3)/4.0)
-		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or (p.x>Trade.LAND.end.x and p.distance_to(Trade.POINTS[4])>=21):
+		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or (Trade.inland(p)<2 and p.distance_to(Trade.POINTS[4])>=Trade.ISLE-1):
 			continue
-		var life: int = TYPES[kind].life+(rank-1)*15
+		var life := int(TYPES[kind].life*(1+0.4*(rank-1)))
 		camps.append({"base":p,"pos":p,"kind":kind,"rank":rank,"hp":life,"max":life,
-			"cool":0.8,"sleep":0.0,"node":null,"label":null,"step":0.0,"flash":0.0})
+			"cool":0.8,"sleep":0.0,"node":null,"label":null,"step":0.0,"flash":0.0,"angry":0.0})
 		return
 
 func wilderness(p: Vector2) -> bool:
 	for spot in Trade.POINTS:
-		if p.distance_squared_to(spot)<81:
+		if p.distance_squared_to(spot)<REFUGE*REFUGE:
 			return false
 	return road_distance(p)>=3.7
+
+# Tras una derrota, los perseguidores vuelven a su guarida.
+func calm() -> void:
+	hunted = false
+	for e in camps:
+		if e.angry>0:
+			e.angry = 0.0
+			e.pos = e.base
 
 func humanoid(kind: int) -> Node3D:
 	var actor := Merchant.new()
@@ -463,6 +503,7 @@ func attack() -> void:
 	var critical: bool = stats.rng.randf()*100<stats.crit()
 	victim.hp = maxi(0,victim.hp-stats.power()*(2 if critical else 1))
 	victim.flash = 0.17
+	victim.angry = GRUDGE
 	show_life(victim)
 	if victim.hp>0:
 		if critical:
@@ -470,10 +511,11 @@ func attack() -> void:
 		return
 	var type: Dictionary = TYPES[victim.kind]
 	victim.sleep = RESPAWN
+	victim.angry = 0.0
 	if victim.node:
 		victim.node.hide()
 	var previous: int = stats.level
-	var xp: int = stats.reward(victim.kind,type.xp+(victim.rank-1)*5)
+	var xp: int = stats.reward(victim.kind,int(type.xp*(1+0.25*(victim.rank-1))),victim.rank)
 	world.dirty = true
 	var msg := "+%d EXP   ·   %s" % [xp,stats.LOOT[victim.kind]]
 	if stats.level>previous:
@@ -506,12 +548,13 @@ func tick(delta: float) -> void:
 	collect(delta)
 	var game = world.game
 	var stats = game.rpg
-	if game.town()>=0 and stats.hp<stats.max_hp():
+	if game.town()>=0 and not hunted and stats.hp<stats.max_hp():
 		heal += delta
 		if heal>=0.5:
 			stats.hp = mini(stats.hp+5,stats.max_hp())
 			heal = 0
 	var safe := not wilderness(game.pos)
+	hunted = false
 	for e in camps:
 		if e.sleep>0:
 			e.sleep -= delta
@@ -525,6 +568,8 @@ func tick(delta: float) -> void:
 				show_life(e)
 			continue
 		var dist: float = game.pos.distance_to(e.pos)
+		if dist>32 and not e.node:
+			continue
 		if dist>32:
 			if e.node:
 				e.node.queue_free()
@@ -532,26 +577,37 @@ func tick(delta: float) -> void:
 				e.label = null
 			e.pos = e.base
 			e.hp = e.max
+			e.angry = 0.0
 			continue
 		if not e.node:
 			model(e)
-		var chase: bool = not safe and dist<9 and game.pos.distance_to(e.base)<13
+		e.angry = maxf(0,e.angry-delta) if dist<PURSUIT else 0.0
+		var angry: bool = e.angry>0
+		hunted = hunted or angry
+		var chase: bool = angry or not safe and dist<9 and game.pos.distance_to(e.base)<13
 		var goal: Vector2 = game.pos if chase else e.base
 		var dir: Vector2 = e.pos.direction_to(goal)
 		var moving: bool = e.pos.distance_to(goal)>(TYPES[e.kind].reach-0.31 if chase else 0.16)
 		if moving:
 			var next: Vector2 = e.pos.move_toward(goal,delta*TYPES[e.kind].speed)
-			if game.clear(next) and wilderness(next):
-				e.pos = next
+			# Quien ha salido al camino puede volver a su guarida.
+			var free: bool = angry or not wilderness(e.pos)
+			for option in [next,Vector2(next.x,e.pos.y),Vector2(e.pos.x,next.y)]:
+				if option!=e.pos and game.clear(option) and (free or wilderness(option)):
+					e.pos = option
+					break
 		e.flash = maxf(0,e.flash-delta)
 		e.cool = maxf(0,e.cool-delta)
 		if chase and dist<=TYPES[e.kind].reach and e.cool<=0 and open_line(game.pos,e.pos):
 			e.cool = 1.4
-			var damage := maxi(1+e.rank,TYPES[e.kind].damage+e.rank*2-stats.defense())
+			if angry:
+				e.angry = GRUDGE
+			var damage := maxi(1+e.rank,2+int(TYPES[e.kind].damage*(1+0.22*(e.rank-1)))-stats.defense())
 			stats.hp -= damage
 			world.dirty = true
 			world.notify_player("%s   −%d de vida" % [TYPES[e.kind].name,damage])
 			if stats.hp<=0:
+				calm()
 				world.rescue()
 				return
 		e.step += delta*10
