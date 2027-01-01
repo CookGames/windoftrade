@@ -2,19 +2,31 @@
 
 [ext_resource type="Script" path="res://valle.gd" id="1"]
 [ext_resource type="Script" path="res://mapa.gd" id="2"]
-[ext_resource type="Texture2D" path="res://art/quieto.png" id="3"]
+[ext_resource type="Script" path="res://mercader.gd" id="3"]
 
-[node name="Valle" type="Node2D"]
+[node name="Valle" type="Node3D"]
 script = ExtResource("1")
 
-[node name="Mapa" type="Node2D" parent="."]
+[node name="Mapa" type="Node3D" parent="."]
 script = ExtResource("2")
 
-[node name="Mercader" type="Sprite2D" parent="."]
-position = Vector2(174, 276)
-scale = Vector2(2, 2)
-texture = ExtResource("3")
-offset = Vector2(0, -9)
+[node name="Mercader" type="Node3D" parent="."]
+script = ExtResource("3")
+
+[node name="Camera3D" type="Camera3D" parent="."]
+projection = 1
+size = 15.0
+near = 0.1
+far = 110.0
+current = true
+
+[node name="Sol" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-48,56,0)
+light_energy = 0.54
+shadow_enabled = true
+directional_shadow_mode = 0
+directional_shadow_max_distance = 68.0
+shadow_opacity = 0.68
 
 [node name="Interfaz" type="CanvasLayer" parent="."]
 

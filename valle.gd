@@ -1,13 +1,13 @@
-extends Node2D
-
+extends Node3D
 const Trade = preload("res://comercio.gd")
-const FRAMES := [preload("res://art/quieto.png"), preload("res://art/paso.png")]
 const INK := Color("16282c")
 const GOLD := Color("ffd584")
 const PAPER := Color("fff3d4")
 const MUTED := Color("bbd2c8")
 
-@onready var hero: Sprite2D = $Mercader
+
+@onready var hero = $Mercader
+@onready var cam: Camera3D = $Camera3D
 @onready var hud: CanvasLayer = $Interfaz
 var game := Trade.new()
 var market: Panel
@@ -20,19 +20,23 @@ var passage: Button
 var note: Label
 var rows := []
 var last_town := -2
-var step := 0.0
-var destination := Vector2.INF
+
 var portrait := false
-var bar: Panel
-var foot: Panel
 var action: Button
-var routes: Panel
-var tags := []
-var sides := []
-var banner: Label
-var inventory: Label
-var width := 960.0
-var height := 540.0
+var route_map: Panel
+var mission: Button
+var toggle: Button
+var region: Label
+var marker: MeshInstance3D
+var grid := AStarGrid2D.new()
+var path := PackedVector2Array()
+var zoom := 15.0
+var stick := Vector2.ZERO
+var press := Vector2.INF
+var moving_touch := false
+var sailing := 0.0
+var sailing_to_island := true
+var feedback := 0.0
 
 func box(color: Color, radius := 5) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
@@ -74,31 +78,72 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 	node.pressed.connect(action)
 	return node
 
+
 func _ready() -> void:
-	for i in Trade.TOWNS.size():
-		var tag := button($Mapa,Rect2(Trade.POINTS[i]*2-Vector2(60,106),Vector2(120,36)),Trade.TOWNS[i],travel.bind(i))
-		tag.add_theme_stylebox_override("normal",box(INK))
-		tags.append(tag)
-	for i in 2:
-		sides.append(panel(hud,Rect2(),INK,0))
-	bar = panel(hud,Rect2(0,0,960,46),INK,0)
-	banner = label(hud,Rect2(0,0,480,48),"WIND OF TRADE",26,GOLD)
-	inventory = label(hud,Rect2(0,800,480,48),"",16,MUTED)
-	label(bar,Rect2(14,0,214,46),"WIND OF TRADE",21,GOLD)
-	money = label(bar,Rect2(354,0,252,46),"",18,GOLD)
-	cargo = label(bar,Rect2(713,0,235,46),"",17)
-	foot = panel(hud,Rect2(0,480,960,60),INK,0)
-	hint = label(foot,Rect2(0,0,630,60),"")
-	action = button(foot,Rect2(635,5,310,50),"Mercado",open_market)
-	routes = panel(hud,Rect2(0,0,480,150),INK,0)
-	for i in 5:
-		button(routes,Rect2(9+i%3*155,12+floori(i/3.0)*62,148,55),Trade.TOWNS[i],travel.bind(i))
+	var env := Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color("a4dded")
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color("dce6ff")
+	env.ambient_light_energy = 0.47
+	cam.environment = env
+	$Mapa.build(game)
+	grid.region = Rect2i(-102,-86,226,173)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for cell in game.obstacles:
+		grid.set_point_solid(cell)
+	for x in range(42,75):
+		for z in range(-86,87):
+			grid.set_point_solid(Vector2i(x,z))
+	marker = MeshInstance3D.new()
+	marker.mesh = TorusMesh.new()
+	marker.mesh.inner_radius = 0.31
+	marker.mesh.outer_radius = 0.43
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = GOLD
+	marker.material_override = mat
+	add_child(marker)
+	marker.hide()
+	region = label(hud,Rect2(0,14,244,34),"",21,PAPER)
+	region.add_theme_color_override("font_outline_color",INK)
+	region.add_theme_constant_override("outline_size",6)
+	var purse := panel(hud,Rect2(13,13,257,44),Color("16282ce8"),11)
+	money = label(purse,Rect2(0,0,131,44),"",17,GOLD)
+	cargo = label(purse,Rect2(131,0,126,44),"",16)
+	toggle = button(hud,Rect2(0,13,114,45),"Mapa  M",show_map)
+	mission = button(hud,Rect2(13,65,257,44),"",contract)
+	action = button(hud,Rect2(0,0,224,55),"Mercado",open_market)
+	hint = label(hud,Rect2(0,0,430,45),"",16)
+	hint.add_theme_color_override("font_outline_color",INK)
+	hint.add_theme_constant_override("outline_size",5)
+	build_map()
 	build_market()
 	victory = panel(hud,Rect2(245,182,470,176))
 	label(victory,Rect2(0,22,470,55),"¡Has reunido 500 de oro!",25,GOLD)
 	button(victory,Rect2(135,99,200,42),"Nueva partida",restart)
 	get_window().size_changed.connect(resize)
 	resize()
+
+func build_map() -> void:
+	route_map = panel(hud,Rect2(0,0,466,405))
+	label(route_map,Rect2(0,10,466,42),"Rutas del valle",23,GOLD)
+	panel(route_map,Rect2(14,62,438,225),Color("296374"))
+	panel(route_map,Rect2(14,62,286,225),Color("6b8a52"))
+	panel(route_map,Rect2(331,71,112,94),Color("8fa65a"))
+	var points := [Vector2(82,231),Vector2(82,115),Vector2(231,231),Vector2(231,115),Vector2(386,115)]
+	for pair in $Mapa.LINKS:
+		var line := Line2D.new()
+		line.points = PackedVector2Array([points[pair[0]],points[pair[1]]])
+		line.width = 5
+		line.default_color = GOLD
+		route_map.add_child(line)
+	for i in 5:
+		button(route_map,Rect2(points[i]-Vector2(58,26),Vector2(116,52)),Trade.TOWNS[i],travel.bind(i))
+	label(route_map,Rect2(0,292,466,42),"Elige destino o explora a pie. El barco sale del puerto.",15)
+	button(route_map,Rect2(117,343,232,48),"Volver al valle",close)
+	route_map.hide()
 
 func resize() -> void:
 	var window := get_window()
@@ -109,29 +154,16 @@ func resize() -> void:
 	var factor := minf(float(window.size.x)/base.x,float(window.size.y)/base.y)
 	if factor <= 0:
 		return
-	width = window.size.x/factor
-	height = window.size.y/factor
-	hud.offset = Vector2((width-base.x)/2,(height-base.y)/2)
-	for i in 2:
-		sides[i].position = Vector2(-hud.offset.x if i == 0 else base.x,-hud.offset.y)
-		sides[i].size = Vector2(hud.offset.x,height)
-	banner.visible = portrait and hud.offset.y >= 48
-	inventory.visible = banner.visible
-	banner.position.y = -hud.offset.y/2-18
-	inventory.position.y = 800+hud.offset.y/2-28
-	bar.size = Vector2(base.x,64 if portrait else 46)
-	bar.get_child(0).visible = not portrait
-	money.position = Vector2(0,9) if portrait else Vector2(354,0)
-	cargo.position = Vector2(240,9) if portrait else Vector2(713,0)
-	foot.position = Vector2(0,680 if portrait else 480)
-	foot.size = Vector2(base.x,120 if portrait else 60)
-	hint.size = Vector2(480,50) if portrait else Vector2(630,60)
-	action.position = Vector2(20,54) if portrait else Vector2(635,5)
-	action.size = Vector2(440,60) if portrait else Vector2(310,50)
-	routes.position = Vector2(0,545)
-	victory.position = Vector2(base)/2-Vector2(235,88)
-	market.position = Vector2(4,75) if portrait else Vector2(115,59)
+
+	var size := Vector2(window.size)/factor
+	toggle.position.x = size.x-128
+	action.position = size-Vector2(241,74)
+	region.position = Vector2((size.x-244)/2,112 if portrait else 14)
+	hint.position = Vector2((size.x-430)/2,size.y-131 if portrait else size.y-58)
+	route_map.position = (size-route_map.size)/2
+	victory.position = (size-victory.size)/2
 	market.size = Vector2(472,600) if portrait else Vector2(730,416)
+	market.position = (size-market.size)/2
 	heading.size.x = market.size.x
 	for i in 4:
 		market.get_child(i+1).visible = not portrait
@@ -154,38 +186,103 @@ func resize() -> void:
 	refresh()
 
 func camera() -> void:
-	position = hud.offset + (Vector2(clampf(240-game.pos.x*2,-480,0),38) if portrait else Vector2.ZERO)
-	for tag in tags:
-		var x: float = tag.position.x + position.x - hud.offset.x
-		tag.visible = (not portrait or (x>=0 and x<=360)) and not market.visible and not victory.visible
+	var focus: Vector3 = hero.position+Vector3.UP
+	cam.position = focus+Vector3(18,25,27)
+	cam.look_at(focus)
+	cam.size = zoom*(1.34 if portrait else 1.0)
+	var behind := false
+	for step in range(1,7):
+		var cell := game.cell(game.pos + Vector2(0.55,0.83)*step)
+		if game.obstacles.has(cell):
+			behind = true
+			break
+	hero.rig.get_node("Silueta").visible = behind
+
+func paused() -> bool:
+	return market.visible or victory.visible or route_map.visible or sailing>0
+
+func stop() -> void:
+	path.clear()
+	marker.hide()
+	stick = Vector2.ZERO
+	press = Vector2.INF
+
+func show_map() -> void:
+	if sailing>0 or victory.visible:
+		return
+	stop()
+	market.hide()
+	route_map.visible = not route_map.visible
+	refresh()
 
 func travel(i: int) -> void:
-	if market.visible or victory.visible:
-		return
-	if (i == 4) != game.island:
+	close()
+	if (i==4)!=game.island:
 		i = 4 if game.island else 3
-	if game.town() == i:
+	if game.town()==i:
 		open_market()
 	else:
-		destination = Trade.POINTS[i]
+		go(Trade.POINTS[i])
+
+func go(target: Vector2) -> void:
+	stop()
+	if not game.clear(target):
+		return
+	path = grid.get_point_path(game.cell(game.pos),game.cell(target))
+	if not path.is_empty():
+		path.append(target)
+		marker.position = Vector3(target.x,0.12,target.y)
+		marker.show()
 
 func open_market() -> void:
-	if game.town() >= 0 and not victory.visible:
-		destination = Vector2.INF
+	if game.town()>=0 and not paused():
+		stop()
 		market.show()
 		refresh()
 
-func _unhandled_input(event: InputEvent) -> void:
-	if market.visible or victory.visible:
+func contract() -> void:
+	if paused() or game.delivered>=Trade.JOBS.size():
 		return
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		var target: Vector2 = (event.position-position)/2
-		for i in Trade.POINTS.size():
-			if (target-Trade.POINTS[i]+Vector2(0,15)).length() < 25:
-				travel(i)
-				return
-		if game.on_land(target):
-			destination = target.clamp(Vector2(8,39),Vector2(472,238))
+	var payment := game.deliver()
+	if payment>0:
+		refresh()
+		hint.text = "Entrega completada   +%d de oro" % payment
+		feedback = 3
+	else:
+		var job: Array = Trade.JOBS[game.delivered]
+		if game.bag[job[1]]>=job[2]:
+			travel(job[0])
+		else:
+			hint.text = "Consigue %d de %s. Prima de %d de oro." % [job[2],Trade.GOODS[job[1]],job[3]]
+			feedback = 3
+
+func _unhandled_input(event: InputEvent) -> void:
+	if paused():
+		return
+	if event is InputEventMouseButton:
+		if event.button_index==MOUSE_BUTTON_WHEEL_UP or event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
+			zoom = clampf(zoom + (-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),8,24)
+		elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
+			stop()
+			press = event.position
+			moving_touch = false
+
+func _input(event: InputEvent) -> void:
+	if press==Vector2.INF or paused():
+		return
+	if event is InputEventMouseMotion:
+		var offset: Vector2 = event.position-press
+		if offset.length()>10:
+			moving_touch = true
+		if moving_touch:
+			stick = (offset/53).limit_length()
+	if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and not event.pressed:
+		if not moving_touch:
+			var ray := cam.project_ray_origin(event.position)
+			var point: Vector3 = Plane(Vector3.UP,0).intersects_ray(ray,cam.project_ray_normal(event.position))
+			go(Vector2(point.x,point.z))
+		press = Vector2.INF
+		stick = Vector2.ZERO
 
 func build_market() -> void:
 	market = panel(hud,Rect2(115,63,730,416))
@@ -213,29 +310,32 @@ func build_market() -> void:
 	passage = button(market,Rect2(40,345,322,42),"",sail)
 	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
 
+
 func refresh() -> void:
+	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
-	hero.position = game.pos*2
-	money.text = "Oro   %d / %d" % [game.gold,Trade.GOAL]
-	cargo.text = "Carga   %d / %d" % [game.cargo(),Trade.CAPACITY]
-	inventory.text = "Trigo %d    ·    Madera %d    ·    Tela %d    ·    Sal %d" % game.bag
-	victory.visible = game.gold >= Trade.GOAL
-	routes.visible = portrait and not market.visible and not victory.visible
-	camera()
-	action.visible = not market.visible and not victory.visible
-	if market.visible or victory.visible:
-		destination = Vector2.INF
-	last_town = game.town()
+	money.text = "%d / 500 oro" % game.gold
+	cargo.text = "Carga %d / %d" % [game.cargo(),Trade.CAPACITY]
+	victory.visible = game.gold>=Trade.GOAL and sailing<=0
 	if victory.visible:
 		market.hide()
-		hint.text = "Expedición completada"
-		return
+		stop()
+	last_town = game.town()
+	action.visible = not paused() and last_town>=0
+	region.visible = not paused()
+	region.text = Trade.TOWNS[last_town] if last_town>=0 else "Tierras del valle"
+	toggle.visible = not paused()
+	mission.visible = not paused() and game.delivered<Trade.JOBS.size()
+	if mission.visible:
+		var job: Array = Trade.JOBS[game.delivered]
+		var ready_to_deliver: bool = last_town==job[0] and game.bag[job[1]]>=job[2]
+		mission.text = ("Entregar   " if ready_to_deliver else "")+"%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
+	hint.visible = not paused()
+	hint.text = "Toca para caminar o arrastra para dirigir" if portrait else "WASD   ·   Clic para caminar   ·   M mapa"
+	feedback = 5
 	if not market.visible:
-		hint.text = "Toca un pueblo para caminar hasta él" if portrait else "Toca el mapa o usa WASD para caminar   ·   E abre el mercado"
-		action.text = "Mercado de " + Trade.TOWNS[last_town] if last_town>=0 else "Fuera del mercado"
-		action.disabled = last_town < 0
+		action.text = "Mercado de "+Trade.TOWNS[last_town] if last_town>=0 else ""
 		return
-	hint.text = "Compra abajo y vende en el destino indicado" if portrait else "Esc   ·   Salir del mercado"
 	heading.text = "Mercado de " + Trade.TOWNS[last_town]
 	for i in rows.size():
 		rows[i].price.text = str(Trade.PRICES[last_town][i]) + (" oro" if portrait else "")
@@ -249,13 +349,19 @@ func refresh() -> void:
 	if portrait:
 		note.text = "Reserva 10 de oro para volver de la isla." if passage.visible else "A la derecha verás el mejor precio de venta."
 
+
 func restart() -> void:
+	var previous := game.obstacles
 	game = Trade.new()
-	hero.flip_h = false
+	game.obstacles = previous
+	$Mapa.model = game
+	for chest in $Mapa.discoveries:
+		chest.show()
 	refresh()
 
 func close() -> void:
 	market.hide()
+	route_map.hide()
 	refresh()
 
 func exchange(item: int, buy: bool) -> void:
@@ -264,38 +370,73 @@ func exchange(item: int, buy: bool) -> void:
 
 func sail() -> void:
 	if game.sail():
+		sailing_to_island = game.island
+		sailing = 4.0
+		hero.hide()
 		close()
+		voyage(0)
 
-func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or victory.visible:
-		return
-	if event.keycode == KEY_ESCAPE:
-		close()
-	elif event.keycode == KEY_E and game.town() >= 0:
-		market.visible = not market.visible
+func voyage(delta: float) -> void:
+	sailing = maxf(0,sailing-delta)
+	var t := 1.0-sailing/4
+	var x := lerpf(47,69,t if sailing_to_island else 1-t)
+	$Mapa.hull.position.x = x
+	hero.position = Vector3(x,0,-46)
+	camera()
+	if sailing<=0:
+		hero.show()
 		refresh()
 
-func _physics_process(delta: float) -> void:
-	if market.visible or victory.visible:
-		hero.texture = FRAMES[0]
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.is_pressed() or event.is_echo() or victory.visible or sailing>0:
 		return
+	match event.keycode:
+		KEY_ESCAPE: close()
+		KEY_M: show_map()
+		KEY_E:
+			if market.visible: close()
+			else: open_market()
+
+func _physics_process(delta: float) -> void:
+	if sailing>0:
+		voyage(delta)
+		return
+	if paused():
+		hero.pose(delta,Vector2.ZERO)
+		return
+	feedback -= delta
+	if feedback<0 and feedback+delta>=0:
+		hint.text = ""
 	var dir := Input.get_vector("ui_left","ui_right","ui_up","ui_down")
 	dir.x += int(Input.is_key_pressed(KEY_D))-int(Input.is_key_pressed(KEY_A))
 	dir.y += int(Input.is_key_pressed(KEY_S))-int(Input.is_key_pressed(KEY_W))
-	if dir != Vector2.ZERO:
-		destination = Vector2.INF
-	elif destination != Vector2.INF:
-		if game.pos.distance_to(destination)<1:
-			destination = Vector2.INF
+	if stick!=Vector2.ZERO:
+		dir = stick
+	if dir!=Vector2.ZERO:
+		path.clear()
+		marker.hide()
+		dir = dir.rotated(-atan2(18,27))
+	elif not path.is_empty():
+		while not path.is_empty() and game.pos.distance_to(path[0])<0.12:
+			path.remove_at(0)
+		if path.is_empty():
+			marker.hide()
 		else:
-			dir = game.pos.direction_to(destination)
+			dir = game.pos.direction_to(path[0])
+	var start := game.pos
 	game.walk(dir,delta)
-	game.pos.y = minf(game.pos.y,238)
-	hero.position = game.pos*2
+	var velocity := (game.pos-start)/delta
+	if velocity.length()<0.01 and not path.is_empty():
+		stop()
+	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
+	hero.pose(delta,velocity)
 	camera()
-	if dir.x != 0:
-		hero.flip_h = dir.x < 0
-	step = step + delta if dir != Vector2.ZERO else 0.0
-	hero.texture = FRAMES[int(step*8)%2]
-	if game.town() != last_town:
+	for chest in $Mapa.discoveries:
+		if chest.visible and hero.position.distance_squared_to(chest.position)<2.25:
+			chest.hide()
+			game.gold += 25
+			refresh()
+			hint.text = "Alijo encontrado   +25 de oro"
+			feedback = 3
+	if game.town()!=last_town:
 		refresh()

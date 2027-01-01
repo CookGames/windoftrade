@@ -1,7 +1,7 @@
 extends RefCounted
 
 const TOWNS := ["Trigales", "Pinar", "Villalba", "Puerto Sol", "Isla Sal"]
-const POINTS := [Vector2(87,138), Vector2(199,82), Vector2(199,194), Vector2(311,138), Vector2(407,186)]
+const POINTS := [Vector2(-56,28),Vector2(-56,-46),Vector2(24,28),Vector2(24,-46),Vector2(98,-46)]
 const GOODS := ["Trigo", "Madera", "Tela", "Sal"]
 const PRICES := [[4,12,16,14], [10,5,14,12], [9,13,7,15], [8,10,17,9], [13,14,19,4]]
 const CAPACITY := 12
@@ -18,28 +18,42 @@ func cargo() -> int:
 
 func town() -> int:
 	for i in POINTS.size():
-		if pos.distance_to(POINTS[i]) <= 18:
+		if pos.distance_to(POINTS[i]) <= 6.5:
 			return i
 	return -1
 
-static func project(tile: Vector2) -> Vector2:
-	return Vector2(174,276) + Vector2(32*(tile.x-tile.y),16*(tile.x+tile.y))
-
-static func grid(point: Vector2) -> Vector2:
-	var d := point - Vector2(174,276)
-	return Vector2(d.y/32 + d.x/64,d.y/32 - d.x/64)
-
 func on_land(p: Vector2) -> bool:
-	var tile := grid(p*2)
 	if island:
-		return absf(tile.x-13)<2.35 and absf(tile.y+7)<2.35
-	return tile.x < 8.35
+		return p.distance_to(POINTS[4]) < 22
+	return p.x >= -101 and p.x <= 41 and absf(p.y)<=85
+
+var obstacles := {}
+var delivered := 0
+const JOBS := [[1,0,4,36],[2,1,6,56],[3,2,6,60],[4,0,5,85],[0,3,7,90]]
+
+func deliver() -> int:
+	if delivered >= JOBS.size():
+		return 0
+	var job: Array = JOBS[delivered]
+	if town()!=job[0] or bag[job[1]]<job[2]:
+		return 0
+	bag[job[1]] -= job[2]
+	var payment: int = job[3]+job[2]*PRICES[job[0]][job[1]]
+	gold += payment
+	delivered += 1
+	return payment
+
+func cell(p: Vector2) -> Vector2i:
+	return Vector2i(p.round())
+
+func clear(p: Vector2) -> bool:
+	return on_land(p) and not obstacles.has(cell(p))
 
 func walk(direction: Vector2, delta: float) -> void:
-	var dest := (pos + direction.limit_length() * 54 * minf(delta,0.1)).clamp(Vector2(8,39),Vector2(472,244))
-	if on_land(Vector2(dest.x,pos.y)):
+	var dest := pos + direction.limit_length() * 5.4 * minf(delta,0.1)
+	if clear(Vector2(dest.x,pos.y)):
 		pos.x = dest.x
-	if on_land(Vector2(pos.x,dest.y)):
+	if clear(Vector2(pos.x,dest.y)):
 		pos.y = dest.y
 
 func allowed(item: int, buy: bool) -> bool:

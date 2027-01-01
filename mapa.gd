@@ -1,100 +1,290 @@
-extends Node2D
+extends Node3D
 const Trade = preload("res://comercio.gd")
-const GREEN := ["9cb85a","a3bc5e","a1b959","95b254"]
-const SEA := ["247988","287f8c","257c89","297e89"]
-const ROOF := ["c75b36","44627b","a43d2d","38726d","ce5935"]
+const WOOD := "73412b"
+const TIMBER := "aa6535"
+const ROAD := "e7b879"
+const GRASS := "8eaf50"
+const ROOFS := ["b64728","335565","8b3941","297372","ce6337"]
+const LINKS := [[0,1],[0,2],[1,3],[2,3]]
+var batches := {}
 var rng := RandomNumberGenerator.new()
+var model
+var blades := []
+var hull: Node3D
+var clock := 0.0
+var travelers := []
+var discoveries := []
+const CACHE := [Vector2(-45,36),Vector2(-67,-36),Vector2(12,40),Vector2(-23,2),Vector2(-32,-61),Vector2(100,-32)]
 
-func shape(p: Vector2, points: Array, color: String) -> void:
-	var polygon := PackedVector2Array()
-	for i in range(0,points.size(),2):
-		polygon.append(p+Vector2(points[i],points[i+1]))
-	draw_colored_polygon(polygon,Color(color))
+func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO) -> void:
+	var key := Vector3i(floori(p.x/24),kind,floori(p.z/24))
+	if not batches.has(key):
+		batches[key] = []
+	batches[key].append([Transform3D(Basis.from_euler(rot)*Basis.from_scale(size),p),Color(color)])
 
-func diamond(p: Vector2, w: float, color: String) -> void:
-	shape(p,[0,-w/2,w,0,0,w/2,-w,0],color)
+func box(p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO) -> void:
+	put(0,p,size,color,rot)
 
-func house(p: Vector2, color: String) -> void:
-	diamond(p+Vector2(3,3),32,"46533777")
-	shape(p,[-24,-12,0,0,0,-24,-24,-36],"ffdea0")
-	shape(p,[0,0,24,-12,24,-36,0,-24],"bf8453")
-	shape(p,[-24,-36,-12,-56,0,-24],"ffedb5")
-	shape(p,[-29,-34,-13,-60,14,-73,0,-47],"ffae61")
-	shape(p,[-13,-60,14,-73,29,-35,1,-21],color)
-	shape(p,[1,-21,29,-35,29,-31,1,-17],"723a31")
-	for i in 4:
-		draw_line(p+Vector2(-12+i*7,-58-i*3.5),p+Vector2(1+i*7,-24-i*3.5),Color("542b312e"),2)
-	shape(p,[-18,-9,-9,-4.5,-9,-21,-18,-25],"694232")
-	for x in [4,15]:
-		shape(p+Vector2(x,-x*0.5),[0,-8,5,-10.5,5,-18,0,-15.5],"443740")
-	draw_circle(p+Vector2(-12,-34),3,Color("553b34"))
+func cone(p: Vector3, w: float,h: float,color: String) -> void:
+	put(1,p,Vector3(w,h,w),color)
 
-func pine(p: Vector2) -> void:
-	diamond(p,14,"3b602e88")
-	draw_rect(Rect2(p-Vector2(2,15),Vector2(5,16)),Color("734a34"))
-	for i in 3:
-		var q := p-Vector2(0,7+i*10)
-		var w := 13-i*2
-		shape(q,[-w,0,0,-23,w,0,0,5],"205440")
-		shape(q,[-w,0,0,-23,0,5],["397442","458443","589449"][i])
+func drum(p: Vector3,w: float,h: float,color: String) -> void:
+	put(2,p,Vector3(w,h,w),color)
 
-func _draw() -> void:
-	rng.seed = 132
-	draw_rect(Rect2(0,0,960,540),Color("247988"))
-	for u in range(-13,21):
-		for v in range(-23,13):
-			var p := Trade.project(Vector2(u,v))
-			if not Rect2(-35,-20,1030,580).has_point(p):
-				continue
-			var island := absi(u-13)<=2 and absi(v+7)<=2
-			var land := u<=8 or island
-			if land:
-				diamond(p+Vector2(0,10),33,"996139")
-				diamond(p+Vector2(0,6),33,"ebbb70")
-			diamond(p,33,(GREEN if land else SEA)[rng.randi()%4])
-			for j in 3:
-				var q := p+Vector2(rng.randf_range(-15,15),rng.randf_range(-6,6))
-				if land:
-					draw_line(q,q+Vector2(2,-3),Color("79933d"),1.5)
-					draw_line(q,q+Vector2(-2,-4),Color("dae278"),1.5)
-				else:
-					draw_line(q,q+Vector2(7,0),Color("6ebdb6aa"),1.5)
-	for link in [[0,1],[0,2],[1,3],[2,3]]:
-		var a: Vector2 = Trade.POINTS[link[0]]*2
-		var b: Vector2 = Trade.POINTS[link[1]]*2
-		draw_line(a,b,Color("b78b4b"),17)
-		draw_line(a,b,Color("edc57d"),13)
-		for j in 35:
-			draw_circle(a.lerp(b,rng.randf())+Vector2(0,rng.randf_range(-4,4)),1.4,Color("c89c58"))
-	for patch in [Vector2(95,180),Vector2(238,416),Vector2(526,144)]:
-		diamond(patch,58,"af7037")
-		for j in range(-6,7):
-			var d := 55-absi(j)*8
-			draw_line(patch+Vector2(j*8,-d/2),patch+Vector2(j*8,d/2),Color("f3bb46"),5)
-	for y in range(70,520,19):
-		for x in range(0,965,22):
-			var p := Vector2(x+rng.randf_range(-8,8),y)
-			var g := Trade.grid(p)
-			if g.x>8 or (g.x>-1.6 and g.y>-8.5 and g.y<1.6):
-				continue
-			if rng.randf()<0.53 and (x<110 or y<122 or y>445 or x>640) and p.distance_to(Vector2(398,164))>110:
-				pine(p)
+func oval(p: Vector3,w: float,h: float,d: float,color: String) -> void:
+	put(3,p,Vector3(w,h,d),color)
+
+func flush() -> void:
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.roughness = 1
+	var meshes := [BoxMesh.new(),CylinderMesh.new(),CylinderMesh.new(),SphereMesh.new()]
+	meshes[1].top_radius = 0
+	for i in [1,2]:
+		meshes[i].height = 1
+		meshes[i].radial_segments = 8
+	meshes[3].radial_segments = 8
+	meshes[3].rings = 4
+	for mesh in meshes:
+		mesh.material = mat
+	for key in batches:
+		var list: Array = batches[key]
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = meshes[key.y]
+		mm.instance_count = list.size()
+		for i in list.size():
+			mm.set_instance_transform(i,list[i][0])
+			mm.set_instance_color(i,list[i][1])
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		add_child(node)
+	batches.clear()
+
+func block(p: Vector3, w: float,d: float) -> void:
+	for x in range(ceili(p.x-w/2),floori(p.x+w/2)+1):
+		for z in range(ceili(p.z-d/2),floori(p.z+d/2)+1):
+			model.obstacles[Vector2i(x,z)] = true
+
+func cottage(p: Vector3,roof: String) -> void:
+	block(p,4.7,3.8)
+	box(p+Vector3.UP*1.36,Vector3(4.2,2.7,3.4),"ffdfa1")
+	box(p+Vector3.UP*0.25,Vector3(4.35,0.5,3.53),"908073")
+	for s in [-1,1]:
+		for t in [-1,1]:
+			box(p+Vector3(s*2.08,1.54,t*1.69),Vector3(0.18,2.55,0.18),WOOD)
+		for y in [0.56,2.57]:
+			box(p+Vector3(0,y,s*1.73),Vector3(4.33,0.15,0.15),WOOD)
+			box(p+Vector3(s*2.1,y,0),Vector3(0.14,0.15,3.56),WOOD)
+		if s==1:
+			for i in 9:
+				box(p+Vector3(0,2.78+i*0.16,0),Vector3(4.19,0.17,3.35-i*0.37),"edc488")
+		box(p+Vector3(0,3.37,1.04*s),Vector3(4.83,0.24,2.84),roof,Vector3(s*0.71,0,0))
+		for j in 6:
+			box(p+Vector3(0,2.54+j*0.31,s*(2.14-j*0.36)),Vector3(4.93,0.13,0.18),roof)
+		box(p+Vector3(s*1.34,1.6,1.79),Vector3(0.84,1,0.11),WOOD)
+		for j in [-1,1]:
+			box(p+Vector3(s*1.34+j*0.17,1.61,1.857),Vector3(0.25,0.78,0.05),"426171")
+		box(p+Vector3(s*1.34,1.11,1.91),Vector3(1,0.1,0.31),TIMBER)
+		box(p+Vector3(s*2.15,1.64,0),Vector3(0.08,1.05,0.97),WOOD)
+		box(p+Vector3(s*2.21,1.64,0),Vector3(0.08,0.83,0.72),"ffba49")
+	box(p+Vector3(1.38,4,-0.52),Vector3(0.56,1.64,0.6),"a87558")
+	box(p+Vector3(1.38,4.85,-0.52),Vector3(0.69,0.19,0.73),"73504a")
+	box(p+Vector3(0,1,1.8),Vector3(1.04,2,0.13),WOOD)
 	for i in 5:
-		var p: Vector2 = Trade.POINTS[i]*2
-		diamond(p,46,"eac078")
-		house(p+Vector2(-22,-7),ROOF[i])
-		house(p+Vector2(24,-6),ROOF[(i+1)%5])
-		draw_line(p+Vector2(46,-26),p+Vector2(46,-74),Color("65442d"),3)
-		shape(p,[46,-74,68,-68,46,-61],"ffdc6b")
-	for j in 2:
-		var p := Vector2(663,296) if j==0 else Vector2(767,348)
-		for i in 8:
-			var q := p+Vector2(5,2.5)*i*(1 if j==0 else -1)
-			draw_line(q-Vector2(11,-5),q+Vector2(11,-5),Color("935235"),6)
-			draw_line(q-Vector2(11,-5),q+Vector2(11,-5),Color("dc995a"),4)
-	var boat := Vector2(719,324)
-	shape(boat,[-23,-7,22,-7,11,4,-14,4],"733b2c")
-	draw_line(boat+Vector2(0,-7),boat+Vector2(0,-53),Color("55372a"),3)
-	shape(boat,[3,-49,21,-12,3,-12],"fff2c5")
-	shape(boat,[-3,-39,-18,-12,-3,-12],"f1c57b")
+		box(p+Vector3(-0.38+i*0.19,1,1.883),Vector3(0.16,1.84,0.06),TIMBER)
+	box(p+Vector3(0,0.14,2),Vector3(1.4,0.23,0.69),"bdab90")
+
+func stall(p: Vector3, tint: String) -> void:
+	block(p,3.6,1.8)
+	for s in [-1,1]:
+		box(p+Vector3(s*1.55,1.27,0),Vector3(0.14,2.6,0.14),WOOD)
+	for i in 9:
+		var col: String = tint if i%2==0 else "ffedbe"
+		box(p+Vector3(-1.6+0.4*i,2.49,0),Vector3(0.409,0.12,2.17),col,Vector3(0.25,0,0))
+		box(p+Vector3(-1.6+0.4*i,2.08,1.04),Vector3(0.4,0.32,0.09),col)
+	box(p+Vector3.UP*0.49,Vector3(3.1,0.91,1.18),TIMBER)
+	for i in 3:
+		box(p+Vector3(i-1,1,0),Vector3(0.94,0.18,1.03),WOOD)
+		for j in 9:
+			oval(p+Vector3(i-1.28+0.28*(j%3),1.16,-0.29+0.28*floori(j/3.0)),0.29,0.29,0.29,["e74321","f5b52a","89bc38"][i])
+	for s in [-1,1]:
+		var barrel := p+Vector3(2*s,0,0.36)
+		drum(barrel+Vector3.UP*0.51,0.77,1,TIMBER)
+		for y in [0.19,0.78,1.02]:
+			drum(barrel+Vector3.UP*y,0.8,0.07,"473633")
+
+func prop(parent: Node3D,p: Vector3,size: Vector3,color: String) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.mesh = BoxMesh.new()
+	item.mesh.size = size
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(color)
+	item.material_override = mat
+	parent.add_child(item)
+	item.position = p
+	return item
+
+func mill(p: Vector3) -> void:
+	block(p,4,4)
+	drum(p+Vector3.UP*3,3.75,6,"e8d2a3")
+	cone(p+Vector3.UP*7,4.7,2.65,"8c382a")
+	var rotor := Node3D.new()
+	add_child(rotor)
+	rotor.position = p+Vector3(0,5,2.5)
+	blades.append(rotor)
+	for i in 4:
+		var arm := Node3D.new()
+		rotor.add_child(arm)
+		arm.rotation.z = PI*i/2
+		prop(arm,Vector3(0,1.98,0),Vector3(0.15,4,0.18),WOOD)
+		prop(arm,Vector3(0.42,2.63,0),Vector3(0.74,2.54,0.11),"fff4ce")
+		for j in 4:
+			prop(arm,Vector3(0.4,1.39+j*0.84,0.07),Vector3(0.84,0.067,0.06),TIMBER)
+
+func tree(p: Vector3,h: float) -> void:
+	block(p,1.1,1.1)
+	drum(p+Vector3.UP*h*0.24,0.36,h*0.48,WOOD)
+	if rng.randf()<0.64:
+		for j in 3:
+			cone(p+Vector3.UP*h*(0.47+j*0.17),h*(0.57-0.09*j),h*0.51,["235841","347646","568f48"][j])
+	else:
+		oval(p+Vector3.UP*h*0.66,h*0.68,h*0.61,h*0.68,"608737")
+		oval(p+Vector3(0.47,h*0.79,0),h*0.49,h*0.48,h*0.52,"92b339")
+
+func build(state) -> void:
+	model = state
+	rng.seed = 123456
+	box(Vector3(0,-1.23,0),Vector3(520,1.6,520),"328da5")
+	box(Vector3(-30,-0.54,0),Vector3(144,1.08,172),GRASS)
+	box(Vector3(-30,-0.56,0),Vector3(147,0.85,175),"f4cb85")
+	drum(Vector3(98,-0.65,-46),51,1.28,"efcb81")
+	drum(Vector3(98,-0.49,-46),48,1,GRASS)
+	for i in 1250:
+		var x := rng.randf_range(42.4,130)
+		var z := rng.randf_range(-90,90)
+		box(Vector3(x,-0.42,z),Vector3(rng.randf_range(0.4,2.6),0.025,0.09),"76c7cc")
+	for link in LINKS:
+		var a: Vector2 = Trade.POINTS[link[0]]
+		var b: Vector2 = Trade.POINTS[link[1]]
+		var mid := a.lerp(b,0.5)
+		var size := (b-a).abs()
+		box(Vector3(mid.x,0.014+link[1]*0.001,mid.y),Vector3(size.x+3,0.025,size.y+3),ROAD)
+		for j in 110:
+			var spot := a.lerp(b,rng.randf())+a.direction_to(b).orthogonal()*rng.randf_range(-1.65,1.65)
+			oval(Vector3(spot.x,0.031,spot.y),rng.randf_range(0.12,0.53),0.023,0.24,"d49f62")
+	for i in 5:
+		var origin: Vector2 = Trade.POINTS[i]
+		var p := Vector3(origin.x,0,origin.y)
+		drum(p+Vector3.UP*0.016,12,0.043,ROAD)
+		cottage(p+Vector3(-5,0,-5),ROOFS[i])
+		cottage(p+Vector3(5,0,-6),ROOFS[(i+2)%5])
+		cottage(p+Vector3(-7,0,6),ROOFS[(i+1)%5])
+		stall(p+Vector3(-3.65,0,1.7),ROOFS[i])
+		if i==1 or i==4:
+			for j in 9:
+				tree(p+Vector3(10+j%3*2.7,0,5+floori(j/3.0)*2.5),4.4+j%4)
+		if i==2 or i==3:
+			var tower := p+Vector3(9,0,-6)
+			block(tower,3,3)
+			drum(tower+Vector3.UP*3.1,3.3,6.2,"c0af91")
+			for y in [2,4,6]:
+				drum(tower+Vector3.UP*y,3.56,0.23,"726c69")
+			cone(tower+Vector3.UP*7.7,4.2,3.1,ROOFS[i])
+		for j in 6:
+			var a := p+Vector3(3.8+j,0,4)
+			box(a+Vector3.UP*0.52,Vector3(0.15,1,0.15),WOOD)
+			for y in [0.36,0.8]:
+				box(a+Vector3.UP*y,Vector3(1,0.13,0.12),TIMBER)
+			block(a,1,0.7)
+		if i==0 or i==2:
+			mill(p+Vector3(-10,0,-4))
+			for j in 17:
+				box(p+Vector3(4+j*0.48,0.21,7),Vector3(0.33,0.43,5.6),"d08d2f" if j%2==0 else "dba735")
+				for k in 20:
+					var ear := p+Vector3(4+j*0.48,rng.randf_range(0.48,0.65),4.4+k*0.269)
+					cone(ear,0.19,0.48,"ffd765")
+		if i>=3:
+			box(p+Vector3(11 if i==3 else -15,0.064,0),Vector3(22 if i==3 else 30,0.1,3),TIMBER)
+	for i in 1500:
+		var p := Vector2(rng.randf_range(-101,40),rng.randf_range(-84,84))
+		if CACHE.any(func(location): return p.distance_to(location)<2.5):
+			continue
+		var gap := minf(minf(absf(p.x+56),absf(p.x-24)),minf(absf(p.y+46),absf(p.y-28)))
+		if gap<3:
+			continue
+		var point := Vector3(p.x,0,p.y)
+		if gap>10 and sin(p.x*0.13)+cos(p.y*0.15)>0.0:
+			tree(point,rng.randf_range(3.5,6.9))
+		elif gap>11 and i%8==0:
+			oval(point,1.8,1.7,1.6,"858678")
+			block(point,2.2,2)
+	for i in 6300:
+		var x := rng.randf_range(-101,41)
+		var z := rng.randf_range(-85,85)
+		if minf(minf(absf(x+56),absf(x-24)),minf(absf(z+46),absf(z-28)))>1.8:
+			var p := Vector3(x,0,z)
+			oval(p,1.18,0.027,0.87,"98b74d" if i%2 else "82a346")
+			if i%2==0:
+				cone(p+Vector3.UP*0.13,0.18,0.27,"568434")
+				cone(p+Vector3(0.14,0.09,0),0.13,0.23,"62923b")
+				if i%6==0:
+					oval(p+Vector3.UP*0.26,0.16,0.12,0.16,"ffdb69" if i%4 else "fff7ce")
+	for i in 95:
+		var a := TAU*i/95
+		var p := Vector3(-30+cos(a)*123,0,sin(a)*130)
+		if p.x<48:
+			cone(p,34,rng.randf_range(25,63),"657c64")
+	hull = Node3D.new()
+	add_child(hull)
+	hull.position = Vector3(49,0,-46)
+	prop(hull,Vector3.ZERO,Vector3(5,1.2,2.3),WOOD)
+	prop(hull,Vector3.UP*0.6,Vector3(5.3,0.19,2.5),TIMBER)
+	prop(hull,Vector3.UP*3,Vector3(0.16,6,0.16),WOOD)
+	prop(hull,Vector3(0.1,3.5,0),Vector3(3.3,3.5,0.08),"ffe4ae")
+	prop(hull,Vector3(0.65,5.8,0),Vector3(1.25,0.56,0.11),"c34027")
+	for location in CACHE:
+		var chest := Node3D.new()
+		add_child(chest)
+		chest.position = Vector3(location.x,0,location.y)
+		prop(chest,Vector3.UP*0.41,Vector3(1.3,0.8,0.82),WOOD)
+		prop(chest,Vector3.UP*0.79,Vector3(1.35,0.25,0.86),TIMBER)
+		for x in [-0.46,0.46]:
+			prop(chest,Vector3(x,0.48,0),Vector3(0.13,0.93,0.9),"fabe37")
+		prop(chest,Vector3(0,0.64,0.44),Vector3(0.21,0.24,0.09),"ffd674")
+		var gem := prop(chest,Vector3.UP*1.6,Vector3.ONE*0.32,"ffdb49")
+		gem.rotation.z = PI/4
+		discoveries.append(chest)
+	for pair in LINKS:
+		var walker := preload("res://mercader.gd").new()
+		walker.traveler = true
+		walker.scale = Vector3.ONE*0.89
+		add_child(walker)
+		travelers.append(walker)
+	flush()
+
+func _process(delta: float) -> void:
+	clock += delta
+	for i in travelers.size():
+		var a: Vector2 = Trade.POINTS[LINKS[i][0]]
+		var b: Vector2 = Trade.POINTS[LINKS[i][1]]
+		var t := fposmod(clock*2.1+5+i*29,a.distance_to(b)*2)
+		var going := t<a.distance_to(b)
+		var direction := a.direction_to(b)
+		var location := a+direction*pingpong(t,a.distance_to(b))+direction.orthogonal()*0.55
+		var actor = travelers[i]
+		actor.position = Vector3(location.x,0.05,location.y)
+		actor.visible = location.distance_squared_to(model.pos)<1600
+		if actor.visible:
+			actor.pose(delta,direction*(2.1 if going else -2.1))
+	for chest in discoveries:
+		chest.get_child(-1).rotation.y = clock*2
+		chest.get_child(-1).position.y = 1.6+0.12*sin(clock*3)
+	for rotor in blades:
+		rotor.rotation.z = clock*0.63
+	if hull:
+		hull.rotation.x = sin(clock*2)*0.07
+		hull.position.y = sin(clock*2)*0.09
 

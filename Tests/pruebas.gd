@@ -42,7 +42,7 @@ func run() -> void:
 	visit(3)
 	for i in 100:
 		t.walk(Vector2.RIGHT,0.1)
-	check(t.on_land(t.pos) and t.pos.x < 370 and not t.trade(0,true),"Costa")
+	check(t.on_land(t.pos) and t.pos.x <= 41 and not t.trade(0,true),"Costa")
 	visit(3)
 	t.gold = 19
 	check(not t.sail(),"Reserva")
@@ -53,6 +53,14 @@ func run() -> void:
 	var world = load("res://valle.tscn").instantiate()
 	root.add_child(world)
 	await process_frame
+	check(world.hero.rig.get_bone_count()==15 and world.hero.body.skin.get_bind_count()==15,"Esqueleto y piel")
+	var bones = world.hero.body.mesh.surface_get_arrays(0)[Mesh.ARRAY_WEIGHTS]
+	# ArrayMesh guarda los pesos normalizados con precisión limitada.
+	check(Array(bones).any(func(w): return absf(w-0.5)<0.0001),"Pesos compartidos en rodillas")
+	world.hero.pose(0.1,Vector2(4,0))
+	check(world.hero.rig.get_bone_pose_rotation(3)!=Quaternion.IDENTITY,"Animación")
+	world.hero.heading = 0.32
+	world.hero.pose(0.4,Vector2.ZERO)
 	await capture("valle")
 	var key := InputEventKey.new()
 	key.keycode = KEY_E
@@ -64,11 +72,30 @@ func run() -> void:
 	check(world.game.gold == 96 and world.rows[0].qty.text == "1","Compra en interfaz")
 	await capture("mercado")
 	world.close()
+	var start: Vector2 = world.game.pos
+	check(not world.game.clear(start+Vector2(-5,-5)),"Colisión de la casa")
+	world.go(start+Vector2(-8,-9))
+	for i in 300:
+		world._physics_process(1.0/60)
+	check(world.game.pos.distance_to(start+Vector2(-8,-9))<0.2,"Atajo fuera de caminos rodeando una casa")
+	world.game.pos = start
+	world.go(Trade.POINTS[1])
+	for i in 1000:
+		world._physics_process(1.0/60)
+	check(world.game.town()==1,"Camino completo hasta Pinar")
+	world.game.bag[0] = 4
+	world.contract()
+	check(world.game.delivered==1 and world.game.gold==172,"Entrega de trigo")
+	world.game.pos = world.get_node("Mapa").CACHE[0]
+	world._physics_process(1.0/60)
+	world._physics_process(1.0/60)
+	check(world.game.gold==197,"Alijo de campo de un solo uso")
 	world.game.pos = Trade.POINTS[3]
 	world.market.show()
 	world.refresh()
 	world.passage.pressed.emit()
-	check(world.game.island and world.hero.position == Trade.POINTS[4]*2,"Barco en interfaz")
+	world.voyage(4)
+	check(world.game.island and world.hero.position.x == Trade.POINTS[4].x,"Barco en interfaz")
 	world.game.gold = 500
 	world.refresh()
 	check(world.victory.visible,"Victoria")
