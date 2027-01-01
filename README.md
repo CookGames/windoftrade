@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.7.0 de comercio y aventura en 3D con cámara isométrica. Recorre diez poblaciones, acepta encargos y explora los territorios de lobos, bandidos, jabalíes, arañas, esqueletos y ogros. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.8.1 de comercio y aventura en 3D con cámara isométrica. Recorre diez poblaciones, acepta encargos y explora los territorios de lobos, bandidos, jabalíes, arañas, esqueletos y ogros. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -20,14 +20,14 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras.
 - Cada enemigo deja un trofeo que no ocupa carga. Véndelo en **Mercado → Tienda**. Los enemigos reaparecen a los 28-42 segundos de juego; los ogros, a los 2 minutos. No reaparecen si estás a menos de 7 metros de su campamento.
 - Los enemigos también pueden soltar equipo. Acércate al cofre con el haz de color antes de 90 segundos para recogerlo. Los ogros siempre sueltan una pieza rara o mejor.
-- Hay cinco ranuras (arma, casco, armadura, botas y amuleto) con 20 piezas cada una y cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas.
+- Hay cinco ranuras (arma, casco, armadura, botas y amuleto) con 20 piezas cada una y cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas. Las piezas equipadas se ven en el personaje.
 - Cada nivel aumenta el ataque y la vida máxima, y da 2 puntos para repartir entre fuerza, vitalidad, resistencia, destreza y suerte. La defensa aumenta cada dos niveles. Se recupera vida en los pueblos. Una derrota te devuelve a la última población visitada y cuesta el 10 % del oro, redondeado hacia abajo.
 
 ## Comercio
 
 - Camina con **WASD** o las **flechas**. Pulsa **E** junto a las casas y usa el ratón para comprar o vender. Cierra el mercado con **Esc**.
 - Abre el mapa con **M** y ajusta la distancia de la cámara con la rueda del ratón.
-- El punto rojo del mapamundi marca tu posición. Toca un pueblo o un punto transitable de tu región para iniciar el recorrido. Usa el joystick o el teclado para desviarte.
+- El mapamundi ocupa casi toda la pantalla. Arrástralo para moverte y usa **+**, **−**, **Ver todo** o la rueda del ratón para el zoom. El punto rojo marca tu posición. Toca un pueblo o un punto transitable de tu región para iniciar el recorrido. Usa el joystick o el teclado para desviarte.
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.
 - Todos los pueblos tienen **Taberna**. Allí se compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
@@ -54,4 +54,4 @@ Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pr
 
 La web usa Supabase con la URL y la clave publicable de `web/inicio.html`. El proyecto necesita autenticación por contraseña, sin confirmación por correo, y la migración de `supabase/migrations`. Si dejas vacías la URL y la clave, el juego guarda en el navegador y no pide cuenta. No incluyas claves privadas en la web.
 
-El navegador conserva cada cambio y lo envía a la nube cada 20 segundos. Las compras, entregas, mejoras y derrotas se envían con una separación mínima de 3 segundos. También se envía al ocultar la página. Las partidas de la versión 0.6 se convierten al cargarlas.
+El navegador conserva cada cambio y lo envía a la nube cada 20 segundos. Las compras, entregas, mejoras y derrotas se envían con una separación mínima de 3 segundos. También se envía al ocultar la página. Las partidas de versiones anteriores se convierten al cargarlas. Como en la 0.8 los pueblos están más separados, esas partidas continúan en el último pueblo visitado.

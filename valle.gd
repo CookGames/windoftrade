@@ -50,12 +50,17 @@ var region: Label
 var marker: MeshInstance3D
 var grid := AStarGrid2D.new()
 var path := PackedVector2Array()
-var zoom := 15.0
+var zoom := 11.5
 var stick := Vector2.ZERO
 var press := Vector2.INF
 var moving_touch := false
-var touch_id := -1
+const NO_TOUCH := -(1<<40)
+var touch_id := NO_TOUCH
+var touch_check := 0.0
 var chart: Control
+var map_title: Label
+var map_help: Label
+var map_tools := []
 var sailing := 0.0
 var sailing_to_island := true
 var feedback := 0.0
@@ -111,13 +116,13 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.47
 	cam.environment = env
 	$Mapa.build(game)
-	grid.region = Rect2i(-175,-85,296,225)
+	grid.region = Rect2i(Vector2i(Trade.LAND.position),Vector2i(407,int(Trade.LAND.size.y)+1))
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for cell in game.obstacles:
 		grid.set_point_solid(cell)
-	for x in range(42,75):
-		for z in range(-85,140):
+	for x in range(int(Trade.LAND.end.x)+1,int(Trade.POINTS[4].x)-23):
+		for z in range(int(Trade.LAND.position.y),int(Trade.LAND.end.y)+1):
 			grid.set_point_solid(Vector2i(x,z))
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
@@ -159,7 +164,8 @@ const SAVE := "user://windoftrade.save"
 const OLD_SAVE := "user://valle-06.save"
 const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
 const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot","kills","earned"]
-const FORMAT := 2
+# Formato 3: pueblos más separados. Las posiciones anteriores ya no sirven.
+const FORMAT := 3
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -228,7 +234,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -316,7 +322,8 @@ func restore(source: Dictionary) -> bool:
 		game.rpg.stats.fill(0)
 	game.rpg.hp = mini(game.rpg.hp,game.rpg.max_hp())
 	checkpoint = data.checkpoint
-	if not game.clear(game.pos):
+	var moved: bool = not number(data.get("format")) or data.format<3
+	if moved or not game.clear(game.pos):
 		game.pos = Trade.POINTS[checkpoint]
 		game.island = checkpoint==4
 	for i in mini(data.chests.size(),$Mapa.discoveries.size()):
@@ -408,15 +415,36 @@ func continue_game() -> void:
 
 func build_map() -> void:
 	route_map = panel(hud,Rect2(0,0,470,490))
-	label(route_map,Rect2(0,4,470,42),"Mapamundi",23,GOLD)
+	map_title = label(route_map,Rect2(0,4,470,38),"Mapamundi",22,GOLD)
 	chart = preload("res://mapamundi.gd").new()
 	route_map.add_child(chart)
-	chart.position = Vector2(10,48)
-	chart.size = Vector2(450,348)
+	chart.position = Vector2(8,44)
 	chart.setup(self)
-	label(route_map,Rect2(0,397,470,32),"Punto rojo · Tú      Rombo · Enemigo      Toca para ir",15)
-	button(route_map,Rect2(119,430,232,48),"Volver al valle",close)
+	map_help = label(route_map,Rect2(0,0,464,28),"Arrastra para moverte   ·   Toca un punto para ir",14,MUTED)
+	map_tools = [
+		button(route_map,Rect2(0,0,58,48),"−",chart.magnify.bind(1/1.4)),
+		button(route_map,Rect2(0,0,58,48),"+",chart.magnify.bind(1.4)),
+		button(route_map,Rect2(0,0,104,48),"Ver todo",chart.magnify.bind(0.01)),
+		button(route_map,Rect2(0,0,180,48),"Volver al valle",close)
+	]
 	route_map.hide()
+
+# El mapa ocupa casi toda la pantalla.
+func fit_map(area: Vector2) -> void:
+	route_map.size = area-Vector2(8,16)
+	route_map.position = Vector2(4,8)
+	var inner := route_map.size
+	map_title.size.x = inner.x if portrait else 190.0
+	map_help.position = Vector2(0,inner.y-84) if portrait else Vector2(190,10)
+	map_help.size.x = inner.x if portrait else 380.0
+	chart.size = inner-Vector2(16,132 if portrait else 52)
+	var x := 8.0 if portrait else inner.x-4*6-58*2-104-140
+	for tool in map_tools:
+		tool.position = Vector2(x,inner.y-54 if portrait else 4.0)
+		tool.size.y = 48 if portrait else 36
+		x += tool.size.x+8
+	var back: Button = map_tools[3]
+	back.size.x = inner.x-8-back.position.x
 
 func resize() -> void:
 	var window := get_window()
@@ -438,7 +466,7 @@ func resize() -> void:
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
 	message.position = Vector2((size.x-438)/2,size.y-252 if portrait else size.y-165)
-	route_map.position = (size-route_map.size)/2
+	fit_map(size)
 	victory.position = (size-victory.size)/2
 	market.size = Vector2(472,600) if portrait else Vector2(730,416)
 	market.position = (size-market.size)/2
@@ -472,7 +500,7 @@ func camera() -> void:
 	var focus: Vector3 = hero.position+Vector3.UP
 	cam.position = focus+Vector3(18,25,27)
 	cam.look_at(focus)
-	cam.size = zoom*(1.34 if portrait else 1.0)
+	cam.size = zoom*(1.4 if portrait else 1.0)
 	var behind := false
 	for step in range(1,7):
 		var cell := game.cell(game.pos + Vector2(0.55,0.83)*step)
@@ -493,7 +521,7 @@ func stop_walk() -> void:
 	marker.hide()
 	stick = Vector2.ZERO
 	press = Vector2.INF
-	touch_id = -1
+	touch_id = NO_TOUCH
 
 func _notification(what: int) -> void:
 	if what==NOTIFICATION_APPLICATION_FOCUS_OUT and is_instance_valid(marker):
@@ -559,20 +587,32 @@ func contract() -> void:
 		else:
 			notify_player("Consigue %d de %s. Prima de %d de oro." % [job[2],Trade.GOODS[job[1]],job[3]])
 
+# Si el navegador ya no ve dedos en la pantalla, suelta los controles táctiles.
+func release_lost_touches(delta: float) -> void:
+	if touch_id==NO_TOUCH and combat.finger==NO_TOUCH:
+		touch_check = 0
+		return
+	touch_check += delta
+	if touch_check<0.15 or not OS.has_feature("web"):
+		return
+	touch_check = 0
+	if JavaScriptBridge.eval("window.windTouches===0",true):
+		stop()
+
 func _unhandled_input(event: InputEvent) -> void:
 	if paused():
 		return
 	if event is InputEventScreenTouch:
-		if event.pressed and touch_id<0 and event.position.x < get_viewport().get_visible_rect().size.x*0.5:
+		if event.pressed and touch_id==NO_TOUCH and event.position.x < get_viewport().get_visible_rect().size.x*0.5:
 			stop_walk()
 			touch_id = event.index
 			press = event.position
 		return
-	if event.device==InputEvent.DEVICE_ID_EMULATION or touch_id>=0:
+	if event.device==InputEvent.DEVICE_ID_EMULATION or touch_id!=NO_TOUCH:
 		return
 	if event is InputEventMouseButton:
 		if event.button_index==MOUSE_BUTTON_WHEEL_UP or event.button_index==MOUSE_BUTTON_WHEEL_DOWN:
-			zoom = clampf(zoom + (-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),8,24)
+			zoom = clampf(zoom + (-1 if event.button_index==MOUSE_BUTTON_WHEEL_UP else 1),7,24)
 		elif event.button_index==MOUSE_BUTTON_LEFT and event.pressed:
 			stop()
 			press = event.position
@@ -592,7 +632,7 @@ func _input(event: InputEvent) -> void:
 			return
 	if press==Vector2.INF or paused():
 		return
-	if touch_id>=0:
+	if touch_id!=NO_TOUCH:
 		if event is InputEventScreenDrag and event.index==touch_id:
 			var offset: Vector2 = event.position-press
 			stick = offset.normalized()*clampf((offset.length()-8.0)/52.0,0.0,1.0)
@@ -739,9 +779,9 @@ func sail() -> void:
 func voyage(delta: float) -> void:
 	sailing = maxf(0,sailing-delta)
 	var t := 1.0-sailing/4
-	var x := lerpf(47,69,t if sailing_to_island else 1-t)
+	var x := lerpf(97,119,t if sailing_to_island else 1-t)
 	$Mapa.hull.position.x = x
-	hero.position = Vector3(x,0,-46)
+	hero.position = Vector3(x,0,Trade.POINTS[4].y)
 	camera()
 	if sailing<=0:
 		hero.show()
@@ -771,6 +811,7 @@ func _physics_process(delta: float) -> void:
 	if paused():
 		hero.pose(delta,Vector2.ZERO)
 		return
+	release_lost_touches(delta)
 	feedback -= delta
 	if feedback<0 and feedback+delta>=0:
 		hint.text = ""

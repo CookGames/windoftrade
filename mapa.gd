@@ -36,7 +36,7 @@ var hull: Node3D
 var clock := 0.0
 var travelers := []
 var discoveries := []
-const CACHE := [Vector2(-45,36),Vector2(-67,-36),Vector2(12,40),Vector2(-23,2),Vector2(-32,-61),Vector2(100,-32)]
+const CACHE := [Vector2(-45,36),Vector2(-67,-82),Vector2(62,40),Vector2(-10,-30),Vector2(-32,-107),Vector2(150,-78)]
 
 func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZERO) -> void:
 	var layer := 0
@@ -212,14 +212,14 @@ func tree(p: Vector3,h: float) -> void:
 func build(state) -> void:
 	model = state
 	rng.seed = 123456
-	box(Vector3(0,-1.23,0),Vector3(520,1.6,520),"328da5")
-	box(Vector3(-67,-0.54,27),Vector3(218,1.08,226),GRASS)
-	box(Vector3(-67,-0.56,27),Vector3(221,0.85,229),"f4cb85")
-	drum(Vector3(98,-0.65,-46),51,1.28,"efcb81")
-	drum(Vector3(98,-0.49,-46),48,1,GRASS)
-	for i in 1250:
-		var x := rng.randf_range(42.4,130)
-		var z := rng.randf_range(-90,145)
+	box(Vector3(-60,-1.23,30),Vector3(1000,1.6,1000),"328da5")
+	box(Vector3(-72,-0.54,27.5),Vector3(328,1.08,337),GRASS)
+	box(Vector3(-72,-0.56,27.5),Vector3(331,0.85,340),"f4cb85")
+	drum(Vector3(148,-0.65,-92),51,1.28,"efcb81")
+	drum(Vector3(148,-0.49,-92),48,1,GRASS)
+	for i in 1700:
+		var x := rng.randf_range(92.4,182)
+		var z := rng.randf_range(-146,202)
 		box(Vector3(x,-0.42,z),Vector3(rng.randf_range(0.4,2.6),0.025,0.09),"76c7cc")
 	for link in LINKS:
 		var a: Vector2 = Trade.POINTS[link[0]]
@@ -227,7 +227,7 @@ func build(state) -> void:
 		var mid := a.lerp(b,0.5)
 		var size := (b-a).abs()
 		box(Vector3(mid.x,0.014+link[1]*0.001,mid.y),Vector3(size.x+3,0.025,size.y+3),ROAD)
-		for j in 110:
+		for j in 180:
 			var spot := a.lerp(b,rng.randf())+a.direction_to(b).orthogonal()*rng.randf_range(-1.65,1.65)
 			oval(Vector3(spot.x,0.031,spot.y),rng.randf_range(0.12,0.53),0.023,0.24,"d49f62")
 	for i in Trade.POINTS.size():
@@ -283,8 +283,8 @@ func build(state) -> void:
 					cone(ear,0.19,0.48,"ffd765")
 		if i in [3,4]:
 			box(p+Vector3(11 if i==3 else -15,0.064,0),Vector3(22 if i==3 else 30,0.1,3),TIMBER)
-	for i in 2700:
-		var p := Vector2(rng.randf_range(-174,40),rng.randf_range(-84,138))
+	for i in 4600:
+		var p := Vector2(rng.randf_range(-234,90),rng.randf_range(-139,194))
 		if CACHE.any(func(location): return p.distance_to(location)<2.5):
 			continue
 		var gap := clearance(p)
@@ -296,9 +296,9 @@ func build(state) -> void:
 		elif gap>11 and i%8==0:
 			oval(point,1.8,1.7,1.6,"858678")
 			block(point,2.2,2)
-	for i in 10500:
-		var x := rng.randf_range(-175,41)
-		var z := rng.randf_range(-85,139)
+	for i in 17500:
+		var x := rng.randf_range(-235,91)
+		var z := rng.randf_range(-140,195)
 		if clearance(Vector2(x,z))>1.8:
 			var p := Vector3(x,0,z)
 			oval(p,1.18,0.027,0.87,"98b74d" if i%2 else "82a346")
@@ -307,14 +307,14 @@ func build(state) -> void:
 				cone(p+Vector3(0.14,0.09,0),0.13,0.23,"62923b")
 				if i%6==0:
 					oval(p+Vector3.UP*0.26,0.16,0.12,0.16,"ffdb69" if i%4 else "fff7ce")
-	for i in 95:
-		var a := TAU*i/95
-		var p := Vector3(-67+cos(a)*182,0,27+sin(a)*182)
-		if p.x<48:
+	for i in 140:
+		var a := TAU*i/140
+		var p := Vector3(-72+cos(a)*272,0,27+sin(a)*272)
+		if p.x<98:
 			cone(p,34,rng.randf_range(25,63),"657c64")
 	hull = Node3D.new()
 	add_child(hull)
-	hull.position = Vector3(49,0,-46)
+	hull.position = Vector3(99,0,-92)
 	prop(hull,Vector3.ZERO,Vector3(5,1.2,2.3),WOOD)
 	prop(hull,Vector3.UP*0.6,Vector3(5.3,0.19,2.5),TIMBER)
 	prop(hull,Vector3.UP*3,Vector3(0.16,6,0.16),WOOD)
@@ -341,7 +341,7 @@ func build(state) -> void:
 	flush()
 
 static func clearance(p: Vector2) -> float:
-	return minf(absf(fposmod(p.x+16,80)-40),absf(fposmod(p.y+9,74)-37))
+	return minf(absf(fposmod(p.x+121,130)-65),absf(fposmod(p.y+32,120)-60))
 
 func _process(delta: float) -> void:
 	clock += delta

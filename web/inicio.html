@@ -59,6 +59,9 @@ const config=$GODOT_CONFIG
 const server={url:'https://rvldkdzwkjdjotistrzt.supabase.co',publishableKey:'sb_publishable_gI7vc8n4d6NCEcSjUwSoPg_Zp6YoZgD'}
 let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
 let pendingKey, cachedToken='', lastSent=0, timer=0, dueAt=Infinity
+// El juego consulta cuántos dedos siguen en la pantalla.
+for(const type of ['touchstart','touchend','touchcancel'])
+ window.addEventListener(type,event=>{window.windTouches=event.touches.length},{capture:true,passive:true})
 const rememberKey='windoftrade:remember'
 const sessionKey='windoftrade:auth'
 function warn(text){warning.textContent=text;warning.hidden=!text}

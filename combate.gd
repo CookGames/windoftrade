@@ -5,6 +5,7 @@ const Merchant = preload("res://mercader.gd")
 const REACH := 2.85
 const INTERVAL := 0.53
 const Gear = preload("res://equipo.gd")
+const Outfit = preload("res://atuendo.gd")
 # respawn: segundos de juego hasta reaparecer. drop: probabilidad de soltar equipo.
 const TYPES := [
 	{"name":"Lobo","life":30,"damage":7,"speed":3.2,"xp":20,"respawn":30.0,"drop":0.16,"boss":false,"tall":2.1,"color":"ffba64"},
@@ -22,7 +23,9 @@ var drops := []
 var cooldown := 0.0
 var heal := 0.0
 var held := false
-var finger := -1
+# Los navegadores pueden identificar un dedo con un número negativo.
+const NO_TOUCH := -(1<<40)
+var finger := NO_TOUCH
 var sword: Node3D
 var shield: Node3D
 var arc: MeshInstance3D
@@ -30,12 +33,20 @@ var swing := 0.0
 var target_angle := 0.0
 var blade_level := -1
 var mail_level := -1
+var head: Node3D
+var neck: Node3D
+var boots := []
+# Pieza mostrada en cada ranura; -2 obliga a dibujarla la primera vez.
+var worn := [-2,-2,-2,-2,-2]
 
 func setup(scene) -> void:
 	world = scene
 	var hero = scene.hero
 	sword = hand(hero,14)
 	shield = hand(hero,8)
+	head = hand(hero,2)
+	neck = hand(hero,1)
+	boots = [[hand(hero,4),hand(hero,5)],[hand(hero,10),hand(hero,11)]]
 	var mesh := ImmediateMesh.new()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i in 16:
@@ -74,6 +85,7 @@ func weapon(node: Node3D, tier: int) -> void:
 
 func dress() -> void:
 	var gear: Array = world.game.rpg.equipped
+	wear(gear)
 	if blade_level!=gear[0]:
 		blade_level = gear[0]
 		for part in sword.get_children():
@@ -88,6 +100,26 @@ func dress() -> void:
 			piece(shield,Vector3(-0.15,0.12,0),Vector3(0.13,0.71,0.59),"915533" if Gear.rarity(mail_level)<2 else "657991")
 			piece(shield,Vector3(-0.24,0.12,0),Vector3(0.09,0.47,0.12),"ffd066")
 			piece(shield,Vector3(-0.24,0.16,0),Vector3(0.09,0.12,0.39),"ffd066")
+
+func wear(gear: Array) -> void:
+	if worn[1]!=gear[1]:
+		worn[1] = gear[1]
+		Outfit.clear(head)
+		world.hero.hat.visible = gear[1]<0
+		if gear[1]>=0:
+			Outfit.helmet(head,gear[1]%Gear.PER_SLOT)
+	if worn[3]!=gear[3]:
+		worn[3] = gear[3]
+		for i in 2:
+			for part in boots[i]:
+				Outfit.clear(part)
+			if gear[3]>=0:
+				Outfit.boot(boots[i][0],boots[i][1],i*2-1,gear[3]%Gear.PER_SLOT)
+	if worn[4]!=gear[4]:
+		worn[4] = gear[4]
+		Outfit.clear(neck)
+		if gear[4]>=0:
+			Outfit.amulet(neck,gear[4]%Gear.PER_SLOT)
 
 func reset() -> void:
 	for enemy in camps:
@@ -104,10 +136,6 @@ func reset() -> void:
 			offsets = [Vector2(-9,12),Vector2(13,-6)]
 		for j in offsets.size():
 			spawn(origin+offsets[j],(i+j)%2,1 if i<5 else 2)
-	for x in [-97,-17]:
-		for z in [-10,65]:
-			spawn(Vector2(x,z),1,3)
-	# Los campamentos anteriores conservan su orden para las partidas guardadas.
 	for i in Trade.POINTS.size():
 		var origin: Vector2 = Trade.POINTS[i]
 		var offsets := [Vector2(-19,-14),Vector2(-10,25),Vector2(25,-17)]
@@ -115,10 +143,15 @@ func reset() -> void:
 			offsets = [Vector2(9,12)]
 		for j in offsets.size():
 			spawn(origin+offsets[j],2+(i+j)%3,1 if i<5 else 2)
-	for spot in [Vector2(-116,-26),Vector2(-116,48),Vector2(-116,84),Vector2(-76,48),Vector2(-36,-26),Vector2(-36,84),Vector2(4,84),Vector2(4,-26)]:
-		spawn(spot,2+camps.size()%3,3)
-	for spot in [Vector2(-97,-28),Vector2(-97,84),Vector2(-17,10),Vector2(-160,65)]:
-		spawn(spot,5,4)
+	# Interior de las cuatro regiones entre pueblos, con un ogro en el centro.
+	for center in [Vector2(-121,-32),Vector2(9,-32),Vector2(-121,88),Vector2(9,88)]:
+		spawn(center,5,4)
+		var spots := [Vector2(-34,-32),Vector2(2,-36),Vector2(36,-28),Vector2(-38,4),Vector2(38,6),Vector2(-32,34),Vector2(4,36),Vector2(35,33)]
+		for j in spots.size():
+			spawn(center+spots[j],(j+camps.size())%5,2+j%2)
+	# Bordes del valle.
+	for spot in [Vector2(-215,-32),Vector2(-215,88),Vector2(-121,-122),Vector2(9,-122),Vector2(-121,178),Vector2(9,178)]:
+		spawn(spot,camps.size()%5,3)
 	cooldown = 0
 	swing = 0
 	heal = 0
@@ -129,7 +162,7 @@ func reset() -> void:
 func spawn(point: Vector2, kind: int, rank: int) -> void:
 	for step in 24:
 		var p := point+Vector2.RIGHT.rotated(step*2.4)*floorf((step+3)/4.0)
-		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or (p.x>41 and p.distance_to(Trade.POINTS[4])>=21):
+		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or (p.x>Trade.LAND.end.x and p.distance_to(Trade.POINTS[4])>=21):
 			continue
 		var life: int = TYPES[kind].life+(rank-1)*15
 		camps.append({"base":p,"pos":p,"kind":kind,"rank":rank,"hp":life,"max":life,
@@ -279,7 +312,7 @@ func collect(delta: float) -> void:
 
 func cancel() -> void:
 	held = false
-	finger = -1
+	finger = NO_TOUCH
 
 func open_line(a: Vector2,b: Vector2) -> bool:
 	for i in range(1,8):

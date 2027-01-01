@@ -3,6 +3,8 @@ extends Node3D
 # una transición entre dos huesos para deformar los codos y las rodillas.
 var rig := Skeleton3D.new()
 var body := MeshInstance3D.new()
+# Sombrero del protagonista, aparte para poder cambiarlo por un casco.
+var hat: MeshInstance3D
 var surface := SurfaceTool.new()
 var phase := 0.0
 var pace := 0.0
@@ -60,6 +62,11 @@ func form(joint: int, color: String, base: Vector3, rings: Array, sides := 10, o
 func band(joint: int, color: String, x: float,y: float,z: float, w: float,h: float,d: float,sides := 10) -> void:
 	form(joint,color,Vector3(x,y,z),[[-h/2,w,d],[h/2,w,d]],sides)
 
+func brim() -> void:
+	band(2,"693323",0,1.887,0,0.406,0.055,0.405,14)
+	form(2,"ac5527",Vector3.ZERO,[[1.91,0.283,0.28],[2.04,0.229,0.231],[2.095,0.133,0.146]],12)
+	band(2,"ffc451",0,1.941,0,0.28,0.048,0.28,12)
+
 func _ready() -> void:
 	rig.name = "Skeleton3D"
 	add_child(rig)
@@ -101,9 +108,8 @@ func _ready() -> void:
 		band(2,"47292b",s*0.089,1.725,0.21,0.027,0.064,0.023,6)
 		band(2,"e69964",s*0.222,1.7,-0.003,0.036,0.102,0.055)
 	band(2,"d88254",0,1.662,0.222,0.038,0.048,0.039,6)
-	band(2,"693323",0,1.887,0,0.406,0.055,0.405,14)
-	form(2,"ac5527",Vector3.ZERO,[[1.91,0.283,0.28],[2.04,0.229,0.231],[2.095,0.133,0.146]],12)
-	band(2,"ffc451",0,1.941,0,0.28,0.048,0.28,12)
+	if traveler:
+		brim()
 	band(1,"874224",0,1.248,-0.258,0.28,0.445,0.176,8)
 	band(1,"c98240",0,1.35,-0.277,0.287,0.135,0.182,8)
 	band(1,"ffc55c",0,1.265,-0.447,0.052,0.094,0.027,4)
@@ -116,6 +122,16 @@ func _ready() -> void:
 	surface.set_material(mat)
 	body.mesh = surface.commit()
 	body.skin = rig.create_skin_from_rest_transforms()
+	if not traveler:
+		surface = SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		brim()
+		surface.set_material(mat)
+		hat = MeshInstance3D.new()
+		rig.add_child(hat)
+		hat.skeleton = NodePath("..")
+		hat.mesh = surface.commit()
+		hat.skin = body.skin
 	if not traveler:
 		var outline := MeshInstance3D.new()
 		rig.add_child(outline)

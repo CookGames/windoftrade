@@ -10,7 +10,7 @@ func check(result: bool, message: String) -> void:
 		push_error(message)
 
 func visit(id: int) -> void:
-	for i in 200:
+	for i in 400:
 		var direction: Vector2 = Trade.POINTS[id]-t.pos
 		if direction.length() < 5:
 			break
@@ -58,7 +58,7 @@ func economy() -> void:
 	visit(3)
 	for i in 100:
 		t.walk(Vector2.RIGHT,0.1)
-	check(t.on_land(t.pos) and t.pos.x <= 41 and not t.trade(0,true),"Costa")
+	check(t.on_land(t.pos) and t.pos.x<=Trade.LAND.end.x and not t.trade(0,true),"Costa")
 	visit(3)
 	t.gold = 19
 	check(not t.sail(),"Reserva")
@@ -81,6 +81,7 @@ func valley(world) -> void:
 	await process_frame
 	check(world.chart.dot.position.is_equal_approx(world.chart.chart(world.game.pos)),"Posición en mapamundi")
 	await capture("mapamundi")
+	map_view(world)
 	world.close()
 	var finger := InputEventScreenTouch.new()
 	finger.pressed = true
@@ -98,6 +99,24 @@ func valley(world) -> void:
 	finger.pressed = false
 	world._input(finger)
 	check(world.stick==Vector2.ZERO and world.touch_id<0,"Soltar joystick")
+	# Identificadores negativos o enormes, como los que envían algunos móviles.
+	for id in [-1482639011,-1,3904771203]:
+		finger.index = id
+		drag.index = id
+		finger.pressed = true
+		world._unhandled_input(finger)
+		world._input(drag)
+		var mouse := InputEventMouseMotion.new()
+		mouse.position = drag.position
+		world._input(mouse)
+		check(world.stick==Vector2.RIGHT,"Mover con el dedo %d" % id)
+		finger.pressed = false
+		world._input(finger)
+		world._input(mouse)
+		var resting: Vector2 = world.game.pos
+		for i in 10:
+			world._physics_process(1.0/60)
+		check(world.stick==Vector2.ZERO and world.game.pos==resting,"Quieto al soltar el dedo %d" % id)
 	var key := InputEventKey.new()
 	key.keycode = KEY_E
 	key.pressed = true
@@ -116,7 +135,7 @@ func valley(world) -> void:
 	check(world.game.pos.distance_to(start+Vector2(-8,-9))<0.2,"Atajo fuera de caminos rodeando una casa")
 	world.game.pos = start
 	world.go(Trade.POINTS[1])
-	for i in 1000:
+	for i in 1600:
 		world._physics_process(1.0/60)
 	check(world.game.town()==1,"Camino completo hasta Pinar")
 	world.game.bag[0] = 4
@@ -138,14 +157,44 @@ func valley(world) -> void:
 	world.restart()
 	check(not world.victory.visible and world.game.gold == 100,"Reinicio")
 
+func map_view(w) -> void:
+	var map = w.chart
+	check(w.route_map.size.x>=root.get_visible_rect().size.x-10,"Mapa a pantalla completa")
+	var place: Vector2 = Trade.POINTS[0]
+	map.magnify(0.01)
+	for spot in Trade.POINTS:
+		check(Rect2(Vector2.ZERO,map.size).has_point(map.chart(spot)),"Ver todos los pueblos")
+	map.magnify(3.0)
+	map.focus(place)
+	check(Rect2(Vector2.ZERO,map.size).has_point(map.chart(place)),"Centrar el mapa")
+	var before: Vector2 = map.origin
+	var hold := InputEventMouseButton.new()
+	hold.button_index = MOUSE_BUTTON_LEFT
+	hold.pressed = true
+	hold.position = map.size/2
+	map._gui_input(hold)
+	var pan := InputEventMouseMotion.new()
+	pan.position = map.size/2+Vector2(40,-30)
+	pan.relative = Vector2(40,-30)
+	map._gui_input(pan)
+	hold.pressed = false
+	hold.position = pan.position
+	map._gui_input(hold)
+	check(map.origin!=before and w.route_map.visible and w.path.is_empty(),"Arrastrar no inicia un viaje")
+
 func adventure(w) -> void:
-	check(Trade.TOWNS.size()==10 and Trade.GOODS.size()==8,"Mapa y economía")
+	check(Trade.TOWNS.size()==10 and Trade.POINTS.size()==10 and Trade.GOODS.size()==8,"Mapa y economía")
 	for i in Trade.TOWNS.size():
 		check(Trade.PRICES[i].size()==8,"Precios en "+Trade.TOWNS[i])
 		if i!=4:
 			w.go(Trade.POINTS[i])
 			check(not w.path.is_empty(),"Destino accesible "+Trade.TOWNS[i])
 		w.stop()
+	for spot in w.get_node("Mapa").CACHE:
+		if spot.x<Trade.LAND.end.x:
+			w.go(spot)
+			check(not w.path.is_empty(),"Alijo accesible")
+			w.stop()
 	w.open_market()
 	w.flip_page()
 	w.rows[0].buy.pressed.emit()
@@ -154,7 +203,7 @@ func adventure(w) -> void:
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
-	check(battle.camps.size()>=70,"Campamentos")
+	check(battle.camps.size()>=95,"Campamentos")
 	for kind in battle.TYPES.size():
 		check(battle.camps.any(func(c): return c.kind==kind),"Aparece "+battle.TYPES[kind].name)
 	var wolf: Dictionary = battle.camps[0]
@@ -250,7 +299,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":3}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":4}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -323,8 +372,28 @@ func character(w) -> void:
 		a.gear.append(1)
 	check(not a.take(2) and a.gear.size()==a.room(),"Inventario lleno")
 	a.gear.resize(3)
+	await wardrobe(w)
 	a.hp = a.max_hp()
 	a.equipped = [0,-1,40,-1,-1] as Array[int]
+
+func wardrobe(w) -> void:
+	var a = w.game.rpg
+	var battle = w.combat
+	for row in 20:
+		a.equipped = [row,20+row,40+row,60+row,80+row] as Array[int]
+		battle.dress()
+		check(not w.hero.hat.visible,"El casco sustituye al sombrero")
+		for node in [battle.head,battle.neck]+battle.boots[0]+battle.boots[1]:
+			check(node.get_children().any(func(n): return not n.is_queued_for_deletion()),"Pieza visible %d" % row)
+	w.profile.hide()
+	w.message.text = ""
+	w.refresh()
+	w.hero.heading = 0.32
+	w.hero.pose(0.1,Vector2.ZERO)
+	await capture("atuendo")
+	a.equipped = [0,-1,40,-1,-1] as Array[int]
+	battle.dress()
+	check(w.hero.hat.visible and battle.head.get_children().all(func(n): return n.is_queued_for_deletion()),"Recuperar el sombrero")
 
 func respawn(w) -> void:
 	var a = w.game.rpg
@@ -363,10 +432,12 @@ func migration(w) -> void:
 	var old := {"format":1,"checkpoint":3,"chests":[false,true,true,true,true,true],"camps":[12.0],"gold":77,
 		"bag":[1,0,0,0],"pos":[24,-46],"island":false,"delivered":2,"milestone":false,"level":4,"xp":5,"hp":50,
 		"owned":[2,1],"equipped":[1,1],"loot":[3,1],"kills":9,"earned":40}
+	var distance: float = Trade.POINTS[0].distance_to(Trade.POINTS[1])
+	check(distance>=120,"Pueblos separados")
 	w.restart()
 	check(w.decode_progress(JSON.stringify(old)),"Cargar partida 0.6")
 	var a = w.game.rpg
-	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and w.game.gold==77,"Convertir equipo 0.6")
+	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
 	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1]],["gold",-4],["stats","x"]]:
 		var broken: Dictionary = JSON.parse_string(w.encode_progress())
 		broken[change[0]] = change[1]

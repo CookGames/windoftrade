@@ -1,8 +1,11 @@
 extends RefCounted
 
 const TOWNS := ["Trigales","Pinar","Villalba","Puerto Sol","Isla Sal","Fragua","Colmenar","Viñedos","Cantera","Caleta"]
-const POINTS := [Vector2(-56,28),Vector2(-56,-46),Vector2(24,28),Vector2(24,-46),Vector2(98,-46),
-	Vector2(-136,-46),Vector2(-136,28),Vector2(-136,102),Vector2(-56,102),Vector2(24,102)]
+# Separación entre pueblos: 130 m de este a oeste y 120 m de norte a sur.
+const POINTS := [Vector2(-56,28),Vector2(-56,-92),Vector2(74,28),Vector2(74,-92),Vector2(148,-92),
+	Vector2(-186,-92),Vector2(-186,28),Vector2(-186,148),Vector2(-56,148),Vector2(74,148)]
+# Tierra firme transitable. La isla va aparte.
+const LAND := Rect2(-235,-140,326,335)
 const GOODS := ["Trigo","Madera","Tela","Sal","Hierro","Miel","Vino","Pescado"]
 const PRICES := [
 	[4,12,16,14,18,11,15,12],[10,5,14,12,20,16,19,18],[9,13,7,15,16,14,16,13],
@@ -43,7 +46,7 @@ func town() -> int:
 func on_land(p: Vector2) -> bool:
 	if island:
 		return p.distance_to(POINTS[4]) < 22
-	return p.x >= -175 and p.x <= 41 and p.y>=-85 and p.y<=139
+	return p.x>=LAND.position.x and p.x<=LAND.end.x and p.y>=LAND.position.y and p.y<=LAND.end.y
 
 var obstacles := {}
 var delivered := 0
