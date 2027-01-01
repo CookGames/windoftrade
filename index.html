@@ -55,10 +55,10 @@ small{display:block;font-size:14px;line-height:1.45;text-align:center;color:#c4d
 'use strict'
 const $=id=>document.getElementById(id)
 const account=$('account'), notice=$('notice'), warning=$('warning')
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":601848,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
-const server={url:'',publishableKey:''}
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":625392,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
+const server={url:'https://rvldkdzwkjdjotistrzt.supabase.co',publishableKey:'sb_publishable_gI7vc8n4d6NCEcSjUwSoPg_Zp6YoZgD'}
 let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
-let pendingKey, cachedToken=''
+let pendingKey, cachedToken='', lastSent=0, timer=0, dueAt=Infinity
 const rememberKey='windoftrade:remember'
 const sessionKey='windoftrade:auth'
 function warn(text){warning.textContent=text;warning.hidden=!text}
@@ -100,15 +100,29 @@ async function cloudLoad(session){
   void flush()
  }
 }
-function write(state){
- if(!owner||conflict||state===desired)return
+// El dispositivo guarda cada cambio. La nube recibe uno cada 20 s, o a los 3 s si es importante.
+const PERIODIC=20000, IMPORTANT=3000
+function schedule(urgent){
+ const due=Math.max(Date.now(),lastSent+(urgent?IMPORTANT:PERIODIC))
+ if(due>=dueAt)return
+ clearTimeout(timer)
+ dueAt=due
+ timer=setTimeout(()=>{dueAt=Infinity;void flush()},due-Date.now())
+}
+function write(state,urgent){
+ if(!owner||conflict)return
+ if(state===desired){
+  if(urgent&&desired!==latest)schedule(true)
+  return
+ }
  desired=state
  try{localStorage.setItem(pendingKey,JSON.stringify({state,base:revision}))}catch{}
- void flush()
+ schedule(urgent)
 }
 async function flush(){
  if(sending||desired===latest||conflict||!owner)return
  sending=true
+ lastSent=Date.now()
  const text=desired
  const row={state:JSON.parse(text),revision:revision+1}
  try{
@@ -132,9 +146,10 @@ async function flush(){
   retry=setTimeout(flush,4500)
   return
  }finally{sending=false}
- if(desired!==latest)void flush()
+ if(desired!==latest)schedule(false)
 }
 window.addEventListener('online',flush)
+document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush()})
 function lastSave(){
  if(!owner||!cachedToken||!desired||desired===latest||conflict||sending)return
  const path='/rest/v1/wind_saves'+(revision?'?player=eq.'+owner+'&revision=eq.'+revision:'')
@@ -153,6 +168,7 @@ window.windSave={
   if(!conflict){
    await flush()
    for(let i=0;sending&&i<60;i++)await new Promise(r=>setTimeout(r,100))
+   if(desired!==latest)await flush()
    if(sending||desired!==latest){warn('Guarda la partida antes de cerrar sesión.');return}
   }
   try{await client.auth.signOut({scope:'local'})}finally{
@@ -213,7 +229,13 @@ account.onsubmit=async event=>{
 }
 async function init(){
  if(!server.url||!server.publishableKey){
-  window.windSave=null
+  // Sin cuenta: localStorage escribe al momento, a diferencia de los archivos de Godot en la web.
+  const key='windoftrade:local'
+  window.windSave={
+   read(){try{return localStorage.getItem(key)||''}catch{return ''}},
+   write(state){try{localStorage.setItem(key,state)}catch{warn('Este navegador no permite guardar la partida.')}},
+   user(){return ''},status(){return ''},logout(){}
+  }
   await start()
   return
  }
