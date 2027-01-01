@@ -38,7 +38,7 @@ body {
 }
 
 #status {
-	background-color: #242424;
+	background-color: #10292e;
 	display: flex;
 	flex-direction: column;
 	justify-content: center;
@@ -90,7 +90,7 @@ body {
 	z-index: 1;
 }
 		</style>
-		<style>canvas{touch-action:none}body{overscroll-behavior:none}</style>
+		<style>canvas{touch-action:none}body{overscroll-behavior:none}body,#status{background:#10292e}#status-splash.fullsize--true{width:min(96vw,840px);height:72vh}#status-progress{bottom:11%;width:min(50%,320px);height:6px;accent-color:#efbc65}</style>
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -109,7 +109,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":42176,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":575980,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
