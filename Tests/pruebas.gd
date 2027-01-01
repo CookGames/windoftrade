@@ -818,6 +818,37 @@ func own_city(w) -> void:
 	check(w.decode_progress(JSON.stringify(old)) and not w.game.city.founded(),"Partida 0.14 sin ciudad")
 	w.restart()
 	await city_fixes(w)
+	old_fixes(w)
+
+# Fallos corregidos en la 0.17.2.
+func old_fixes(w) -> void:
+	w.checkpoint = 4
+	for pair in [[20,20],[15,15],[21,20],[500,450]]:
+		w.game.gold = pair[0]
+		w.rescue()
+		check(w.game.island and w.game.gold==pair[1],"Pasaje tras el rescate con %d" % pair[0])
+	w.restart()
+	w.game.gold = 20
+	w.rescue()
+	check(w.game.gold==18,"Rescate en tierra firme")
+	w.must_turn = true
+	var key := InputEventKey.new()
+	key.keycode = KEY_M
+	key.pressed = true
+	w._unhandled_key_input(key)
+	check(not w.route_map.visible,"Teclado en pausa")
+	w.must_turn = false
+	# Archivos propios de la prueba: nunca se toca la partida real.
+	var source := "user://prueba-danada.save"
+	for content in [{"format":6,"gold":-5},[1,2]]:
+		var file := FileAccess.open(source,FileAccess.WRITE)
+		file.store_var(content)
+		file.close()
+		w.read_file(source)
+		check(w.storage_warning.is_empty() and FileAccess.file_exists(source+".copia"),"Copia de la partida dañada")
+		DirAccess.remove_absolute(source)
+		DirAccess.remove_absolute(source+".copia")
+	w.restart()
 
 # Fallos corregidos en la 0.17.1.
 func city_fixes(w) -> void:

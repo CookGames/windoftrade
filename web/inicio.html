@@ -96,7 +96,7 @@ const $=id=>document.getElementById(id)
 const account=$('account'), notice=$('notice'), warning=$('warning')
 const config=$GODOT_CONFIG
 // Debe coincidir con config/version de project.godot y con la primera entrada de novedades.json.
-const VERSION='0.17.1'
+const VERSION='0.17.2'
 // El número en la dirección evita mezclar esta página con datos antiguos de la caché.
 const pack='index.pck?v='+VERSION
 config.fileSizes[pack]=config.fileSizes['index.pck']
@@ -235,6 +235,27 @@ function connect(remember){
   }
  })
 }
+// Huella de una partida, igual aunque la base de datos cambie el orden de los campos.
+function mark(state){
+ const text=JSON.stringify(state,(key,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.fromEntries(Object.entries(v).sort(([a],[b])=>a<b?-1:1)):v)
+ let a=0xdeadbeef,b=0x41c6ce57
+ for(let i=0;i<text.length;i++){
+  const c=text.charCodeAt(i)
+  a=Math.imul(a^c,2654435761)
+  b=Math.imul(b^c,1597334677)
+ }
+ return text.length+':'+(a>>>0)+':'+(b>>>0)
+}
+// Envíos sin confirmar sobre la revisión actual: la respuesta pudo perderse con el envío ya guardado.
+let sent=[]
+function keep(){
+ try{localStorage.setItem(pendingKey,JSON.stringify({state:desired,base:revision,sent}))}catch{}
+}
+function noteSent(state){
+ const id=mark(state)
+ if(!sent.includes(id))sent=[...sent,id].slice(-20)
+ keep()
+}
 async function cloudLoad(session){
  owner=session.user.id
  cachedToken=session.access_token
@@ -245,9 +266,14 @@ async function cloudLoad(session){
  latest=data?JSON.stringify(data.state):''
  desired=latest
  const pending=JSON.parse(localStorage.getItem(pendingKey)||'null')
- if(pending&&pending.base===revision){
-  desired=pending.state
-  void flush()
+ const mine=pending&&pending.base===revision-1&&data&&(pending.sent||[]).includes(mark(data.state))
+ if(pending&&(pending.base===revision||mine)){
+  sent=mine?[]:pending.sent||[]
+  if(!data||mark(JSON.parse(pending.state))!==mark(data.state)){
+   desired=pending.state
+   keep()
+   void flush()
+  }
  }
 }
 // El dispositivo guarda cada cambio. La nube recibe uno cada 20 s, o a los 3 s si es importante.
@@ -266,7 +292,7 @@ function write(state,urgent){
   return
  }
  desired=state
- try{localStorage.setItem(pendingKey,JSON.stringify({state,base:revision}))}catch{}
+ keep()
  schedule(urgent)
 }
 async function flush(){
@@ -275,20 +301,34 @@ async function flush(){
  lastSent=Date.now()
  const text=desired
  const row={state:JSON.parse(text),revision:revision+1}
+ let recovered=false
+ noteSent(row.state)
  try{
   const table=client.from('wind_saves')
   const query=revision?table.update(row).eq('player',owner).eq('revision',revision):table.insert({...row,player:owner})
-  const {data,error}=await query.select('revision').maybeSingle()
+  let {data,error}=await query.select('revision').maybeSingle()
   if(error&&error.code!=='23505')throw error
+  let stored=text
+  if(!data){
+   // ¿Es un envío nuestro cuya respuesta no llegó?
+   const now=await client.from('wind_saves').select('revision,state').eq('player',owner).maybeSingle()
+   if(now.error)throw now.error
+   if(now.data&&now.data.revision===revision+1&&sent.includes(mark(now.data.state))){
+    data=now.data
+    recovered=true
+    if(mark(data.state)!==mark(row.state))stored=JSON.stringify(data.state)
+   }
+  }
   if(!data){
    conflict=true
    warn('Hay una partida más reciente. Recarga para continuar con ella.')
    return
   }
   revision=data.revision
-  latest=text
+  latest=stored
+  sent=[]
   if(desired===latest)localStorage.removeItem(pendingKey)
-  else localStorage.setItem(pendingKey,JSON.stringify({state:desired,base:revision}))
+  else keep()
   warn('')
  }catch{
   warn('Guardado pendiente. Se volverá a intentar al conectar.')
@@ -296,7 +336,7 @@ async function flush(){
   retry=setTimeout(flush,4500)
   return
  }finally{sending=false}
- if(desired!==latest)schedule(false)
+ if(desired!==latest)schedule(recovered)
 }
 window.addEventListener('online',flush)
 document.addEventListener('visibilitychange',()=>{if(document.hidden)void flush()})
@@ -305,6 +345,7 @@ function lastSave(){
  const path='/rest/v1/wind_saves'+(revision?'?player=eq.'+owner+'&revision=eq.'+revision:'')
  const row={revision:revision+1,state:JSON.parse(desired)}
  if(!revision)row.player=owner
+ noteSent(row.state)
  fetch(server.url+path,{method:revision?'PATCH':'POST',keepalive:true,body:JSON.stringify(row),
   headers:{'Content-Type':'application/json',apikey:server.publishableKey,Authorization:'Bearer '+cachedToken}}).catch(()=>{})
 }

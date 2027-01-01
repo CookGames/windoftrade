@@ -292,14 +292,20 @@ func load_progress() -> void:
 	var source := SAVE if FileAccess.file_exists(SAVE) else OLD_SAVE
 	if not FileAccess.file_exists(source):
 		return
+	read_file(source)
+
+func read_file(source: String) -> void:
 	var file := FileAccess.open(source,FileAccess.READ)
-	if file:
-		var data = file.get_var(false)
-		if data is Dictionary:
-			if number(data.get("format")) and data.format>FORMAT:
-				storage_warning = "Partida de una versión más reciente. Guardado detenido."
-			else:
-				restore(data)
+	if not file:
+		return
+	var data = file.get_var(false)
+	file.close()
+	if data is Dictionary and number(data.get("format")) and data.format>FORMAT:
+		storage_warning = "Partida de una versión más reciente. Guardado detenido."
+	elif not data is Dictionary or not restore(data):
+		# Antes de empezar de cero se aparta el archivo ilegible, para no escribir encima.
+		if DirAccess.copy_absolute(source,source+".copia")!=OK:
+			storage_warning = "Partida ilegible. Guardado detenido."
 
 func encode_progress() -> String:
 	var data := snapshot()
@@ -472,6 +478,9 @@ func notify_player(text: String) -> void:
 func rescue() -> void:
 	stop()
 	var lost := int(game.gold/10)
+	if checkpoint==4:
+		# Sin el pasaje de vuelta no se podría salir de la isla.
+		lost = clampi(game.gold-Trade.FARE,0,lost)
 	game.gold -= lost
 	game.pos = Trade.POINTS[checkpoint]
 	game.island = checkpoint==4
@@ -1003,7 +1012,7 @@ func voyage(delta: float) -> void:
 		refresh()
 
 func _unhandled_key_input(event: InputEvent) -> void:
-	if not event.is_pressed() or event.is_echo() or victory.visible or sailing>0:
+	if not event.is_pressed() or event.is_echo() or victory.visible or sailing>0 or must_turn:
 		return
 	match event.keycode:
 		KEY_ESCAPE: close()
