@@ -29,6 +29,7 @@ const FARE := 20
 var gold := 100
 var bag: Array[int] = [0,0,0,0,0,0,0,0]
 var rpg := preload("res://aventura.gd").new()
+var city := preload("res://ciudad.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]
 var island := false

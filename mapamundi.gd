@@ -4,6 +4,7 @@ extends Control
 
 const Trade = preload("res://comercio.gd")
 const Roads = preload("res://caminos.gd")
+const City = preload("res://ciudad.gd")
 const SEA := Color("32727b")
 const INK := Color("243d38")
 const PAPER := Color("ffedc5")
@@ -125,6 +126,10 @@ func choose(point: Vector2) -> void:
 		if visible_enemy(enemy) and point.distance_to(chart(enemy.pos))<10:
 			world.hunt.call_deferred(enemy.pos)
 			return
+	for i in City.PLOTS.size():
+		if point.distance_to(chart(City.PLOTS[i][1]))<17:
+			world.visit_plot.call_deferred(i)
+			return
 	for i in Trade.POINTS.size():
 		var d: Vector2 = point-chart(Trade.POINTS[i])
 		if d.length()<18 or (absf(d.x)<label_width(i)/2+4 and absf(d.y-label_top(i)-12)<15):
@@ -210,6 +215,22 @@ func draw_pins() -> void:
 		pins.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,0),p+Vector2(0,-7),p+Vector2(7,0)]),Color("9d5032"))
 		pins.draw_rect(Rect2(p+Vector2(-width/2,label_top(i)),Vector2(width,24)),INK)
 		pins.draw_string(font,p+Vector2(-width/2,label_top(i)+17),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,width,15,PAPER)
+	var city = world.game.city
+	for i in City.PLOTS.size():
+		var p := chart(City.PLOTS[i][1])
+		var mine: bool = city.plot==i
+		if city.founded() and not mine:
+			continue
+		# Bandera: dorada en la ciudad propia, blanca en las parcelas libres.
+		pins.draw_circle(p,11,INK)
+		pins.draw_circle(p,9,Color("ffcf5a") if mine else Color("dfe8d8"))
+		pins.draw_line(p+Vector2(-3,6),p+Vector2(-3,-6),INK,1.6)
+		pins.draw_colored_polygon(PackedVector2Array([p+Vector2(-3,-6),p+Vector2(6,-3),p+Vector2(-3,0)]),Color("b6322b") if mine else Color("3f7a68"))
+		if mine or zoom>=0.9:
+			var text: String = city.title if mine else "Parcela · Nv. %d" % City.PLOTS[i][2]
+			var width := font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+12
+			pins.draw_rect(Rect2(p+Vector2(-width/2,14),Vector2(width,20)),INK)
+			pins.draw_string(font,p+Vector2(-width/2,29),text,HORIZONTAL_ALIGNMENT_CENTER,width,13,Color("ffd584") if mine else PAPER)
 	var compass := Vector2(size.x-38,size.y-62)
 	pins.draw_circle(compass,31,Color(SEA,0.85))
 	pins.draw_arc(compass,20,0,TAU,40,PAPER,1.5,true)

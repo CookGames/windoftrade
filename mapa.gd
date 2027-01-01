@@ -2,6 +2,7 @@ extends Node3D
 const Trade = preload("res://comercio.gd")
 const Roads = preload("res://caminos.gd")
 const Town = preload("res://ciudadanos.gd")
+const Plots = preload("res://ciudad.gd")
 const WOOD := "73412b"
 const TIMBER := "aa6535"
 const ROAD := "e7b879"
@@ -10,7 +11,7 @@ const GRASS := "8eaf50"
 const ROOFS := ["b64728","56703f","8b3941","3f8fa6","4d525c","c98a2b","7b3048","335565"]
 const WALLS := ["ffdfa1",TIMBER,"f3d9c4","fff7ea","aaa59e","f6cf7c","e5c3a8","dfe8e6"]
 var batches := {}
-var surfaces := {}
+static var surfaces := {}
 const MATERIALS := [
 	["grass_ground",4.8,1.08,0.4],
 	["dirt_floor",3.9,1.32,0.44],
@@ -684,6 +685,8 @@ func clearance(p: Vector2) -> float:
 	var free := Roads.distance(p)
 	for spot in Trade.POINTS:
 		free = minf(free,p.distance_to(spot)-20)
+	for row in Plots.PLOTS:
+		free = minf(free,p.distance_to(row[1])-Plots.CLEARING+10)
 	return free
 
 # Dibuja los sectores cercanos, uno por fotograma, y retira los lejanos.

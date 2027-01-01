@@ -61,30 +61,37 @@ func _process(delta: float) -> void:
 
 func arrive() -> void:
 	for who in SPOTS.size():
-		var actor := Merchant.new()
-		actor.tint = Color(TINTS[who],0.45)
-		actor.extras = false
-		add_child(actor)
+		var actor := person(self,TITLES[who],TINTS[who],LOOKS[who])
 		var p := spot(place,who)
 		actor.position = Vector3(p.x,0.05,p.y)
-		var look := Vestidor.new()
-		look.setup(actor)
-		look.wear(LOOKS[who])
 		if who==INNKEEPER:
 			# Delantal y jarra.
 			var map = world.get_node("Mapa")
+			var fist: Node3D = actor.get_meta("mano")
 			map.prop(actor,Vector3(0,0.95,0.22),Vector3(0.42,0.62,0.05),"f4ead2")
-			map.prop(look.parts[0][0],Vector3(0,0.02,0.14),Vector3(0.16,0.2,0.16),"a8672f")
-			map.prop(look.parts[0][0],Vector3(0,0.14,0.14),Vector3(0.17,0.06,0.17),"fff7e3")
-		var tag := Label3D.new()
-		tag.text = TITLES[who]
-		tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		tag.font_size = 48
-		tag.pixel_size = 0.0075
-		tag.outline_size = 14
-		tag.modulate = Color("ffda8b")
-		tag.outline_modulate = Color("16282c")
-		tag.no_depth_test = true
-		tag.position.y = 2.75
-		actor.add_child(tag)
+			map.prop(fist,Vector3(0,0.02,0.14),Vector3(0.16,0.2,0.16),"a8672f")
+			map.prop(fist,Vector3(0,0.14,0.14),Vector3(0.17,0.06,0.17),"fff7e3")
 		people.append(actor)
+
+# Personaje vestido y con su oficio escrito encima.
+static func person(parent: Node3D, title: String, tint: String, clothes: Array) -> Node3D:
+	var actor := Merchant.new()
+	actor.tint = Color(tint,0.45)
+	actor.extras = false
+	parent.add_child(actor)
+	var look := Vestidor.new()
+	look.setup(actor)
+	look.wear(clothes)
+	actor.set_meta("mano",look.parts[0][0])
+	var tag := Label3D.new()
+	tag.text = title
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.font_size = 48
+	tag.pixel_size = 0.0075
+	tag.outline_size = 14
+	tag.modulate = Color("ffda8b")
+	tag.outline_modulate = Color("16282c")
+	tag.no_depth_test = true
+	tag.position.y = 2.75
+	actor.add_child(tag)
+	return actor

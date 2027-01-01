@@ -1,4 +1,11 @@
 [
+ {"version":"0.15.0","fecha":"2027-01-01","titulo":"Tu propia ciudad","puntos":[
+  "Cinco parcelas repartidas por el mapa: compra una, ponle nombre y funda tu ciudad.",
+  "Ocho edificios de cinco niveles, que cuestan oro y mercancías y se ven crecer.",
+  "Reparte a tus vecinos entre la granja, la serrería y la mina.",
+  "La ciudad produce también con el juego cerrado, hasta 8 horas o hasta llenar el almacén.",
+  "Con mercado propio puedes vender el almacén sin viajar.",
+  "Las parcelas más alejadas producen más, pero están rodeadas de monstruos más fuertes."]},
  {"version":"0.14.0","fecha":"2027-01-01","titulo":"Equipo y vecinos","puntos":[
   "Panel de equipo renovado: miniatura del personaje, huecos alrededor e inventario con iconos.",
   "Cuatro huecos nuevos: guantes, pantalones y dos anillos.",

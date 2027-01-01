@@ -31,6 +31,12 @@ var player_button: Button
 var health: ProgressBar
 var profile: Panel
 var npcs := preload("res://ciudadanos.gd").new()
+const City = preload("res://ciudad.gd")
+# Además de los personajes de los pueblos, el alcalde y las parcelas libres.
+enum { MAYOR = 3, LAND }
+var quarter := preload("res://barrio.gd").new()
+var town_panel := preload("res://gobierno.gd").new()
+var city_check := 0.0
 # Con quién se puede hablar ahora, o -1.
 var host := -1
 var view_size := Vector2(960,540)
@@ -160,10 +166,14 @@ func _ready() -> void:
 	hint.add_theme_constant_override("outline_size",5)
 	add_child(npcs)
 	npcs.setup(self)
+	add_child(quarter)
+	hud.add_child(town_panel)
+	town_panel.setup(self)
 	add_child(combat)
 	combat.setup(self)
 	if autosave:
 		load_progress()
+	settle()
 	build_rpg()
 	build_map()
 	build_market()
@@ -217,13 +227,20 @@ func prepare_grid() -> void:
 	for spot in Trade.POINTS:
 		grid.fill_weight_scale_region(Rect2i(Rect2(spot,Vector2.ZERO).grow(16)),1.0)
 
+# Coloca la ciudad del jugador y hace preferibles sus calles.
+func settle() -> void:
+	quarter.setup(self)
+	if game.city.founded():
+		grid.fill_weight_scale_region(Rect2i(Rect2(game.city.center(),Vector2.ZERO).grow(16)),1.0)
+
 const SAVE := "user://windoftrade.save"
 const OLD_SAVE := "user://valle-06.save"
 const TRADE_FIELDS := ["gold","bag","pos","island","delivered","milestone"]
 const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot","kills","earned"]
 # Formato 4: pueblos recolocados. Las posiciones anteriores ya no sirven.
 # Formato 5: nueve huecos de equipo.
-const FORMAT := 5
+# Formato 6: ciudad propia.
+const FORMAT := 6
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -235,6 +252,7 @@ func snapshot() -> Dictionary:
 		data.chests.append(chest.visible)
 	for enemy in combat.camps:
 		data.camps.append(enemy.sleep)
+	data.city = game.city.data()
 	return data.duplicate(true)
 
 func save_progress() -> void:
@@ -292,7 +310,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -376,6 +394,10 @@ func restore(source: Dictionary) -> bool:
 	for i in 5:
 		if data.tavern[i]>hero_data.TAVERN_COST[i].size():
 			return false
+	var city := City.new()
+	if not city.restore(data.get("city",{})):
+		return false
+	game.city = city
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
 	for field in HERO_FIELDS:
@@ -396,6 +418,8 @@ func restore(source: Dictionary) -> bool:
 	for i in 0 if moved else mini(data.camps.size(),combat.camps.size()):
 		combat.camps[i].sleep = data.camps[i]
 	combat.dress()
+	if quarter.world:
+		settle()
 	return true
 
 func build_rpg() -> void:
@@ -464,6 +488,7 @@ func open_profile(tab := 0) -> void:
 	stop()
 	route_map.hide()
 	market.hide()
+	town_panel.hide()
 	profile.tab = tab
 	profile.page = 0
 	profile.visible = not profile.visible
@@ -533,6 +558,7 @@ func resize() -> void:
 		node.position.x = 13+inset
 	toggle.position.x = size.x-128-inset
 	update_button.position = Vector2(toggle.position.x-28,65)
+	town_panel.update()
 	action.size = Vector2(203,56) if portrait else Vector2(236,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(367,99)
 	attack_button.position = size-Vector2(119,123)
@@ -586,7 +612,7 @@ func camera() -> void:
 	hero.rig.get_node("Silueta").visible = behind
 
 func paused() -> bool:
-	return market.visible or victory.visible or route_map.visible or profile.visible or sailing>0 or must_turn
+	return market.visible or victory.visible or route_map.visible or profile.visible or town_panel.visible or sailing>0 or must_turn
 
 func stop() -> void:
 	combat.cancel()
@@ -612,6 +638,7 @@ func show_map() -> void:
 	stop()
 	profile.hide()
 	market.hide()
+	town_panel.hide()
 	route_map.visible = not route_map.visible
 	refresh()
 
@@ -620,10 +647,21 @@ func travel(i: int) -> void:
 	if (i==4)!=game.island:
 		i = 4 if game.island else 3
 	# El viaje termina junto al comerciante.
-	if game.town()==i and npcs.near(game.pos)==npcs.MERCHANT:
+	if game.town()==i and nearby()==npcs.MERCHANT:
 		open_market()
 	else:
 		go(npcs.spot(i,npcs.MERCHANT)+npcs.FRONT)
+
+# Camina hasta el alcalde de la ciudad propia o hasta el cartel de una parcela.
+func visit_plot(i: int) -> void:
+	close()
+	var front: Vector2 = quarter.MAYOR+npcs.FRONT if game.city.plot==i else Vector2(0,1)
+	if game.island:
+		notify_player("Cruza en barco desde el puerto")
+	elif nearby()>=MAYOR and City.plot_at(game.pos)==i:
+		talk()
+	else:
+		go(City.PLOTS[i][1]+front)
 
 func hunt(target: Vector2) -> void:
 	close()
@@ -642,29 +680,59 @@ func go(target: Vector2) -> void:
 		marker.position = Vector3(target.x,0.12,target.y)
 		marker.show()
 
+# Con quién o con qué se puede interactuar ahora, o -1.
+func nearby() -> int:
+	var who: int = npcs.near(game.pos)
+	if who>=0:
+		return who
+	if game.city.founded():
+		return MAYOR if game.pos.distance_to(game.city.center()+quarter.MAYOR)<npcs.NEAR else -1
+	return LAND if City.plot_at(game.pos,4.5)>=0 else -1
+
 func talk() -> void:
 	if paused():
 		return
-	match npcs.near(game.pos):
+	match nearby():
 		npcs.MERCHANT: open_market()
 		npcs.INNKEEPER: open_profile(3)
 		npcs.SHOPKEEPER: open_profile(2)
+		MAYOR: open_city()
+		LAND: open_city()
+
+func open_city() -> void:
+	stop()
+	if game.city.founded():
+		town_panel.tab = town_panel.BUILD
+		town_panel.show()
+	else:
+		town_panel.show_plot(City.plot_at(game.pos))
+	refresh()
 
 # Tocar a un personaje abre su menú o acerca al jugador.
 func approach(screen: Vector2) -> bool:
 	var place := game.town()
 	if place<0:
-		return false
+		return approach_plot(screen)
 	for who in npcs.SPOTS.size():
 		var p: Vector2 = npcs.spot(place,who)
 		var on_screen := cam.unproject_position(Vector3(p.x,1.1,p.y))
 		if on_screen.distance_to(screen)<46:
-			if npcs.near(game.pos)==who:
+			if nearby()==who:
 				talk()
 			else:
 				go(p+npcs.FRONT)
 			return true
 	return false
+
+func approach_plot(screen: Vector2) -> bool:
+	var which: int = City.plot_at(game.pos)
+	if which<0 or (game.city.founded() and game.city.plot!=which):
+		return false
+	var p: Vector2 = City.PLOTS[which][1]+(quarter.MAYOR if game.city.founded() else Vector2(0,-1))
+	if cam.unproject_position(Vector3(p.x,1.1,p.y)).distance_to(screen)>=46:
+		return false
+	visit_plot(which)
+	return true
 
 func open_market() -> void:
 	if game.town()>=0 and not paused():
@@ -784,7 +852,7 @@ func build_market() -> void:
 
 func refresh() -> void:
 	dirty = true
-	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible
+	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
 	money.text = "%d oro" % game.gold
@@ -793,6 +861,7 @@ func refresh() -> void:
 	if victory.visible:
 		profile.hide()
 		market.hide()
+		town_panel.hide()
 		stop()
 	last_town = game.town()
 	if last_town>=0:
@@ -803,10 +872,12 @@ func refresh() -> void:
 	update_player()
 	if profile.visible:
 		profile.update()
-	host = npcs.near(game.pos)
+	if town_panel.visible:
+		town_panel.update()
+	host = nearby()
 	action.visible = not paused() and host>=0
 	if host>=0:
-		action.text = npcs.CALLS[host]
+		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else npcs.CALLS[host]
 	region.visible = not paused()
 	show_region()
 	toggle.visible = not paused()
@@ -876,8 +947,9 @@ func open_news() -> void:
 func show_region() -> void:
 	var place := game.town()
 	var danger: bool = place<0 and combat.wilderness(game.pos)
-	region.text = Trade.TOWNS[place] if place>=0 else "Peligro · Nivel %d" % combat.tier(game.pos) if danger else "Camino seguro"
-	region.add_theme_color_override("font_color",PAPER if place>=0 else DANGER if danger else SAFE)
+	var home: bool = game.city.holds(game.pos)
+	region.text = Trade.TOWNS[place] if place>=0 else game.city.title if home else "Peligro · Nivel %d" % combat.tier(game.pos) if danger else "Camino seguro"
+	region.add_theme_color_override("font_color",PAPER if place>=0 or home else DANGER if danger else SAFE)
 	if danger and not in_danger and warning_wait<=0 and not paused():
 		warning_wait = 30
 		notify_player("Has salido del camino. ¡Cuidado con los monstruos!")
@@ -889,6 +961,7 @@ func restart() -> void:
 	game.obstacles = previous
 	$Mapa.model = game
 	checkpoint = 0
+	settle()
 	combat.reset()
 	message.text = ""
 	urgent = true
@@ -901,6 +974,7 @@ func restart() -> void:
 func close() -> void:
 	profile.hide()
 	market.hide()
+	town_panel.hide()
 	route_map.hide()
 	refresh()
 
@@ -940,7 +1014,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			if not paused(): combat.attack()
 		KEY_E:
-			if market.visible: close()
+			if market.visible or town_panel.visible: close()
 			else: talk()
 
 func _physics_process(delta: float) -> void:
@@ -949,6 +1023,12 @@ func _physics_process(delta: float) -> void:
 		if dirty and (urgent or save_interval>=2.0):
 			save_progress()
 	check_page(delta)
+	city_check += delta
+	if city_check>=5:
+		city_check = 0
+		game.city.advance(Time.get_unix_time_from_system())
+		if town_panel.visible and town_panel.tab==town_panel.MANAGE:
+			town_panel.update()
 	if must_turn:
 		return
 	if sailing>0:
@@ -999,7 +1079,7 @@ func _physics_process(delta: float) -> void:
 			urgent = true
 			refresh()
 			notify_player("Alijo encontrado   +25 de oro")
-	if game.town()!=last_town or npcs.near(game.pos)!=host:
+	if game.town()!=last_town or nearby()!=host:
 		if game.town()>=0 and last_town<0 and game.rpg.level<4:
 			notify_player("Acércate al comerciante, al tabernero o al tendero")
 		refresh()

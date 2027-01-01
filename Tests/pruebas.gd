@@ -20,19 +20,22 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio" o "-- aventura", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura" o "-- ciudad", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
-	if not "aventura" in part:
+	var all := part.is_empty()
+	if all or "comercio" in part:
 		economy()
 	var world = load("res://valle.tscn").instantiate()
 	world.autosave = false
 	root.add_child(world)
 	await process_frame
-	if not "aventura" in part:
+	if all or "comercio" in part:
 		await valley(world)
-	if not "comercio" in part:
+	if all or "aventura" in part:
 		await adventure(world)
+	if all or "ciudad" in part:
+		await own_city(world)
 	print("Pruebas completadas. Fallos: ",failures)
 	quit(1 if failures else 0)
 
@@ -365,7 +368,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":6}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":7}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -642,6 +645,146 @@ func migration(w) -> void:
 		var broken: Dictionary = JSON.parse_string(w.encode_progress())
 		broken[change[0]] = change[1]
 		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar dato dañado: "+change[0])
+
+# Fundar, construir, producir y guardar una ciudad propia.
+func own_city(w) -> void:
+	w.restart()
+	var City = w.City
+	var now: float = floorf(Time.get_unix_time_from_system())
+	for i in City.PLOTS.size():
+		var p: Vector2 = City.PLOTS[i][1]
+		check(Trade.inland(p)>City.CLEARING and w.combat.road_distance(p)>City.CLEARING and w.combat.town_distance(p)>50,"Sitio de "+City.PLOTS[i][0])
+		check(w.combat.camps.all(func(c): return c.base.distance_to(p)>City.CLEARING),"Parcela sin guaridas")
+		check(w.combat.wilderness(p),"La parcela libre no es segura")
+		check(not w.grid.get_point_path(w.game.cell(Trade.POINTS[0]),w.game.cell(p+Vector2(0,1))).is_empty(),"Camino a "+City.PLOTS[i][0])
+	w.game.pos = City.PLOTS[0][1]+Vector2(0,1)
+	w.refresh()
+	check(w.action.visible and w.action.text=="Ver parcela","Cartel de la parcela")
+	w.action.pressed.emit()
+	check(w.town_panel.visible and w.town_panel.main.disabled,"Nivel y oro para fundar")
+	w.game.milestone = true
+	w.game.rpg.level = 3
+	w.game.gold = 700
+	w.refresh()
+	check(not w.town_panel.main.disabled,"Se puede fundar")
+	fits(w,w.town_panel)
+	await capture("parcela")
+	w.town_panel.field.text = "  Villa <Ñandú>  "
+	w.town_panel.main.pressed.emit()
+	var c = w.game.city
+	check(c.founded() and c.title=="Villa Ñandú" and w.game.gold==100 and c.levels[0]==1 and c.people()==2,"Fundar")
+	check(w.town_panel.tab==w.town_panel.BUILD and not w.combat.wilderness(c.center()),"Ciudad segura")
+	check(not c.can_found(w.game,1),"Una sola ciudad")
+	w.close()
+	check(w.region.text=="Villa Ñandú" and w.nearby()<0,"Nombre en pantalla")
+	w.visit_plot(0)
+	for i in 400:
+		w._physics_process(1.0/60)
+	check(w.nearby()==w.MAYOR and w.action.text.contains("alcalde"),"Llegar al alcalde")
+	w.action.pressed.emit()
+	check(w.town_panel.visible,"El alcalde abre la ciudad")
+	# Construcción: oro, mercancías de la mochila y del almacén y límite del ayuntamiento.
+	check(not c.construct(w.game,City.FARM),"Faltan materiales")
+	w.game.gold = 180
+	w.game.bag[1] = 3
+	w.game.bag[4] = 2
+	c.store[1] = 1.0
+	w.refresh()
+	w.town_panel.cards[City.FARM].act.pressed.emit()
+	check(c.levels[City.FARM]==1 and w.game.gold==0 and w.game.cargo()==0 and c.stored()==0,"Construir granja")
+	w.game.gold = 5000
+	w.game.bag[1] = 20
+	w.game.bag[4] = 20
+	check(c.obstacle(w.game,City.FARM).contains("ayuntamiento") and not c.construct(w.game,City.FARM),"Límite del ayuntamiento")
+	w.game.bag.fill(0)
+	# Producción.
+	w.town_panel.open(w.town_panel.MANAGE)
+	for i in 3:
+		w.town_panel.crews[0].more.pressed.emit()
+	check(c.workers==[2,0,0] and c.idle()==0 and w.town_panel.crews[0].more.disabled,"Repartir vecinos")
+	c.stamp = now
+	c.advance(now+3600)
+	check(absf(c.store[0]-4)<0.01,"Producción por hora")
+	c.advance(now+3600*100)
+	check(absf(c.store[0]-36)<0.01,"Tope de ocho horas")
+	c.advance(now)
+	check(absf(c.store[0]-36)<0.01,"Reloj atrasado")
+	c.store[1] = 23.0
+	c.advance(now+3600)
+	check(c.stored()<=60.001 and absf(c.store[0]-37)<0.01,"Almacén lleno")
+	check(c.withdraw(w.game,0)==12 and w.game.cargo()==12 and c.units(0)==25,"Cargar la mochila")
+	check(c.deposit(w.game)==12 and w.game.cargo()==0,"Guardar la mochila")
+	check(c.sell(w.game)==0,"Sin mercado no se vende")
+	# Ciudad completa.
+	for level in range(1,6):
+		for i in 8:
+			if i==City.HALL and level==1 or i==City.FARM and level==1:
+				continue
+			w.game.gold = 9999
+			w.game.bag.fill(50)
+			check(c.construct(w.game,i),"Construir %s %d" % [City.BUILDINGS[i],level])
+			if level==2 and i==City.WALL:
+				w.quarter.rebuild()
+				check_streets(w)
+	w.quarter.rebuild()
+	check_streets(w)
+	check(c.people()==17 and c.room()==300 and c.gold_cost(0)<0 and not c.construct(w.game,0),"Nivel máximo")
+	w.game.bag.fill(0)
+	for i in 3:
+		while c.assign(i,1):
+			pass
+	check(c.idle()==0,"Todos trabajan")
+	w.game.gold = 10
+	var payment: int = c.price(w.game)
+	w.refresh()
+	fits(w,w.town_panel)
+	await capture("gestion")
+	w.town_panel.open(w.town_panel.BUILD)
+	await capture("edificios")
+	w.town_panel.open(w.town_panel.MANAGE)
+	w.town_panel.sell.pressed.emit()
+	check(payment>0 and w.game.gold==10+payment and c.stored()<1,"Vender el almacén")
+	w.close()
+	w.zoom = 20
+	w.refresh()
+	for i in 20:
+		w.quarter._process(0.1)
+	await capture("ciudad")
+	w.zoom = 11.5
+	# Guardado, datos dañados y partida anterior sin ciudad.
+	var wire: String = w.encode_progress()
+	check(wire.length()<30000,"Tamaño del guardado")
+	w.restart()
+	check(not w.game.city.founded() and w.combat.wilderness(City.PLOTS[0][1]) and w.game.clear(City.PLOTS[0][1]+Vector2(0,-10)),"Partida nueva sin ciudad")
+	check(w.decode_progress(wire) and w.game.city.levels.all(func(v): return v==5) and is_equal_approx(w.game.city.stored(),JSON.parse_string(wire).city.store.reduce(func(x,y): return x+y)) and w.game.city.title=="Villa Ñandú","Recuperar la ciudad")
+	check(not w.game.clear(City.PLOTS[0][1]+Vector2(0,-10)),"Edificios de la ciudad cargada")
+	for change in [["plot",9],["title",""],["levels",[1,2,0,0,0,0,0,0]],["workers",[50,0,0]],["store",[999,0,0,0,0,0,0,0]],["stamp",-1]]:
+		var broken: Dictionary = JSON.parse_string(wire)
+		broken.city[change[0]] = change[1]
+		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar ciudad dañada: "+change[0])
+	var old: Dictionary = JSON.parse_string(wire)
+	old.format = 5
+	old.erase("city")
+	check(w.decode_progress(JSON.stringify(old)) and not w.game.city.founded(),"Partida 0.14 sin ciudad")
+	w.restart()
+
+func check_streets(w) -> void:
+	var middle: Vector2 = w.game.city.center()
+	for street in w.quarter.STREETS:
+		for step in 41:
+			var p: Vector2 = middle+street[0].lerp(street[1],step/40.0)
+			check(w.game.clear(p),"Calle libre en %s" % (p-middle))
+	check(w.game.clear(middle+w.quarter.MAYOR+w.npcs.FRONT),"Sitio junto al alcalde")
+	check(not w.grid.get_point_path(w.game.cell(Trade.POINTS[0]),w.game.cell(middle)).is_empty(),"Entrar en la ciudad")
+
+func fits(w, node: Control) -> void:
+	for touch in [true,false]:
+		w.touch_screen = touch
+		w.resize()
+		for part in node.get_children():
+			if part.visible:
+				check(Rect2(Vector2.ZERO,node.size).grow(0.5).encloses(Rect2(part.position,part.size)),"Cabe en el panel: %s %s" % [part.get_class(),Rect2(part.position,part.size)])
+		check(Rect2(Vector2.ZERO,w.view_size).grow(0.5).encloses(Rect2(node.position,node.size)),"Panel de ciudad en pantalla")
 
 func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless":

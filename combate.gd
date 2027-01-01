@@ -6,6 +6,7 @@ const REACH := 2.85
 const INTERVAL := 0.53
 const Roads = preload("res://caminos.gd")
 const Gear = preload("res://equipo.gd")
+const Plots = preload("res://ciudad.gd")
 const Outfit = preload("res://atuendo.gd")
 # Todos reaparecen a los 2 minutos de juego.
 const RESPAWN := 120.0
@@ -134,7 +135,7 @@ func lairs() -> void:
 			var p := Vector2(x,z)
 			if Trade.inland(p)>12:
 				var d := minf(road_distance(p),town_distance(p))
-				if d>40:
+				if d>40 and Plots.plot_at(p,42)<0:
 					spots.append([d,p])
 	spots.sort_custom(func(a,b): return a[0]>b[0])
 	var used := []
@@ -181,7 +182,7 @@ func town_distance(p: Vector2) -> float:
 func spawn(point: Vector2, kind: int, rank: int) -> void:
 	for step in 24:
 		var p := point+Vector2.RIGHT.rotated(step*2.4)*floorf((step+3)/4.0)
-		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or (Trade.inland(p)<2 and p.distance_to(Trade.POINTS[4])>=Trade.ISLE-1):
+		if world.game.obstacles.has(world.game.cell(p)) or not wilderness(p) or Plots.plot_at(p,Plots.CLEARING+2)>=0 or (Trade.inland(p)<2 and p.distance_to(Trade.POINTS[4])>=Trade.ISLE-1):
 			continue
 		var life := int(TYPES[kind].life*(1+0.4*(rank-1)))
 		camps.append({"base":p,"pos":p,"kind":kind,"rank":rank,"hp":life,"max":life,
@@ -192,6 +193,8 @@ func wilderness(p: Vector2) -> bool:
 	for spot in Trade.POINTS:
 		if p.distance_squared_to(spot)<REFUGE*REFUGE:
 			return false
+	if world.game.city.holds(p,world.game.city.refuge()):
+		return false
 	return road_distance(p)>=3.7
 
 # Tras una derrota, los perseguidores vuelven a su guarida.
@@ -494,7 +497,7 @@ func tick(delta: float) -> void:
 	collect(delta)
 	var game = world.game
 	var stats = game.rpg
-	if game.town()>=0 and not hunted and stats.hp<stats.max_hp():
+	if (game.town()>=0 or game.city.holds(game.pos)) and not hunted and stats.hp<stats.max_hp():
 		heal += delta
 		if heal>=0.5:
 			stats.hp = mini(stats.hp+5,stats.max_hp())
