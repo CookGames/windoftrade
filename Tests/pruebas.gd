@@ -817,6 +817,69 @@ func own_city(w) -> void:
 	old.erase("city")
 	check(w.decode_progress(JSON.stringify(old)) and not w.game.city.founded(),"Partida 0.14 sin ciudad")
 	w.restart()
+	await city_fixes(w)
+
+# Fallos corregidos en la 0.17.1.
+func city_fixes(w) -> void:
+	var City = w.City
+	var plot: Vector2 = City.PLOTS[0][1]
+	# Cargar una partida guardada donde ahora hay un cartel.
+	check(not w.game.clear(plot+Vector2(0,-1)),"El cartel ocupa sitio")
+	w.game.pos = plot+Vector2(0,-1)
+	var wire: String = w.encode_progress()
+	w.restart()
+	# Como al arrancar: la posición se lee antes de colocar los carteles.
+	for spot in w.quarter.own:
+		w.game.obstacles.erase(spot)
+	check(w.decode_progress(wire),"Cargar sobre un cartel")
+	check(w.game.clear(w.game.pos) and w.game.pos.distance_to(plot)<4,"Salir de un cartel")
+	# Fundar justo donde se pone el alcalde.
+	w.game.rpg.level = 3
+	w.game.gold = 700
+	w.game.pos = plot+w.quarter.MAYOR
+	check(w.game.clear(w.game.pos),"Detrás del cartel se puede estar")
+	check(w.game.city.found(w.game,0,"Prueba",Time.get_unix_time_from_system()),"Fundar detrás del cartel")
+	w.settle()
+	check(w.game.clear(w.game.pos),"No quedar atrapado al fundar")
+	var from: Vector2 = w.game.pos
+	for way in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+		for i in 20:
+			w.game.walk(way,0.05)
+	check(from!=w.game.pos or w.game.clear(from+Vector2(0,1)),"Andar tras fundar")
+	# Una chimenea por casa, sin copias al reconstruir.
+	w.game.city.levels[City.HOUSES] = 3
+	for i in 3:
+		w.quarter.rebuild()
+	check(w.quarter.vents.size()==3 and w.ambience.extra_vents.size()==3,"Una chimenea por casa")
+	# El mapa ignora las parcelas que ya no dibuja.
+	w.show_map()
+	var chart = w.find_children("*","Control",true,false).filter(func(n): return n.has_method("choose") and n.has_method("chart"))[0]
+	w.path.clear()
+	w.game.pos = plot+w.quarter.MAYOR+w.npcs.FRONT
+	var hidden: Vector2 = City.PLOTS[3][1]
+	chart.focus(hidden)
+	chart.choose(chart.chart(hidden)+Vector2(12,0))
+	await process_frame
+	await process_frame
+	check(w.path.is_empty() or w.path[-1].distance_to(hidden+Vector2(0,1))>1.0,"Parcela oculta en el mapa")
+	w.stop()
+	w.close()
+	# La muralla vacía las guaridas que quedan dentro.
+	var camp: Dictionary = w.combat.camps[0]
+	var base: Vector2 = camp.base
+	camp.base = plot+Vector2(0,32)
+	camp.pos = camp.base
+	camp.sleep = 0.0
+	w.game.pos = plot+Vector2(0,20)
+	w.combat.tick(0.016)
+	check(camp.sleep<=0 and camp.node!=null,"Guarida fuera de la zona segura")
+	w.game.city.levels[City.WALL] = 3
+	w.combat.tick(0.016)
+	check(camp.sleep>0 and camp.node==null,"Guarida dentro de la muralla")
+	camp.base = base
+	camp.pos = base
+	w.restart()
+	check(w.quarter.vents.is_empty(),"Sin humo en la parcela vacía")
 
 func check_streets(w) -> void:
 	var middle: Vector2 = w.game.city.center()

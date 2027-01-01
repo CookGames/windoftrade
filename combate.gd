@@ -365,7 +365,18 @@ func tick(delta: float) -> void:
 			heal = 0
 	var safe := not wilderness(game.pos)
 	hunted = false
+	# La muralla agranda la zona segura: las guaridas que quedan dentro se vacían.
+	var city = game.city
+	var guarded: float = pow(city.refuge(),2) if city.founded() else -1.0
+	var heart: Vector2 = city.center() if city.founded() else Vector2.ZERO
 	for e in camps:
+		if e.base.distance_squared_to(heart)<=guarded:
+			e.sleep = maxf(e.sleep,4.0)
+			e.angry = 0.0
+			if e.node:
+				e.node.queue_free()
+				e.node = null
+				e.label = null
 		if e.sleep>0:
 			e.sleep -= delta
 			if e.sleep<=0:

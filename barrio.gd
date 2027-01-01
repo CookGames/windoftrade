@@ -38,6 +38,8 @@ func rebuild() -> void:
 		node.queue_free()
 	blades.clear()
 	lamps.clear()
+	vents.clear()
+	flames.clear()
 	folk.clear()
 	mayor = null
 	tag = null
@@ -51,10 +53,28 @@ func rebuild() -> void:
 	for spot in own:
 		if world.grid.is_in_boundsv(spot):
 			world.grid.set_point_solid(spot)
+	free_player()
 	if world.ambience.world:
 		world.ambience.extra = lamps.filter(func(l): return l[1]>0)
 		world.ambience.extra_vents = vents.duplicate()
 		world.ambience.cell = Vector2i(1<<20,0)
+
+# Una obra o un cartel nuevos pueden caer sobre el jugador: pasa al hueco más cercano.
+func free_player() -> void:
+	if model.clear(model.pos) or not model.on_land(model.pos):
+		return
+	var middle: Vector2i = model.cell(model.pos)
+	for radius in range(1,12):
+		var best := Vector2.INF
+		for x in range(-radius,radius+1):
+			for z in range(-radius,radius+1):
+				var spot := Vector2(middle+Vector2i(x,z))
+				if maxi(absi(x),absi(z))==radius and model.clear(spot) and spot.distance_squared_to(model.pos)<best.distance_squared_to(model.pos):
+					best = spot
+		if best!=Vector2.INF:
+			model.pos = best
+			world.path.clear()
+			return
 
 func lot(i: int) -> void:
 	var origin: Vector2 = City.PLOTS[i][1]

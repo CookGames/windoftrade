@@ -127,6 +127,9 @@ func choose(point: Vector2) -> void:
 			world.hunt.call_deferred(enemy.pos)
 			return
 	for i in City.PLOTS.size():
+		# Con ciudad propia, las demás parcelas no se dibujan.
+		if world.game.city.founded() and world.game.city.plot!=i:
+			continue
 		if point.distance_to(chart(City.PLOTS[i][1]))<17:
 			world.visit_plot.call_deferred(i)
 			return
