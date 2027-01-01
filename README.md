@@ -1,26 +1,25 @@
 # Wind of Trade
 
-Prototipo 0.1 de comercio terrestre en Unity 6. Recorre el valle a pie, compra mercancías y alcanza 500 de oro. El barco de Puerto Sol conecta el continente con Isla Sal. Puedes ganar sin embarcar.
+Prototipo 0.2.0 de comercio terrestre y marítimo realizado en Godot 4.7.2 con GDScript y Forward+. Recorre el valle a pie y alcanza 500 de oro. Puedes ganar sin embarcar.
 
-![Mapa del valle y personaje generados en C#](Docs/valle.png)
+![El valle en Godot](Docs/valle.png)
+
+## Inicio
+
+Importa `project.godot` en Godot 4.7.2 y pulsa F5. La escena principal es `valle.tscn`.
+
+En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inicio gráfico por hardware falla. En Windows, **Jugar-ForwardPlus.cmd** ejecuta Forward+ mediante SwiftShader de Edge. Usa la CPU y puede ir más lento. Busca Godot en Descargas o como godot.exe en el PATH. El ajuste solo afecta a ese proceso. Para abrir el editor así, ejecuta `Jugar-ForwardPlus.cmd --editor`.
 
 ## Cómo jugar
 
-1. Añade la carpeta del proyecto en Unity Hub. La versión de referencia es Unity 6000.0.23f1.
-2. Abre `Assets/Valle.unity` y pulsa Play. El mapa y la cámara se crean al iniciar la escena. El proyecto usa la entrada clásica de Unity (Input Manager).
-3. Camina con **WASD** o las **flechas**. Pulsa **E** junto a las casas y usa el ratón para comprar o vender. Cierra el mercado con **Esc**.
-4. Prueba a comprar trigo en Trigales, venderlo en Pinar y volver con madera. La mochila admite 12 unidades.
-5. Cada pasaje cuesta 10 de oro. Para viajar a la isla necesitas al menos 20 y allí se reservan 10 para regresar.
+- Camina con **WASD** o las **flechas**. Pulsa **E** junto a las casas y usa el ratón para comprar o vender. Cierra el mercado con **Esc**.
+- Compra trigo en Trigales, véndelo en Pinar y vuelve con madera. La mochila admite 12 unidades.
+- Viaja entre Puerto Sol e Isla Sal por 10 de oro por trayecto. Se reservan 10 para el regreso.
 
-Los precios son fijos y la partida se reinicia al salir de Play. Los árboles y edificios son decorativos. La costa delimita el movimiento.
+![Compraventa en Trigales](Docs/mercado.png)
 
-## Prueba de la lógica en Windows
+Los precios son fijos. Los árboles y edificios son decorativos. La costa delimita el movimiento. La partida se reinicia al salir.
 
-Desde PowerShell en la raíz del proyecto, con .NET Framework instalado, ejecuta
+## Pruebas
 
-```powershell
-& C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe /nologo /out:Smoke.exe Assets\Atlas.cs Assets\Trade.cs Tests\Smoke.cs
-.\Smoke.exe
-```
-
-La prueba recorre las rutas, valida la economía y genera `preview.png` sin interfaz. La escena y los controles requieren una comprobación en el editor de Unity.
+Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el comercio, la victoria, el reinicio y la interfaz. En modo gráfico también verifica Forward+ y actualiza las dos capturas de Docs.
