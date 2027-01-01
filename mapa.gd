@@ -11,25 +11,43 @@ const GRASS := "8eaf50"
 const ROOFS := ["b64728","56703f","8b3941","3f8fa6","4d525c","c98a2b","7b3048","335565"]
 const WALLS := ["ffdfa1",TIMBER,"f3d9c4","fff7ea","aaa59e","f6cf7c","e5c3a8","dfe8e6"]
 var batches := {}
+# Faroles y fuegos para el resplandor: [posición, tamaño del halo].
+var lamps := []
 static var surfaces := {}
+# Textura, metros que cubre, detalle, color medio, relieve y factor de rugosidad.
 const MATERIALS := [
-	["grass_ground",4.8,1.08,0.4],
-	["dirt_floor",3.9,1.32,0.44],
-	["clay_roof_tiles",3.0,1.72,0.19],
-	["oak_wood_planks",2.5,1.6,0.51],
-	["white_plaster_02",2.5,1.75,0.53]
+	["grass_ground",4.8,0.8,Color(0.4,0.42,0.28),0.8,0.95],
+	["dirt_floor",3.9,0.75,Color(0.76,0.68,0.58),0.9,0.95],
+	["clay_roof_tiles",3.0,0.55,Color(0.36,0.2,0.14),0.9,0.72],
+	["brown_planks_05",2.2,0.8,Color(0.6,0.58,0.53),1.0,0.72],
+	["white_plaster_02",2.5,0.9,Color(0.54,0.52,0.48),0.8,0.95],
+	["castle_wall_slates",2.6,0.7,Color(0.54,0.49,0.4),0.9,1.15],
+	["cobblestone_floor_04",3.4,0.62,Color(0.54,0.49,0.38),0.9,0.85],
+	["rock_face",7.0,1.5,Color(0.38,0.27,0.19),2.2,1.0]
 ]
+# Colores de las piezas de piedra, de las rocas y de las que dan luz.
+const STONES := ["908073","aaa59e","b6b0a6","94908a","bdab90","c9bda4","d3c3a6","b6a387","c4b295","a8967b","7b6f6a","a87558","73504a","54494a","b8ad9b","9a9082","6b5f5c"]
+const ROCKS := ["858678","6d7077","7b7e84","85888e","4a4447","8a5a44"]
+const SHINING := {"ffd479":2.2,"ffba49":1.25,"ff8a2b":2.6}
+const COBBLE := "c6a67c"
+const EMITTER := 9
 
 func finish(id: int) -> ShaderMaterial:
 	if not surfaces.has(id):
-		var data: Array = MATERIALS[id-1]
 		var mat := ShaderMaterial.new()
+		if id==EMITTER:
+			mat.shader = preload("res://pbr/luz.gdshader")
+			surfaces[id] = mat
+			return mat
+		var data: Array = MATERIALS[id-1]
 		mat.shader = preload("res://pbr/surface.gdshader")
 		for layer in [["diffuse","Diffuse"],["relief","nor_gl"],["rough","Rough"]]:
 			mat.set_shader_parameter(layer[0],load("res://pbr/%s_%s.webp" % [data[0],layer[1]]))
 		mat.set_shader_parameter("span",data[1])
 		mat.set_shader_parameter("strength",data[2])
-		mat.set_shader_parameter("midpoint",data[3])
+		mat.set_shader_parameter("average",Vector3(data[3].r,data[3].g,data[3].b))
+		mat.set_shader_parameter("depth",data[4])
+		mat.set_shader_parameter("polish",data[5])
 		mat.set_shader_parameter("roofing",id==3)
 		surfaces[id] = mat
 	return surfaces[id]
@@ -55,6 +73,13 @@ func put(kind: int, p: Vector3, size: Vector3, color: String, rot := Vector3.ZER
 		layer = 4
 	elif color in WALLS or color in ["edc488","e8d2a3"]:
 		layer = 5
+	elif color in STONES and kind!=3:
+		layer = 6
+	elif color in ROCKS and kind==3:
+		layer = 8
+	elif SHINING.has(color):
+		layer = EMITTER
+		lamps.append([p,2.6 if color=="ffd479" else 0.0])
 	var key := Vector3i(floori(p.x/24),kind+layer*4,floori(p.z/24))
 	if not batches.has(key):
 		batches[key] = []
@@ -152,7 +177,7 @@ func plaza(center: Vector2, radius: float, y: float) -> void:
 	for i in 40:
 		var angle := TAU*i/40
 		ring.append(center+Vector2.from_angle(angle)*(radius+0.7*sin(angle*5+center.x)+0.4*sin(angle*9)))
-	surface(ring,Geometry2D.triangulate_polygon(ring),y,ROAD,2)
+	surface(ring,Geometry2D.triangulate_polygon(ring),y,COBBLE,7)
 
 func block(p: Vector3, w: float,d: float) -> void:
 	for x in range(ceili(p.x-w/2),floori(p.x+w/2)+1):
@@ -296,6 +321,9 @@ func chimney(p: Vector3, h: float) -> void:
 func glow(p: Vector3, size: Vector3) -> void:
 	var fire := prop(self,p,size,"ff8a2b")
 	fire.material_override.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	fire.material_override.albedo_color = Color("ff8a2b")*1.4
+	fire.material_override.albedo_color.a = 1
+	lamps.append([p+Vector3(0,0.2,0.4),2.5+size.length()])
 
 func crate(p: Vector3, size := 0.95) -> void:
 	box(p+Vector3.UP*size/2,Vector3.ONE*size,TIMBER)
@@ -612,7 +640,14 @@ func build(state) -> void:
 	model = state
 	rng.seed = 123456
 	var middle := Trade.LAND.get_center()
-	box(Vector3(middle.x,-1.23,middle.y),Vector3(1700,1.6,1700),"328da5")
+	var sea := MeshInstance3D.new()
+	sea.mesh = PlaneMesh.new()
+	sea.mesh.size = Vector2(1700,1700)
+	sea.position = Vector3(middle.x,-0.43,middle.y)
+	sea.material_override = ShaderMaterial.new()
+	sea.material_override.shader = preload("res://pbr/agua.gdshader")
+	sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sea)
 	var sand: PackedVector2Array = Trade.coast(2.6)
 	surface(sand,Geometry2D.triangulate_polygon(sand),-0.1,"f4cb85",0)
 	var land: PackedVector2Array = Trade.coast(0.4)
@@ -722,7 +757,7 @@ func grow(key: Vector2i) -> void:
 		if Trade.inland(spot)<1 or clearance(spot)<1.8:
 			continue
 		var p := Vector3(spot.x,0,spot.y)
-		oval(p,1.18,0.027,0.87,"98b74d" if i%2 else "82a346")
+		put(2,p,Vector3(1.18,0.02,0.87),"86a74a" if i%2 else "7c9c42")
 		if i%2==0:
 			cone(p+Vector3.UP*0.13,0.18,0.27,"568434")
 			cone(p+Vector3(0.14,0.09,0),0.13,0.23,"62923b")

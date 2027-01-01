@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dl0ueu62o3ply"
-path="res://.godot/imported/oak_wood_planks_Rough.webp-a86748e235694b079485151c35999d67.ctex"
+uid="uid://pgvvjwxfrlgg"
+path="res://.godot/imported/rock_face_Diffuse.webp-0ca2873408c339eea4470f87302ad67b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://pbr/oak_wood_planks_Rough.webp"
-dest_files=["res://.godot/imported/oak_wood_planks_Rough.webp-a86748e235694b079485151c35999d67.ctex"]
+source_file="res://pbr/rock_face_Diffuse.webp"
+dest_files=["res://.godot/imported/rock_face_Diffuse.webp-0ca2873408c339eea4470f87302ad67b.ctex"]
 
 [params]
 

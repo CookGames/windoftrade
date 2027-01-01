@@ -6,7 +6,10 @@ uniform sampler2D relief : hint_normal, repeat_enable, filter_linear_mipmap;
 uniform sampler2D rough : repeat_enable, filter_linear_mipmap;
 uniform float span;
 uniform float strength;
-uniform float midpoint;
+// Color medio de la textura, en valores sRGB.
+uniform vec3 average;
+uniform float depth;
+uniform float polish;
 uniform bool roofing;
 
 void vertex() {
@@ -22,17 +25,22 @@ void vertex() {
 }
 
 void fragment() {
+	// El color de cada pieza manda; la textura aporta el detalle y algo de matiz.
+	vec3 tint = pow(COLOR.rgb,vec3(2.2));
+	vec3 mean = pow(average,vec3(2.2));
 	vec3 base = texture(diffuse,UV).rgb;
-	vec3 tint = COLOR.rgb;
-	if (!OUTPUT_IS_SRGB) {
-		tint = pow(tint,vec3(2.2));
-		base = pow(base,vec3(1.0/2.2));
+	// El modo de compatibilidad entrega las texturas sin convertir.
+	if (OUTPUT_IS_SRGB) {
+		base = pow(base,vec3(2.2));
 	}
-	float grain = dot(base,vec3(0.299,0.587,0.114)) - midpoint;
-	float value = clamp(0.89 + grain * strength, 0.48, 1.15);
-	ALBEDO = tint * (OUTPUT_IS_SRGB ? value : value * value);
+	vec3 weights = vec3(0.2126,0.7152,0.0722);
+	vec3 gray = vec3(dot(base,weights)/dot(mean,weights));
+	vec3 detail = mix(gray,base/mean,0.3);
+	vec3 tone = clamp(tint*mix(vec3(1.0),detail,strength),0.0,0.95);
+	// Forward+ ilumina en lineal; el modo de compatibilidad, directamente en sRGB.
+	ALBEDO = OUTPUT_IS_SRGB ? pow(tone,vec3(1.0/2.2)) : tone;
 	NORMAL_MAP = texture(relief,UV).rgb;
-	NORMAL_MAP_DEPTH = 0.58;
-	ROUGHNESS = texture(rough,UV).r;
-	METALLIC = 0.0;
+	NORMAL_MAP_DEPTH = depth;
+	ROUGHNESS = clamp(texture(rough,UV).r*polish,0.05,1.0);
+	SPECULAR = 0.5;
 }

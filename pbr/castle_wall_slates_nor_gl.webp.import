@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://dvl33lelmhqtd"
-path="res://.godot/imported/oak_wood_planks_Diffuse.webp-335623690c9377375b35f4cbd3cdbc04.ctex"
+uid="uid://b3ds5a3andrc6"
+path="res://.godot/imported/castle_wall_slates_nor_gl.webp-d3c99db4c9879f7a920996f6ebc6de53.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://pbr/oak_wood_planks_Diffuse.webp"
-dest_files=["res://.godot/imported/oak_wood_planks_Diffuse.webp-335623690c9377375b35f4cbd3cdbc04.ctex"]
+source_file="res://pbr/castle_wall_slates_nor_gl.webp"
+dest_files=["res://.godot/imported/castle_wall_slates_nor_gl.webp-d3c99db4c9879f7a920996f6ebc6de53.ctex"]
 
 [params]
 

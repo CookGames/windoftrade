@@ -37,6 +37,7 @@ enum { MAYOR = 3, LAND }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
 var city_check := 0.0
+var ambience := preload("res://ambiente.gd").new()
 # Con quién se puede hablar ahora, o -1.
 var host := -1
 var view_size := Vector2(960,540)
@@ -130,15 +131,11 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 
 
 func _ready() -> void:
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("a4dded")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("dce6ff")
-	env.ambient_light_energy = 0.47
-	cam.environment = env
 	Roads.setup()
 	$Mapa.build(game)
+	add_child(ambience)
+	ambience.setup(self)
+	ambience.spots = $Mapa.lamps.filter(func(l): return l[1]>0)
 	prepare_grid()
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()

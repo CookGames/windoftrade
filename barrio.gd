@@ -37,6 +37,7 @@ func rebuild() -> void:
 	for node in get_children():
 		node.queue_free()
 	blades.clear()
+	lamps.clear()
 	folk.clear()
 	mayor = null
 	tag = null
@@ -50,6 +51,9 @@ func rebuild() -> void:
 	for spot in own:
 		if world.grid.is_in_boundsv(spot):
 			world.grid.set_point_solid(spot)
+	if world.ambience.world:
+		world.ambience.extra = lamps.filter(func(l): return l[1]>0)
+		world.ambience.cell = Vector2i(1<<20,0)
 
 func lot(i: int) -> void:
 	var origin: Vector2 = City.PLOTS[i][1]
@@ -112,6 +116,12 @@ func settle() -> void:
 	if not model.obstacles.has(key):
 		model.obstacles[key] = true
 		own.append(key)
+	for s in [-1,1]:
+		for z in [-5.2,6.8]:
+			var lamp := p+Vector3(s*6,0,z)
+			box(lamp+Vector3.UP*1.3,Vector3(0.16,2.6,0.16),WOOD)
+			box(lamp+Vector3.UP*2.7,Vector3(0.42,0.5,0.42),"ffd479")
+			block(lamp,0.6,0.6)
 	for i in mini(8,city.people()):
 		var actor := preload("res://mercader.gd").new()
 		actor.traveler = true

@@ -417,8 +417,9 @@ static func weapon(node: Node3D, index: int) -> void:
 		steel = StandardMaterial3D.new()
 		steel.vertex_color_use_as_albedo = true
 		steel.vertex_color_is_srgb = true
-		steel.roughness = 0.55
-		steel.metallic_specular = 0.6
+		steel.roughness = 0.34
+		steel.metallic = 0.3
+		steel.metallic_specular = 0.7
 		steel.cull_mode = BaseMaterial3D.CULL_DISABLED
 	if not blades.has(index):
 		blades[index] = load("res://armas/%02d.res" % index)

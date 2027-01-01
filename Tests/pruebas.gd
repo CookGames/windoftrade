@@ -646,8 +646,29 @@ func migration(w) -> void:
 		broken[change[0]] = change[1]
 		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar dato dañado: "+change[0])
 
+# Calidad gráfica: se puede cambiar y baja sola si el dispositivo no llega.
+func graphics(w) -> void:
+	var scene = w.ambience
+	var map = w.get_node("Mapa")
+	for data in map.MATERIALS:
+		for layer in ["Diffuse","nor_gl","Rough"]:
+			check(ResourceLoader.exists("res://pbr/%s_%s.webp" % [data[0],layer]),"Textura de "+data[0])
+	check(scene.spots.size()>=60,"Faroles y fuegos")
+	w.game.pos = Trade.POINTS[0]+Vector2(3,9)
+	scene.cell = Vector2i(1<<20,0)
+	scene._process(0.016)
+	check(scene.lights.all(func(l): return l.visible) and scene.halos.multimesh.instance_count>=4,"Luces cercanas")
+	check(scene.rays.multimesh.instance_count>0 and scene.env.glow_enabled and scene.env.adjustment_enabled,"Efectos altos")
+	scene.high = false
+	scene.apply()
+	scene._process(0.016)
+	check(not scene.env.glow_enabled and not scene.rays.visible and scene.lights.all(func(l): return not l.visible),"Efectos bajos")
+	scene.high = true
+	scene.apply()
+
 # Fundar, construir, producir y guardar una ciudad propia.
 func own_city(w) -> void:
+	graphics(w)
 	w.restart()
 	var City = w.City
 	var now: float = floorf(Time.get_unix_time_from_system())

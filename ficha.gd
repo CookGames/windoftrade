@@ -40,6 +40,7 @@ var sell_loot: Button
 var logout: Button
 var back: Button
 var news: Button
+var looks: Button
 var content: Control
 # Posiciones del inventario que muestran las casillas.
 var shown := []
@@ -91,6 +92,8 @@ func setup(scene) -> void:
 	news = world.button(self,Rect2(0,0,0,0),"Novedades",world.open_news)
 	news.add_theme_font_size_override("font_size",14)
 	news.visible = OS.has_feature("web")
+	looks = world.button(self,Rect2(0,0,0,0),"",world.ambience.choose)
+	looks.add_theme_font_size_override("font_size",13)
 	hide()
 
 func cell(action: Callable) -> Button:
@@ -151,6 +154,10 @@ func arrange(landscape: bool) -> void:
 		tabs[i].size = Vector2(side-10,48) if wide else Vector2(108,42)
 	news.position = Vector2(10,236) if wide else Vector2(356,4)
 	news.size = Vector2(side-10,50) if wide else Vector2(98,32)
+	looks.position = Vector2(10,180) if wide else Vector2(234,40)
+	looks.size = Vector2(side-10,50) if wide else Vector2(218,42)
+	looks.visible = tab==STATS
+	looks.text = "Gráficos: %s" % ("altos" if world.ambience.high else "bajos")
 	var bottom := size.y-60
 	back.position = Vector2(10,352) if wide else Vector2(10,bottom)
 	back.size = Vector2(side-10,50) if wide else Vector2(218,50)
