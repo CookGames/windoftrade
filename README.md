@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.10.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.11.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 

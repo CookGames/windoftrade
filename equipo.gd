@@ -6,8 +6,8 @@ const SLOTS := ["Arma","Casco","Armadura","Botas","Amuleto"]
 const PER_SLOT := 20
 const RARITY := ["Común","Poco común","Raro","Épico","Legendario"]
 const COLORS := ["d9dfd6","86dd78","6db8ff","d08cff","ffb13d"]
-const SALE := [8,22,60,150,400]
-const COST := [45,120,320,800,2000]
+const SALE := [4,10,26,65,170]
+const COST := [90,260,700,1800,4500]
 const WEIGHTS := [60.0,26.0,10.0,3.2,0.6]
 # Columnas de bonificación, en el mismo orden que cada fila.
 const STATS := ["ATQ","DEF","VIDA","CRÍT","VEL","SUERTE"]
@@ -88,7 +88,7 @@ static func sale(id: int) -> int:
 	return SALE[rarity(id)]
 
 static func cost(id: int) -> int:
-	return COST[rarity(id)]+(id%PER_SLOT)*5
+	return COST[rarity(id)]+(id%PER_SLOT)*8
 
 # Cada población ofrece una pieza fija por ranura, hasta rareza Raro.
 static func stock(town: int) -> Array[int]:

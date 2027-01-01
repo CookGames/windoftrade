@@ -6,7 +6,7 @@ const LOOT := ["Colmillo","Insignia","Cuerno","Seda","Hueso","Maza de ogro",
 	"Escama","Bolsita de duende","Aguijón","Zarpa de oso","Ectoplasma","Núcleo de piedra","Escama de dragón",
 	"Piel plateada","Mapa robado","Colmillo dorado","Glándula venenosa","Cráneo tallado","Anillo de ogro",
 	"Corona de cobra","Pepita de oro","Caparazón negro","Miel ancestral","Lágrima espectral","Rubí de gólem","Corazón de dragón"]
-const VALUE := [12,20,15,18,26,70,14,22,20,32,34,90,300,55,80,65,75,105,220,60,120,85,120,140,300,900]
+const VALUE := [5,8,6,7,10,28,6,9,8,13,14,36,120,22,32,26,30,42,88,24,48,34,48,56,120,360]
 const KINDS := 13
 const RARE_CHANCE := 0.1
 
@@ -16,7 +16,7 @@ const POINTS_PER_LEVEL := 2
 
 const TAVERN := ["Mochila más grande","Baúl de equipo","Guiso del tabernero","Historias de veteranos","Atajos del valle"]
 const TAVERN_HELP := ["+4 de carga comercial","+6 huecos para equipo","+10 de vida máxima","+10% de experiencia","+4% de velocidad"]
-const TAVERN_COST := [[80,160,280,450,700],[60,130,240,400],[70,140,250,400,600],[90,190,340,550],[75,160,300,500]]
+const TAVERN_COST := [[200,450,900,1600,2800],[150,350,700,1300],[180,400,800,1500,2600],[250,550,1100,2000],[200,480,1000,1900]]
 
 var level := 1
 var xp := 0
@@ -58,7 +58,8 @@ func luck() -> int:
 	return stats[4]*4+sum(Gear.LUCK)
 
 func required() -> int:
-	return 40+20*(level-1)
+	var step := level-1
+	return 60+45*step+12*step*step
 
 func points() -> int:
 	var spent := 0

@@ -251,6 +251,7 @@ func adventure(w) -> void:
 	for pair in w.get_node("Mapa").LINKS:
 		check(not battle.wilderness(Trade.POINTS[pair[0]].lerp(Trade.POINTS[pair[1]],0.5)),"Camino seguro")
 	a.rng.seed = 7
+	a.xp = 10
 	for index in [0,1]:
 		for i in 35:
 			w._physics_process(1.0/60)
@@ -289,7 +290,7 @@ func adventure(w) -> void:
 		check(w.touch_id==0 and not battle.held and foe.sleep>0,"Ataque sostenido y derrota")
 		left.pressed = false
 		w._input(left)
-	check(a.level==2 and a.kills==2 and a.price()==32,"Nivel y botín")
+	check(a.level==2 and a.kills==2 and a.price()==13,"Nivel y botín")
 	check(a.points()==2,"Puntos por nivel")
 	check(a.sell(w.game)==0 and not a.buy_gear(w.game,1) and not a.improve_tavern(w.game,0),"Sin comercio en campo")
 	w.game.pos = Trade.POINTS[6]
@@ -299,7 +300,7 @@ func adventure(w) -> void:
 	check(w.profile.visible and w.profile.tab==2,"Abrir tienda")
 	await capture("tienda")
 	w.profile.sell_loot.pressed.emit()
-	check(w.game.gold==132 and a.price()==0,"Venta de botín")
+	check(w.game.gold==113 and a.price()==0,"Venta de botín")
 	await character(w)
 	w.close()
 	w.game.pos = battle.camps[2].base
@@ -374,12 +375,18 @@ func character(w) -> void:
 	check(a.power()==attack+2 and a.max_hp()==life+12 and a.points()==0,"Mejorar atributos")
 	check(w.profile.rows[0].main.disabled and not a.improve(0),"Sin puntos")
 	await capture("atributos")
+	# Economía: cada nivel y cada mejora cuestan más que los anteriores.
+	for line in a.TAVERN_COST:
+		for i in range(1,line.size()):
+			check(line[i]>line[i-1],"Mejoras cada vez más caras")
+	for id in 100:
+		check(Gear.sale(id)*4<Gear.cost(id),"Sin ganancia al revender")
 	# Taberna.
 	w.game.milestone = true
 	w.game.gold = 1000
 	w.profile.open(3)
 	w.profile.rows[0].main.pressed.emit()
-	check(w.game.capacity()==16 and w.game.gold==920,"Ampliar la mochila")
+	check(w.game.capacity()==16 and w.game.gold==800,"Ampliar la mochila")
 	await capture("taberna")
 	for i in 10:
 		a.improve_tavern(w.game,1)
@@ -387,7 +394,7 @@ func character(w) -> void:
 	var gold: int = w.game.gold
 	w.game.gold = 0
 	check(not a.improve_tavern(w.game,0),"Mejora sin oro")
-	w.game.gold = gold+1000
+	w.game.gold = gold+6000
 	# Compra, cambio y venta.
 	w.profile.open(2)
 	for i in 5:
@@ -475,7 +482,7 @@ func migration(w) -> void:
 	w.restart()
 	check(w.decode_progress(JSON.stringify(old)),"Cargar partida 0.6")
 	var a = w.game.rpg
-	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and a.loot.size()==a.LOOT.size() and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
+	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==23 and a.loot.size()==a.LOOT.size() and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
 	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1]],["gold",-4],["stats","x"]]:
 		var broken: Dictionary = JSON.parse_string(w.encode_progress())
 		broken[change[0]] = change[1]
