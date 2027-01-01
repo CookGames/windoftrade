@@ -2,6 +2,9 @@ extends Node3D
 const Trade = preload("res://comercio.gd")
 const Gear = preload("res://equipo.gd")
 const INK := Color("16282c")
+const OFF_ROAD := 4.0
+const SAFE := Color("b9f0a8")
+const DANGER := Color("ff9a7d")
 const GOLD := Color("ffd584")
 const PAPER := Color("fff3d4")
 const MUTED := Color("bbd2c8")
@@ -47,6 +50,8 @@ var touch_screen := DisplayServer.is_touchscreen_available()
 # La página muestra el aviso de girar el móvil y el juego espera.
 var must_turn := false
 var inset := 0.0
+var in_danger := false
+var warning_wait := 0.0
 var action: Button
 var route_map: Panel
 var mission: Button
@@ -121,7 +126,7 @@ func _ready() -> void:
 	env.ambient_light_energy = 0.47
 	cam.environment = env
 	$Mapa.build(game)
-	grid.region = Rect2i(Vector2i(Trade.LAND.position),Vector2i(407,int(Trade.LAND.size.y)+1))
+	grid.region = Rect2i(Vector2i(Trade.LAND.position),Vector2i(537,int(Trade.LAND.size.y)+1))
 	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grid.update()
 	for cell in game.obstacles:
@@ -129,6 +134,14 @@ func _ready() -> void:
 	for x in range(int(Trade.LAND.end.x)+1,int(Trade.POINTS[4].x)-23):
 		for z in range(int(Trade.LAND.position.y),int(Trade.LAND.end.y)+1):
 			grid.set_point_solid(Vector2i(x,z))
+	# Los viajes automáticos prefieren los caminos, que son seguros.
+	grid.fill_weight_scale_region(grid.region,OFF_ROAD)
+	for pair in $Mapa.LINKS:
+		var a: Vector2 = Trade.POINTS[pair[0]]
+		var b: Vector2 = Trade.POINTS[pair[1]]
+		grid.fill_weight_scale_region(Rect2i(Rect2(a.min(b),(a-b).abs()).grow(2)),1.0)
+	for spot in Trade.POINTS:
+		grid.fill_weight_scale_region(Rect2i(Rect2(spot,Vector2.ZERO).grow(6)),1.0)
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
 	marker.mesh.inner_radius = 0.31
@@ -723,7 +736,7 @@ func refresh() -> void:
 	action.visible = not paused() and last_town>=0
 	tavern.visible = action.visible
 	region.visible = not paused()
-	region.text = Trade.TOWNS[last_town] if last_town>=0 else ("Camino seguro" if not combat.wilderness(game.pos) else "Tierras salvajes")
+	show_region()
 	toggle.visible = not paused()
 	mission.visible = not paused() and game.delivered<Trade.JOBS.size()
 	if mission.visible:
@@ -759,6 +772,16 @@ func refresh() -> void:
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
 	note.text = "Reserva 10 de oro para volver." if passage.visible else "A la derecha, el mejor precio de venta."
 
+
+func show_region() -> void:
+	var place := game.town()
+	var danger: bool = place<0 and combat.wilderness(game.pos)
+	region.text = Trade.TOWNS[place] if place>=0 else "Zona peligrosa" if danger else "Camino seguro"
+	region.add_theme_color_override("font_color",PAPER if place>=0 else DANGER if danger else SAFE)
+	if danger and not in_danger and warning_wait<=0 and not paused():
+		warning_wait = 30
+		notify_player("Has salido del camino. ¡Cuidado con los monstruos!")
+	in_danger = danger
 
 func restart() -> void:
 	var previous := game.obstacles
@@ -865,8 +888,8 @@ func _physics_process(delta: float) -> void:
 	camera()
 	combat.tick(delta)
 	update_player()
-	if game.town()<0:
-		region.text = "Tierras salvajes" if combat.wilderness(game.pos) else "Camino seguro"
+	warning_wait -= delta
+	show_region()
 	for chest in $Mapa.discoveries:
 		if chest.visible and hero.position.distance_squared_to(chest.position)<2.25:
 			chest.hide()

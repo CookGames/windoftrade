@@ -7,7 +7,7 @@ const SEA := Color("32727b")
 const INK := Color("243d38")
 const PAPER := Color("ffedc5")
 # Zona visible en metros, con margen de mar.
-const WORLD := Rect2(-255,-160,437,375)
+const WORLD := Rect2(-385,-160,567,495)
 const BASE := 2.0
 const CLOSEST := 3.4
 const START := 1.5
@@ -124,12 +124,16 @@ func choose(point: Vector2) -> void:
 			return
 	for i in Trade.POINTS.size():
 		var d: Vector2 = point-chart(Trade.POINTS[i])
-		if d.length()<18 or (absf(d.x)<label_width(i)/2+4 and absf(d.y+25)<15):
+		if d.length()<18 or (absf(d.x)<label_width(i)/2+4 and absf(d.y-label_top(i)-12)<15):
 			world.travel.call_deferred(i)
 			return
 	var goal: Vector2 = (point-origin)/zoom
 	if world.game.clear(goal):
 		world.hunt.call_deferred(goal)
+
+# De lejos, el rótulo de la isla pasa abajo para no tapar el de Puerto Sol.
+func label_top(i: int) -> float:
+	return 14.0 if i==4 and zoom<1.3 else -38.0
 
 func label_width(i: int) -> float:
 	return ThemeDB.fallback_font.get_string_size(Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+14
@@ -163,8 +167,8 @@ func draw_land() -> void:
 		if Trade.POINTS.any(func(t): return t.distance_squared_to(loc)<144):
 			continue
 		pine(loc*BASE)
-	for i in 13:
-		var base := Vector2(-221+i*24,Trade.LAND.position.y+11+rng.randf_range(-3,3))*BASE
+	for i in 18:
+		var base := Vector2(-345+i*24,Trade.LAND.position.y+11+rng.randf_range(-3,3))*BASE
 		sheet.draw_colored_polygon(PackedVector2Array([base+Vector2(-22,10),base-Vector2(0,20),base+Vector2(22,10)]),Color("86845b"))
 		sheet.draw_colored_polygon(PackedVector2Array([base+Vector2(-9,-8),base-Vector2(0,20),base+Vector2(9,-8)]),PAPER)
 	for pair in world.get_node("Mapa").LINKS:
@@ -173,19 +177,21 @@ func draw_land() -> void:
 		sheet.draw_line(a,b,Color("997647"),7)
 		sheet.draw_line(a,b,PAPER,4)
 	sheet.draw_dashed_line(Trade.POINTS[3]*BASE,island,PAPER,3.4,9)
-	for i in [0,2]:
+	for i in [0,2,11]:
 		for j in 4:
 			var a: Vector2 = Trade.POINTS[i]*BASE+Vector2(10,15+j*4)
 			sheet.draw_line(a,a+Vector2(28,0),Color("c28c2d"),3)
 
 func draw_pins() -> void:
 	var font := ThemeDB.fallback_font
+	var frame := Rect2(Vector2.ZERO,size).grow(8)
+	var small := clampf(zoom/1.5,0.6,1.0)
 	for enemy in world.combat.camps:
-		if not visible_enemy(enemy):
-			continue
 		var p := chart(enemy.pos)
+		if not frame.has_point(p) or not visible_enemy(enemy):
+			continue
 		var data: Dictionary = world.combat.TYPES[enemy.kind]
-		var big := 1.45 if data.boss else 0.9
+		var big := 1.45 if data.boss else 0.9*small
 		pins.draw_circle(p,6.0*big,Color("55263c"))
 		pins.draw_colored_polygon(PackedVector2Array([p+Vector2.UP*5*big,p+Vector2.RIGHT*4*big,p+Vector2.DOWN*5*big,p+Vector2.LEFT*4*big]),Color(data.color))
 	for i in Trade.POINTS.size():
@@ -195,8 +201,8 @@ func draw_pins() -> void:
 		pins.draw_circle(p,9,Color("fff1bf"))
 		pins.draw_rect(Rect2(p-Vector2(4,1),Vector2(8,6)),Color("9d5032"))
 		pins.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,0),p+Vector2(0,-7),p+Vector2(7,0)]),Color("9d5032"))
-		pins.draw_rect(Rect2(p-Vector2(width/2,38),Vector2(width,24)),INK)
-		pins.draw_string(font,p+Vector2(-width/2,-21),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,width,15,PAPER)
+		pins.draw_rect(Rect2(p+Vector2(-width/2,label_top(i)),Vector2(width,24)),INK)
+		pins.draw_string(font,p+Vector2(-width/2,label_top(i)+17),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,width,15,PAPER)
 	var compass := Vector2(size.x-38,size.y-62)
 	pins.draw_circle(compass,31,Color(SEA,0.85))
 	pins.draw_arc(compass,20,0,TAU,40,PAPER,1.5,true)

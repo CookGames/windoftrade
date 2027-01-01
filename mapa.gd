@@ -5,7 +5,8 @@ const TIMBER := "aa6535"
 const ROAD := "e7b879"
 const GRASS := "8eaf50"
 const ROOFS := ["b64728","335565","8b3941","297372","ce6337"]
-const LINKS := [[0,1],[0,2],[1,3],[2,3],[5,1],[6,0],[5,6],[6,7],[7,8],[0,8],[8,9],[2,9]]
+const LINKS := [[0,1],[0,2],[1,3],[2,3],[5,1],[6,0],[5,6],[6,7],[7,8],[0,8],[8,9],[2,9],
+	[10,5],[11,6],[12,7],[10,11],[11,12],[7,13],[8,14],[13,14]]
 var batches := {}
 var surfaces := {}
 const MATERIALS := [
@@ -212,23 +213,23 @@ func tree(p: Vector3,h: float) -> void:
 func build(state) -> void:
 	model = state
 	rng.seed = 123456
-	box(Vector3(-60,-1.23,30),Vector3(1000,1.6,1000),"328da5")
-	box(Vector3(-72,-0.54,27.5),Vector3(328,1.08,337),GRASS)
-	box(Vector3(-72,-0.56,27.5),Vector3(331,0.85,340),"f4cb85")
+	box(Vector3(-100,-1.23,70),Vector3(1300,1.6,1300),"328da5")
+	box(Vector3(-137,-0.54,87.5),Vector3(458,1.08,457),GRASS)
+	box(Vector3(-137,-0.56,87.5),Vector3(461,0.85,460),"f4cb85")
 	drum(Vector3(148,-0.65,-92),51,1.28,"efcb81")
 	drum(Vector3(148,-0.49,-92),48,1,GRASS)
-	for i in 1700:
+	for i in 2300:
 		var x := rng.randf_range(92.4,182)
-		var z := rng.randf_range(-146,202)
+		var z := rng.randf_range(-146,322)
 		box(Vector3(x,-0.42,z),Vector3(rng.randf_range(0.4,2.6),0.025,0.09),"76c7cc")
 	for link in LINKS:
 		var a: Vector2 = Trade.POINTS[link[0]]
 		var b: Vector2 = Trade.POINTS[link[1]]
 		var mid := a.lerp(b,0.5)
 		var size := (b-a).abs()
-		box(Vector3(mid.x,0.014+link[1]*0.001,mid.y),Vector3(size.x+3,0.025,size.y+3),ROAD)
+		box(Vector3(mid.x,0.014+link[1]*0.001,mid.y),Vector3(size.x+5,0.025,size.y+5),ROAD)
 		for j in 180:
-			var spot := a.lerp(b,rng.randf())+a.direction_to(b).orthogonal()*rng.randf_range(-1.65,1.65)
+			var spot := a.lerp(b,rng.randf())+a.direction_to(b).orthogonal()*rng.randf_range(-2.4,2.4)
 			oval(Vector3(spot.x,0.031,spot.y),rng.randf_range(0.12,0.53),0.023,0.24,"d49f62")
 	for i in Trade.POINTS.size():
 		var origin: Vector2 = Trade.POINTS[i]
@@ -239,12 +240,12 @@ func build(state) -> void:
 		tavern(p+Vector3(5,0,-6))
 		cottage(p+Vector3(-7,0,6),ROOFS[(i+1)%5])
 		stall(p+Vector3(-3.65,0,1.7),ROOFS[i%5])
-		if i in [5,8]:
+		if i in [5,8,12]:
 			for j in 17:
 				var rock := p+Vector3(6+j%5,0,4+floori(j/5.0))
-				oval(rock,1.4,1.1+sin(j)*0.55,1.3,"6d7077" if i==5 else "b6a387")
+				oval(rock,1.4,1.1+sin(j)*0.55,1.3,"6d7077" if i!=8 else "b6a387")
 				block(rock,1.4,1.4)
-		if i in [6,7]:
+		if i in [6,7,13]:
 			for j in 12:
 				var field := p+Vector3(5+(j%4)*1.6,0,6+floori(j/4.0)*1.6)
 				if i==6:
@@ -258,23 +259,23 @@ func build(state) -> void:
 			box(p+Vector3(11,0.06,0),Vector3(24,0.1,3),TIMBER)
 			for j in 4:
 				box(p+Vector3(18,0.24,2.1+j*1.5),Vector3(3.4,0.8,1.2),WOOD)
-		if i==1 or i==4:
+		if i in [1,4,10]:
 			for j in 9:
 				tree(p+Vector3(10+j%3*2.7,0,5+floori(j/3.0)*2.5),4.4+j%4)
-		if i==2 or i==3:
+		if i in [2,3,14]:
 			var tower := p+Vector3(9,0,-6)
 			block(tower,3,3)
 			drum(tower+Vector3.UP*3.1,3.3,6.2,"c0af91")
 			for y in [2,4,6]:
 				drum(tower+Vector3.UP*y,3.56,0.23,"726c69")
-			cone(tower+Vector3.UP*7.7,4.2,3.1,ROOFS[i])
+			cone(tower+Vector3.UP*7.7,4.2,3.1,ROOFS[i%5])
 		for j in 6:
 			var a := p+Vector3(3.8+j,0,4)
 			box(a+Vector3.UP*0.52,Vector3(0.15,1,0.15),WOOD)
 			for y in [0.36,0.8]:
 				box(a+Vector3.UP*y,Vector3(1,0.13,0.12),TIMBER)
 			block(a,1,0.7)
-		if i==0 or i==2:
+		if i in [0,2,11]:
 			mill(p+Vector3(-10,0,-4))
 			for j in 17:
 				box(p+Vector3(4+j*0.48,0.21,7),Vector3(0.33,0.43,5.6),"d08d2f" if j%2==0 else "dba735")
@@ -283,8 +284,8 @@ func build(state) -> void:
 					cone(ear,0.19,0.48,"ffd765")
 		if i in [3,4]:
 			box(p+Vector3(11 if i==3 else -15,0.064,0),Vector3(22 if i==3 else 30,0.1,3),TIMBER)
-	for i in 4600:
-		var p := Vector2(rng.randf_range(-234,90),rng.randf_range(-139,194))
+	for i in 8600:
+		var p := Vector2(rng.randf_range(-364,90),rng.randf_range(-139,314))
 		if CACHE.any(func(location): return p.distance_to(location)<2.5):
 			continue
 		var gap := clearance(p)
@@ -296,9 +297,9 @@ func build(state) -> void:
 		elif gap>11 and i%8==0:
 			oval(point,1.8,1.7,1.6,"858678")
 			block(point,2.2,2)
-	for i in 17500:
-		var x := rng.randf_range(-235,91)
-		var z := rng.randf_range(-140,195)
+	for i in 25000:
+		var x := rng.randf_range(-365,91)
+		var z := rng.randf_range(-140,315)
 		if clearance(Vector2(x,z))>1.8:
 			var p := Vector3(x,0,z)
 			oval(p,1.18,0.027,0.87,"98b74d" if i%2 else "82a346")
@@ -307,9 +308,9 @@ func build(state) -> void:
 				cone(p+Vector3(0.14,0.09,0),0.13,0.23,"62923b")
 				if i%6==0:
 					oval(p+Vector3.UP*0.26,0.16,0.12,0.16,"ffdb69" if i%4 else "fff7ce")
-	for i in 140:
-		var a := TAU*i/140
-		var p := Vector3(-72+cos(a)*272,0,27+sin(a)*272)
+	for i in 180:
+		var a := TAU*i/180
+		var p := Vector3(-137+cos(a)*360,0,87+sin(a)*360)
 		if p.x<98:
 			cone(p,34,rng.randf_range(25,63),"657c64")
 	hull = Node3D.new()

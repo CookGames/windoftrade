@@ -5,6 +5,9 @@ var rig := Skeleton3D.new()
 var body := MeshInstance3D.new()
 # Sombrero del protagonista, aparte para poder cambiarlo por un casco.
 var hat: MeshInstance3D
+# Viajeros y bandidos iguales comparten malla: construirla es lo más costoso.
+static var shared := {}
+var cached := false
 var surface := SurfaceTool.new()
 var phase := 0.0
 var pace := 0.0
@@ -33,6 +36,8 @@ func vertex(p: Vector3, n: Vector3, a: int, b: int, blend: float) -> void:
 	surface.add_vertex(p)
 
 func form(joint: int, color: String, base: Vector3, rings: Array, sides := 10, other := 0) -> void:
+	if cached:
+		return
 	surface.set_color(Color(color).lerp(Color(tint,1),tint.a))
 	var loops := []
 	var weights := []
@@ -73,6 +78,8 @@ func _ready() -> void:
 	rig.add_child(body)
 	body.name = "Mercader"
 	body.skeleton = NodePath("..")
+	var key := [traveler,tint]
+	cached = shared.has(key)
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	bone("Cadera",-1,Vector3(0,0.87,0))
 	bone("Pecho",0,Vector3(0,1.08,0))
@@ -119,8 +126,11 @@ func _ready() -> void:
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
 	mat.roughness = 0.9
-	surface.set_material(mat)
-	body.mesh = surface.commit()
+	if not cached:
+		surface.set_material(mat)
+		shared[key] = surface.commit()
+	body.mesh = shared[key]
+	cached = false
 	body.skin = rig.create_skin_from_rest_transforms()
 	if not traveler:
 		surface = SurfaceTool.new()

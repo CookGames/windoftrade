@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.9.0 de comercio y aventura en 3D con cámara isométrica. Recorre diez poblaciones, acepta encargos y explora los territorios de lobos, bandidos, jabalíes, arañas, esqueletos y ogros. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.10.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -17,9 +17,10 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 ## Combate en móvil
 
 - Arrastra el pulgar izquierdo para moverte. Mantén **ATACAR** a la derecha para golpear al enemigo más cercano que esté a tu alcance. En ordenador puedes mantener la barra espaciadora.
-- El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras.
-- Cada enemigo deja un trofeo que no ocupa carga. Véndelo en **Mercado → Tienda**. Los enemigos reaparecen a los 28-42 segundos de juego; los ogros, a los 2 minutos. No reaparecen si estás a menos de 7 metros de su campamento.
-- Los enemigos también pueden soltar equipo. Acércate al cofre con el haz de color antes de 90 segundos para recogerlo. Los ogros siempre sueltan una pieza rara o mejor.
+- El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras; fuera de ellos abundan los monstruos. El viaje automático a un punto del mapa prefiere los caminos.
+- Cada monstruo deja su propio trofeo y, a veces, uno raro más valioso. No ocupan carga y se venden en **Mercado → Tienda**. Todos reaparecen a los 2 minutos de juego, salvo que estés a menos de 7 metros de su guarida.
+- Cuanto más lejos de Trigales y de los caminos, más fuertes son. Los ogros y los gólems ocupan el centro de las regiones, y dos dragones, los rincones del sur.
+- Cada monstruo puede soltar sus propias piezas de equipo y, con menos frecuencia, cualquier otra. Acércate al cofre con el haz de color antes de 90 segundos para recogerlo. Los ogros y los gólems siempre sueltan una pieza rara o mejor; los dragones, una épica o legendaria.
 - Hay cinco ranuras (arma, casco, armadura, botas y amuleto) con 20 piezas cada una y cinco rarezas: común, poco común, rara, épica y legendaria. Las épicas y legendarias no se venden en tiendas. Las piezas equipadas se ven en el personaje.
 - Cada nivel aumenta el ataque y la vida máxima, y da 2 puntos para repartir entre fuerza, vitalidad, resistencia, destreza y suerte. La defensa aumenta cada dos niveles. Se recupera vida en los pueblos. Una derrota te devuelve a la última población visitada y cuesta el 10 % del oro, redondeado hacia abajo.
 

@@ -94,18 +94,22 @@ static func cost(id: int) -> int:
 static func stock(town: int) -> Array[int]:
 	var list: Array[int] = []
 	for slot in SLOTS.size():
-		list.append(slot*PER_SLOT+1+(town*3+slot*5)%14)
+		list.append(slot*PER_SLOT+1+(town*3+slot*(5+2*int(town/14)))%14)
 	return list
 
-static func roll(rng: RandomNumberGenerator, rank: int, luck: int, minimum := 0) -> int:
+# pool limita el sorteo a las piezas propias de un monstruo.
+static func roll(rng: RandomNumberGenerator, rank: int, luck: int, minimum := 0, pool := []) -> int:
 	var total := 0.0
 	var weights := []
+	var candidates: Array = pool.filter(func(id): return rarity(id)>=minimum)
+	if candidates.is_empty():
+		candidates = range(ITEMS.size())
 	for tier in WEIGHTS.size():
-		var weight: float = 0.0 if tier<minimum else WEIGHTS[tier]*(1.0+tier*(0.25*(rank-1)+luck/100.0))
+		var weight: float = 0.0 if tier<minimum or not candidates.any(func(id): return rarity(id)==tier) else WEIGHTS[tier]*(1.0+tier*(0.25*(rank-1)+luck/100.0))
 		weights.append(weight)
 		total += weight
 	var pick := rng.randf()*total
-	var chosen := minimum
+	var chosen: int = rarity(candidates[0])
 	for tier in weights.size():
 		if weights[tier]<=0:
 			continue
@@ -114,7 +118,7 @@ static func roll(rng: RandomNumberGenerator, rank: int, luck: int, minimum := 0)
 		if pick<0:
 			break
 	var options := []
-	for id in ITEMS.size():
+	for id in candidates:
 		if rarity(id)==chosen:
 			options.append(id)
 	return options[rng.randi_range(0,options.size()-1)]

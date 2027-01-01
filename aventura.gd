@@ -1,8 +1,14 @@
 extends RefCounted
 
 const Gear = preload("res://equipo.gd")
-const LOOT := ["Colmillo","Insignia","Cuerno","Seda","Hueso","Maza de ogro"]
-const VALUE := [12,20,15,18,26,70]
+# Un trofeo común por monstruo y, a continuación, uno raro por monstruo.
+const LOOT := ["Colmillo","Insignia","Cuerno","Seda","Hueso","Maza de ogro",
+	"Escama","Bolsita de duende","Aguijón","Zarpa de oso","Ectoplasma","Núcleo de piedra","Escama de dragón",
+	"Piel plateada","Mapa robado","Colmillo dorado","Glándula venenosa","Cráneo tallado","Anillo de ogro",
+	"Corona de cobra","Pepita de oro","Caparazón negro","Miel ancestral","Lágrima espectral","Rubí de gólem","Corazón de dragón"]
+const VALUE := [12,20,15,18,26,70,14,22,20,32,34,90,300,55,80,65,75,105,220,60,120,85,120,140,300,900]
+const KINDS := 13
+const RARE_CHANCE := 0.1
 
 const STATS := ["Fuerza","Vitalidad","Resistencia","Destreza","Suerte"]
 const STAT_HELP := ["+2 de ataque","+12 de vida máxima","+1 de defensa","+2% crítico, +1% velocidad","+4 de suerte: más y mejor equipo"]
@@ -19,10 +25,13 @@ var stats: Array[int] = [0,0,0,0,0]
 var equipped: Array[int] = [0,-1,40,-1,-1]
 var gear: Array[int] = []
 var tavern: Array[int] = [0,0,0,0,0]
-var loot: Array[int] = [0,0,0,0,0,0]
+var loot: Array[int] = []
 var kills := 0
 var earned := 0
 var rng := RandomNumberGenerator.new()
+
+func _init() -> void:
+	loot.resize(LOOT.size())
 
 func sum(stat: int) -> int:
 	var total := 0
@@ -76,17 +85,34 @@ func reward(kind: int, experience: int) -> int:
 		hp = max_hp()
 	return gain
 
+# Trofeo raro propio del monstruo, o -1.
+func rare(kind: int) -> int:
+	if rng.randf()>=RARE_CHANCE*(1.0+luck()/100.0):
+		return -1
+	loot[KINDS+kind] += 1
+	return KINDS+kind
+
+# Dos de cada tres piezas salen de las propias del monstruo.
 # Devuelve la pieza que suelta un enemigo, o -1.
-func drop(chance: float, rank: int, minimum := 0) -> int:
+func drop(chance: float, rank: int, minimum := 0, pool := []) -> int:
 	if rng.randf()>=chance*(1.0+luck()/100.0):
 		return -1
-	return Gear.roll(rng,rank,luck(),minimum)
+	return Gear.roll(rng,rank,luck(),minimum,pool if rng.randf()<0.67 else [])
 
 func price() -> int:
 	var total := 0
 	for i in loot.size():
 		total += loot[i]*VALUE[i]
 	return total
+
+func carried() -> String:
+	var parts := PackedStringArray()
+	for i in range(loot.size()-1,-1,-1):
+		if loot[i]>0:
+			parts.append("%d %s" % [loot[i],LOOT[i]])
+	if parts.size()>4:
+		return ", ".join(parts.slice(0,4))+" y más"
+	return ", ".join(parts)
 
 func sell(game) -> int:
 	if game.town()<0:

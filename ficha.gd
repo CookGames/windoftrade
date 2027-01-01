@@ -192,7 +192,7 @@ func show_item(i: int, y: float, id: int, double: bool) -> void:
 	rows[i].info.text = Gear.describe(id)
 
 func draw_shop(a, town: int) -> void:
-	summary.text = "Cada pueblo vende piezas distintas.\nLas épicas y legendarias solo las sueltan los enemigos."
+	summary.text = "Las épicas y legendarias solo las sueltan los enemigos.\n"+("Botín: "+a.carried() if a.price()>0 else "Cada pueblo vende piezas distintas.")
 	var stock := Gear.stock(town)
 	for i in stock.size():
 		show_item(i,138+i*52,stock[i],false)

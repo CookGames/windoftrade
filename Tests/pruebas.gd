@@ -205,12 +205,13 @@ func map_view(w) -> void:
 	check(map.origin!=before and w.route_map.visible and w.path.is_empty(),"Arrastrar no inicia un viaje")
 
 func adventure(w) -> void:
-	check(Trade.TOWNS.size()==10 and Trade.POINTS.size()==10 and Trade.GOODS.size()==8,"Mapa y economía")
+	check(Trade.TOWNS.size()==15 and Trade.POINTS.size()==15 and Trade.PRICES.size()==15 and Trade.GOODS.size()==8,"Mapa y economía")
 	for i in Trade.TOWNS.size():
 		check(Trade.PRICES[i].size()==8,"Precios en "+Trade.TOWNS[i])
 		if i!=4:
 			w.go(Trade.POINTS[i])
 			check(not w.path.is_empty(),"Destino accesible "+Trade.TOWNS[i])
+			check(not Array(w.path).any(func(p): return w.combat.wilderness(p)),"Viaje por caminos a "+Trade.TOWNS[i])
 		w.stop()
 	for spot in w.get_node("Mapa").CACHE:
 		if spot.x<Trade.LAND.end.x:
@@ -225,7 +226,9 @@ func adventure(w) -> void:
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
-	check(battle.camps.size()>=95,"Campamentos")
+	check(battle.camps.size()>=250,"Campamentos")
+	check(a.KINDS==battle.TYPES.size() and a.LOOT.size()==a.KINDS*2 and a.VALUE.size()==a.LOOT.size(),"Trofeos por monstruo")
+	loot_tables(battle)
 	for kind in battle.TYPES.size():
 		check(battle.camps.any(func(c): return c.kind==kind),"Aparece "+battle.TYPES[kind].name)
 	var wolf: Dictionary = battle.camps[0]
@@ -324,6 +327,19 @@ func adventure(w) -> void:
 	check(not w.decode_progress('{"format":4}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
+
+func loot_tables(battle) -> void:
+	var Gear = battle.Gear
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 11
+	var seen := {}
+	for type in battle.TYPES:
+		var minimum := 2 if type.boss else 0
+		for i in 60:
+			var id: int = Gear.roll(rng,2,0,minimum,type.gear)
+			check(id in type.gear and Gear.rarity(id)>=minimum,"Equipo propio de "+type.name)
+		seen[type.gear] = true
+	check(seen.size()==battle.TYPES.size() and battle.RESPAWN==120.0,"Botín distinto y reaparición a los 2 minutos")
 
 func character(w) -> void:
 	var a = w.game.rpg
@@ -459,7 +475,7 @@ func migration(w) -> void:
 	w.restart()
 	check(w.decode_progress(JSON.stringify(old)),"Cargar partida 0.6")
 	var a = w.game.rpg
-	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
+	check(a.equipped==[5,-1,45,-1,-1] and a.gear==[11] and a.points()==6 and a.price()==56 and a.loot.size()==a.LOOT.size() and w.game.gold==77 and w.game.town()==3,"Convertir equipo 0.6")
 	for change in [["gear",[400]],["tavern",[9,0,0,0,0]],["equipped",[25,-1,-1,-1,-1]],["gold",-4],["stats","x"]]:
 		var broken: Dictionary = JSON.parse_string(w.encode_progress())
 		broken[change[0]] = change[1]
