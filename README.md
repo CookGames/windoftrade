@@ -1,12 +1,16 @@
 # Wind of Trade
 
-Prototipo 0.2.0 de comercio terrestre y marítimo realizado en Godot 4.7.2 con GDScript y Forward+. Recorre el valle a pie y alcanza 500 de oro. Puedes ganar sin embarcar.
+**[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
+
+Versión 0.3.0 de comercio terrestre y marítimo en vista isométrica. Recorre el valle a pie y alcanza 500 de oro. Puedes ganar sin embarcar.
 
 ![El valle en Godot](Docs/valle.png)
 
 ## Inicio
 
-Importa `project.godot` en Godot 4.7.2 y pulsa F5. La escena principal es `valle.tscn`.
+Abre el enlace en un navegador con WebGL 2. En móvil, toca un pueblo para caminar hasta él y pulsa el botón de mercado al llegar. En vertical puedes elegir el destino debajo del mapa. Para cruzar el mar, entra al mercado del puerto y compra un pasaje.
+
+Para desarrollar, importa `project.godot` en Godot 4.7.2 y pulsa F5. La escena principal es `valle.tscn`. El escritorio utiliza Forward+ y la exportación web utiliza Compatibility con WebGL 2 y un solo hilo. Con las plantillas web instaladas, crea la carpeta `build` y ejecuta `godot --headless --path . --export-release Web build/index.html`. La rama `gh-pages` contiene la exportación pública.
 
 En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inicio gráfico por hardware falla. En Windows, **Jugar-ForwardPlus.cmd** ejecuta Forward+ mediante SwiftShader de Edge. Usa la CPU y puede ir más lento. Busca Godot en Descargas o como godot.exe en el PATH. El ajuste solo afecta a ese proceso. Para abrir el editor así, ejecuta `Jugar-ForwardPlus.cmd --editor`.
 
@@ -17,6 +21,8 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Viaja entre Puerto Sol e Isla Sal por 10 de oro por trayecto. Se reservan 10 para el regreso.
 
 ![Compraventa en Trigales](Docs/mercado.png)
+
+<img src="Docs/movil.png" alt="Partida en vertical" width="300">
 
 Los precios son fijos. Los árboles y edificios son decorativos. La costa delimita el movimiento. La partida se reinicia al salir.
 

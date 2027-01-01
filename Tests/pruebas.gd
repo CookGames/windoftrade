@@ -42,7 +42,7 @@ func run() -> void:
 	visit(3)
 	for i in 100:
 		t.walk(Vector2.RIGHT,0.1)
-	check(t.pos.x < 350 and not t.trade(0,true),"Costa")
+	check(t.on_land(t.pos) and t.pos.x < 370 and not t.trade(0,true),"Costa")
 	visit(3)
 	t.gold = 19
 	check(not t.sail(),"Reserva")
@@ -79,6 +79,8 @@ func run() -> void:
 
 func capture(name: String) -> void:
 	if DisplayServer.get_name() == "headless":
+		return
+	if OS.has_feature("web"):
 		return
 	check(RenderingServer.get_current_rendering_method() == "forward_plus","Forward+")
 	await RenderingServer.frame_post_draw

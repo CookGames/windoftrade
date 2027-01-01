@@ -1,7 +1,7 @@
 extends RefCounted
 
 const TOWNS := ["Trigales", "Pinar", "Villalba", "Puerto Sol", "Isla Sal"]
-const POINTS := [Vector2(60,155), Vector2(158,74), Vector2(198,207), Vector2(301,133), Vector2(423,145)]
+const POINTS := [Vector2(87,138), Vector2(199,82), Vector2(199,194), Vector2(311,138), Vector2(407,186)]
 const GOODS := ["Trigo", "Madera", "Tela", "Sal"]
 const PRICES := [[4,12,16,14], [10,5,14,12], [9,13,7,15], [8,10,17,9], [13,14,19,4]]
 const CAPACITY := 12
@@ -22,10 +22,18 @@ func town() -> int:
 			return i
 	return -1
 
+static func project(tile: Vector2) -> Vector2:
+	return Vector2(174,276) + Vector2(32*(tile.x-tile.y),16*(tile.x+tile.y))
+
+static func grid(point: Vector2) -> Vector2:
+	var d := point - Vector2(174,276)
+	return Vector2(d.y/32 + d.x/64,d.y/32 - d.x/64)
+
 func on_land(p: Vector2) -> bool:
+	var tile := grid(p*2)
 	if island:
-		return Vector2(p.x-423, (p.y-143)*0.68).length() < 43 + 3*sin(p.y*0.19)
-	return p.x < 327 + 9*sin(p.y*0.06) + 6*cos(p.y*0.11)
+		return absf(tile.x-13)<2.35 and absf(tile.y+7)<2.35
+	return tile.x < 8.35
 
 func walk(direction: Vector2, delta: float) -> void:
 	var dest := (pos + direction.limit_length() * 54 * minf(delta,0.1)).clamp(Vector2(8,39),Vector2(472,244))
