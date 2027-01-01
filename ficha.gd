@@ -22,6 +22,7 @@ var following: Button
 var sell_loot: Button
 var logout: Button
 var back: Button
+var news: Button
 var content: Control
 # Posiciones del inventario que muestra cada fila de la pestaña Equipo.
 var shown := []
@@ -61,6 +62,9 @@ func setup(scene) -> void:
 	back = world.button(self,Rect2(10,462,218,50),"Volver al valle",world.close)
 	logout = world.button(self,Rect2(236,462,218,50),"Guardado local",world.leave_account)
 	logout.add_theme_font_size_override("font_size",14)
+	news = world.button(self,Rect2(0,0,0,0),"Novedades",world.open_news)
+	news.add_theme_font_size_override("font_size",14)
+	news.visible = OS.has_feature("web")
 	hide()
 
 # En horizontal las pestañas pasan a la izquierda y el panel cabe en pantallas bajas.
@@ -72,6 +76,8 @@ func arrange(wide: bool) -> void:
 	for i in tabs.size():
 		tabs[i].position = Vector2(10,10+i*54) if wide else Vector2(10+i*112,40)
 		tabs[i].size = Vector2(side-10,48) if wide else Vector2(108,42)
+	news.position = Vector2(10,236) if wide else Vector2(356,4)
+	news.size = Vector2(side-10,50) if wide else Vector2(98,32)
 	back.position = Vector2(10,352) if wide else Vector2(10,462)
 	back.size = Vector2(side-10,50) if wide else Vector2(218,50)
 	logout.position = Vector2(10,294) if wide else Vector2(236,462)
@@ -133,6 +139,7 @@ func update() -> void:
 			part.hide()
 	var account: bool = world.cloud!=null and not str(world.cloud.user()).is_empty()
 	logout.disabled = not account
+	news.text = "Novedades" if world.new_version.is_empty() else "Actualizar a\n"+world.new_version
 	logout.text = "Cerrar sesión\n"+str(world.cloud.status()) if account else "Guardado local"
 	match tab:
 		STATS: draw_stats(a)

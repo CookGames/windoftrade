@@ -36,7 +36,16 @@ func run() -> void:
 	print("Pruebas completadas. Fallos: ",failures)
 	quit(1 if failures else 0)
 
+func release_notes() -> void:
+	var version: String = ProjectSettings.get_setting("application/config/version")
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://web/novedades.json"))
+	check(list is Array and list[0].version==version,"La versión tiene su entrada en el historial")
+	check(FileAccess.get_file_as_string("res://web/inicio.html").contains("const VERSION='%s'" % version),"Versión de la página")
+	for entry in list:
+		check(entry.has_all(["version","fecha","titulo","puntos"]) and not entry.puntos.is_empty(),"Datos de la versión "+entry.version)
+
 func economy() -> void:
+	release_notes()
 	check(not t.sail() and not t.trade(0,false),"Inicio")
 	for lap in 3:
 		for i in 12:
@@ -175,9 +184,15 @@ func screens(w) -> void:
 	w.stick = Vector2.RIGHT
 	w._physics_process(0.1)
 	check(w.paused() and w.game.pos==still,"En pausa mientras hay que girar el móvil")
-	w.must_turn = false
-	w.stop()
-	w.refresh()
+	var map_open: bool = w.route_map.visible
+	w.route_map.hide()
+	w.page_state("00.99.0")
+	check(not w.paused() and w.update_button.visible,"Botón de versión nueva")
+	w.page_state("1")
+	check(w.paused() and not w.update_button.visible,"En pausa con el historial abierto")
+	w.page_state("0")
+	check(not w.paused() and not w.update_button.visible,"Última versión")
+	w.route_map.visible = map_open
 
 func map_view(w) -> void:
 	var map = w.chart

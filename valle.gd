@@ -49,6 +49,9 @@ var portrait := false
 var touch_screen := DisplayServer.is_touchscreen_available()
 # La página muestra el aviso de girar el móvil y el juego espera.
 var must_turn := false
+var new_version := ""
+var update_button: Button
+var page_check := 0.0
 var inset := 0.0
 var in_danger := false
 var warning_wait := 0.0
@@ -159,6 +162,8 @@ func _ready() -> void:
 	money = label(purse,Rect2(0,0,131,44),"",17,GOLD)
 	cargo = label(purse,Rect2(131,0,126,44),"",16)
 	toggle = button(hud,Rect2(0,13,114,45),"Mapa  M",show_map)
+	update_button = button(hud,Rect2(0,65,142,44),"¡Actualizar!",open_news)
+	update_button.add_theme_stylebox_override("normal",box(Color("b06f22")))
 	mission = button(hud,Rect2(13,65,257,44),"",contract)
 	action = button(hud,Rect2(0,0,224,55),"Mercado",open_market)
 	hint = label(hud,Rect2(0,0,430,45),"",16)
@@ -478,7 +483,7 @@ func resize() -> void:
 	var size := Vector2(window.size)/factor
 	inset = 0
 	if OS.has_feature("web"):
-		must_turn = JavaScriptBridge.eval("!!window.windMustTurn?.()",true)
+		must_turn = str(JavaScriptBridge.eval("window.windState?.()||'0'",true)).begins_with("1")
 		inset = float(JavaScriptBridge.eval("window.windInset?.()||0",true))/factor
 	if must_turn:
 		stop()
@@ -486,6 +491,7 @@ func resize() -> void:
 	for node in [money.get_parent(),mission,player_button]:
 		node.position.x = 13+inset
 	toggle.position.x = size.x-128-inset
+	update_button.position = Vector2(toggle.position.x-28,65)
 	action.size = Vector2(203,56) if portrait else Vector2(224,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(355,99)
 	attack_button.position = size-Vector2(119,123)
@@ -738,6 +744,7 @@ func refresh() -> void:
 	region.visible = not paused()
 	show_region()
 	toggle.visible = not paused()
+	update_button.visible = not paused() and not new_version.is_empty()
 	mission.visible = not paused() and game.delivered<Trade.JOBS.size()
 	if mission.visible:
 		var job: Array = Trade.JOBS[game.delivered]
@@ -772,6 +779,34 @@ func refresh() -> void:
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
 	note.text = "Reserva 10 de oro para volver." if passage.visible else "A la derecha, el mejor precio de venta."
 
+
+# Consulta a la página si el juego debe esperar y si hay una versión nueva.
+func check_page(delta: float) -> void:
+	page_check += delta
+	if page_check<0.25 or not OS.has_feature("web"):
+		return
+	page_check = 0
+	page_state(str(JavaScriptBridge.eval("window.windState?.()||'0'",true)))
+
+func page_state(state: String) -> void:
+	var wait := state.begins_with("1")
+	var version := state.substr(1)
+	if wait==must_turn and version==new_version:
+		return
+	must_turn = wait
+	new_version = version
+	if wait:
+		stop()
+	refresh()
+
+# El historial y la actualización se muestran en la página.
+func open_news() -> void:
+	if not OS.has_feature("web"):
+		return
+	urgent = true
+	if autosave:
+		save_progress()
+	JavaScriptBridge.eval("window.windNews?.()",true)
 
 func show_region() -> void:
 	var place := game.town()
@@ -847,6 +882,7 @@ func _physics_process(delta: float) -> void:
 		save_interval += delta
 		if dirty and (urgent or save_interval>=2.0):
 			save_progress()
+	check_page(delta)
 	if must_turn:
 		return
 	if sailing>0:

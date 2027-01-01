@@ -42,9 +42,22 @@ small{display:block;font-size:14px;line-height:1.45;text-align:center;color:#c4d
 @media(orientation:landscape) and (max-height:480px){
 form{width:min(100%,780px);display:grid;grid-template-columns:1fr 1fr;column-gap:28px;align-items:center}
 form>*{grid-column:2}
-.logo{grid-column:1;grid-row:1/span 7;height:min(74vh,300px)}
+.logo{grid-column:1;grid-row:1/span 8;height:min(74vh,300px)}
 .field{margin:9px 0 2px}.field input{height:44px}.remember{margin:10px 0}
 }
+#news{position:fixed;inset:0;z-index:4;display:grid;place-items:center;padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left));background:#0b1d21d9}
+#news section{display:flex;flex-direction:column;width:min(100%,560px);max-height:100%;max-height:calc(100dvh - 24px);background:#16282c;border:1px solid #47716c;border-radius:14px;overflow:hidden}
+#news h2{margin:0;padding:14px 18px 10px;font-size:21px;color:#ffda8b}
+#newsList{overflow:auto;overscroll-behavior:contain;padding:0 18px 8px;flex:1;min-height:0}
+#newsList article{padding:10px 0;border-top:1px solid #2f4b4b}
+#newsList article:first-child{border-top:0}
+#newsList h3{margin:0 0 6px;font-size:17px}
+#newsList time{font-size:14px;font-weight:400;color:#a9c2ba;margin-left:8px}
+#newsList ul{margin:0;padding-left:20px;line-height:1.45;color:#dcebe4}
+#news footer{display:flex;gap:10px;padding:12px 18px}
+#news footer button{flex:1;background:#30655b;color:#fff4d8}
+#news footer .main{background:#efbc65;color:#10292e}
+#openNews{display:block;margin:4px auto 0;padding:0 14px;color:#ffda8b;font-size:15px}
 #warning{z-index:6;position:fixed;bottom:2px;left:2px;background:#7f2e21;padding:6px}
 </style>
 </head>
@@ -61,6 +74,7 @@ form>*{grid-column:2}
 <button id="submit">Crear cuenta y jugar</button>
 <p id="notice" role="alert"></p>
 <small>Tu partida se guarda en la nube. Usa una contraseña exclusiva y guárdala. Sin correo no hay recuperación automática.</small>
+<button type="button" id="openNews">Novedades</button>
 </form>
 </main>
 <div id="turn" hidden role="alert">
@@ -69,6 +83,10 @@ form>*{grid-column:2}
 <p>Wind of Trade se juega en horizontal.<br>La partida está en pausa.</p>
 <button type="button" id="rotate" hidden>Girar y ver a pantalla completa</button>
 </div>
+<div id="news" hidden role="dialog" aria-modal="true" aria-labelledby="newsTitle"><section>
+<h2 id="newsTitle"></h2><div id="newsList" tabindex="0"></div>
+<footer><button type="button" id="closeNews">Cerrar</button><button type="button" id="update" class="main" hidden></button></footer>
+</section></div>
 <div id="insets" style="position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)"></div>
 <div id="warning" hidden role="alert"></div>
 <script src="$GODOT_URL"></script>
@@ -77,6 +95,101 @@ form>*{grid-column:2}
 const $=id=>document.getElementById(id)
 const account=$('account'), notice=$('notice'), warning=$('warning')
 const config=$GODOT_CONFIG
+// Debe coincidir con config/version de project.godot y con la primera entrada de novedades.json.
+const VERSION='0.12.0'
+// El número en la dirección evita mezclar esta página con datos antiguos de la caché.
+const pack='index.pck?v='+VERSION
+config.fileSizes[pack]=config.fileSizes['index.pck']
+const seenKey='windoftrade:version', updatingKey='windoftrade:updating'
+let available='', checking=0
+const number=v=>v.split('.').reduce((n,part)=>n*1000+Number(part),0)
+async function history(){
+ const response=await fetch('novedades.json?t='+Date.now(),{cache:'no-store'})
+ if(!response.ok)throw Error('novedades '+response.status)
+ return response.json()
+}
+function showNews(title,list){
+ $('newsTitle').textContent=title
+ $('newsList').replaceChildren(...list.map(entry=>{
+  const article=document.createElement('article'),h=document.createElement('h3'),when=document.createElement('time'),ul=document.createElement('ul')
+  h.textContent=entry.version+' · '+entry.titulo
+  when.textContent=new Date(entry.fecha+'T12:00').toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric'})
+  h.append(when)
+  ul.append(...entry.puntos.map(text=>{const li=document.createElement('li');li.textContent=text;return li}))
+  article.append(h,ul)
+  return article
+ }))
+ $('newsList').scrollTop=0
+ $('update').hidden=!available
+ $('update').textContent='Actualizar a la '+available
+ $('news').hidden=false
+}
+window.windNews=async()=>{
+ try{
+  const list=await history()
+  available=number(list[0].version)>number(VERSION)?list[0].version:''
+  showNews(available?'Hay una versión nueva':'Historial · Tienes la última versión ('+VERSION+')',list)
+ }catch{warn('No se pudo cargar el historial. Comprueba la conexión.');setTimeout(()=>warn(''),5000)}
+}
+function closeNews(){$('news').hidden=true;if(launched)$('canvas').focus()}
+$('closeNews').onclick=closeNews
+$('openNews').onclick=()=>window.windNews()
+$('openNews').textContent='Novedades · Versión '+VERSION
+async function checkUpdate(){
+ if(Date.now()-checking<60000)return
+ checking=Date.now()
+ try{
+  const [last]=await history()
+  available=number(last.version)>number(VERSION)?last.version:''
+  if(available)$('openNews').textContent='Actualizar a la '+available
+ }catch{}
+}
+setInterval(checkUpdate,600000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()})
+// Guarda, renueva los archivos de la caché y recarga.
+window.windUpdate=async()=>{
+ $('update').disabled=true
+ $('update').textContent='Actualizando…'
+ try{
+  if(owner&&!conflict){
+   await flush()
+   for(let i=0;sending&&i<50;i++)await new Promise(r=>setTimeout(r,100))
+   if(desired!==latest)await flush()
+  }
+  await Promise.all(['./','index.js','index.wasm'].map(async file=>{const r=await fetch(file,{cache:'no-cache'});if(!r.ok)throw Error(file);await r.arrayBuffer()}))
+  sessionStorage.setItem(updatingKey,available)
+  location.reload()
+ }catch{
+  warn('No se pudo actualizar. Comprueba la conexión e inténtalo otra vez.')
+  setTimeout(()=>warn(''),6000)
+  $('update').disabled=false
+  $('update').textContent='Actualizar a la '+available
+ }
+}
+$('update').onclick=()=>window.windUpdate()
+// Tras actualizar, resume los cambios desde la última versión que vio el jugador.
+async function announce(){
+ let seen='',returning=false,target=''
+ try{
+  seen=localStorage.getItem(seenKey)||''
+  returning=Object.keys(localStorage).some(key=>key.startsWith('windoftrade:'))
+  target=sessionStorage.getItem(updatingKey)||''
+  sessionStorage.removeItem(updatingKey)
+ }catch{}
+ if(target&&number(target)>number(VERSION)){
+  warn('La versión '+target+' todavía se está publicando. Prueba dentro de unos minutos.')
+  setTimeout(()=>warn(''),8000)
+ }
+ if(seen!==VERSION&&returning){
+  try{
+   const list=(await history()).filter(e=>number(e.version)<=number(VERSION)&&(seen?number(e.version)>number(seen):e.version===VERSION))
+   if(list.length)showNews('Actualizado a la '+VERSION,list)
+  }catch{return}
+ }
+ try{localStorage.setItem(seenKey,VERSION)}catch{}
+}
+// El juego consulta si debe esperar y si hay una versión nueva.
+window.windState=()=>(window.windMustTurn()||!$('news').hidden?'1':'0')+available
 const server={url:'https://rvldkdzwkjdjotistrzt.supabase.co',publishableKey:'sb_publishable_gI7vc8n4d6NCEcSjUwSoPg_Zp6YoZgD'}
 let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
 let pendingKey, cachedToken='', lastSent=0, timer=0, dueAt=Infinity
@@ -225,7 +338,7 @@ async function start(){
  $('status').hidden=false
  try{
   const engine=new Engine(config)
-  await engine.startGame({onProgress:(now,total)=>{if(total)document.querySelector('progress').value=now/total}})
+  await engine.startGame({mainPack:pack,onProgress:(now,total)=>{if(total)document.querySelector('progress').value=now/total}})
   $('status').hidden=true
   $('canvas').focus()
  }catch(err){warn('No se pudo cargar el juego. Vuelve a abrir la página.');console.error(err)}
@@ -297,6 +410,8 @@ async function init(){
   $('submit').disabled=false
  }catch{notice.textContent='No se pudo conectar. Recarga la página para volver a intentar.'}
 }
+announce()
+checkUpdate()
 init()
 </script>
 </body></html>

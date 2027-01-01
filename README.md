@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.11.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.12.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -50,6 +50,10 @@ El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje d
 ## Pruebas
 
 Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio` o `-- aventura` para ejecutar solo ese bloque; los dos pueden ejecutarse a la vez.
+
+## Publicar una versión
+
+Cambia el número en `project.godot` y en `VERSION` de `web/inicio.html`, y añade la entrada al principio de `web/novedades.json`. Las pruebas comprueban que los tres coinciden. Sube `novedades.json` a `gh-pages` junto con la exportación: la página lo consulta al abrirse, al volver a ella y cada 10 minutos para ofrecer el botón de actualizar. Tras actualizar, el jugador ve los cambios desde la última versión que abrió.
 
 ## Guardado en la nube
 

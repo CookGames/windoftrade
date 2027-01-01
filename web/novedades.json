@@ -1,0 +1,32 @@
+[
+ {"version":"0.12.0","fecha":"2027-01-01","titulo":"Historial y actualizaciones","puntos":[
+  "Historial con los cambios de cada versión, en Personaje y en la pantalla de inicio.",
+  "Botón para actualizar a la última versión cuando haya una nueva.",
+  "Después de cada actualización, un mensaje resume lo que ha cambiado."]},
+ {"version":"0.11.0","fecha":"2027-01-01","titulo":"Economía más dura","puntos":[
+  "Los trofeos y las piezas de equipo se venden por menos oro.",
+  "La tienda y las mejoras de la taberna cuestan más.",
+  "Subir de nivel requiere más experiencia."]},
+ {"version":"0.10.0","fecha":"2027-01-01","titulo":"Tierras peligrosas","puntos":[
+  "Cinco ciudades nuevas: Robledal, Dehesa, Pedregal, Olivares y Almadraba.",
+  "Siete monstruos nuevos: serpientes, duendes, escorpiones, osos, espectros, gólems y dragones.",
+  "Cada monstruo suelta sus propios trofeos y piezas de equipo.",
+  "Los caminos son seguros, pero fuera de ellos hay más de 300 monstruos.",
+  "Los monstruos reaparecen a los 2 minutos."]},
+ {"version":"0.9.0","fecha":"2027-01-01","titulo":"En horizontal","puntos":[
+  "En el móvil se juega en horizontal, con un aviso para girarlo.",
+  "Botones y textos más grandes en el móvil."]},
+ {"version":"0.8.1","fecha":"2027-01-01","titulo":"Un mundo más grande","puntos":[
+  "El casco, las botas y el amuleto se ven en el personaje.",
+  "Pueblos más separados y cámara más cercana.",
+  "Mapamundi casi a pantalla completa, con zoom y desplazamiento.",
+  "El personaje se detiene al soltar el joystick en todos los móviles."]},
+ {"version":"0.7.0","fecha":"2027-01-01","titulo":"Equipo y taberna","puntos":[
+  "Atributos mejorables al subir de nivel.",
+  "Taberna con mejoras permanentes, como una mochila más grande.",
+  "Cinco ranuras y 100 piezas de equipo con cinco rarezas.",
+  "Cuentas con la partida guardada en la nube."]},
+ {"version":"0.6.0","fecha":"2027-01-01","titulo":"Aventura","puntos":[
+  "Combate contra lobos y bandidos.",
+  "Diez poblaciones, encargos y alijos escondidos."]}
+]
