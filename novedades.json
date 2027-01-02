@@ -1,4 +1,9 @@
 [
+ {"version":"0.25.0","fecha":"2027-01-02","titulo":"El tiempo cuenta","puntos":[
+  "De noche los monstruos pegan un 25 % más.",
+  "A cambio, de noche dan un 30 % más de experiencia y sueltan más equipo y de mejor calidad.",
+  "Con lluvia, los monstruos te ven de más cerca.",
+  "Con lluvia, el trigo, la sal y el pescado se pagan un 20 % más en las ciudades que no los producen."]},
  {"version":"0.24.0","fecha":"2027-01-02","titulo":"Día, noche y lluvia","puntos":[
   "El día dura 16 minutos, con atardecer, noche y amanecer.",
   "De noche brillan los faroles, llevas tu propia luz y salen las luciérnagas.",
