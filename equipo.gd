@@ -156,6 +156,10 @@ static func rarity(id: int) -> int:
 static func color(id: int) -> Color:
 	return Color(COLORS[rarity(id)])
 
+# El color de la rareza, oscuro para leerse sobre pergamino.
+static func ink(id: int) -> Color:
+	return [Color("5b4a3a"),Color("2f7a1f"),Color("1f5f9e"),Color("7d2fae"),Color("b35600")][rarity(id)]
+
 static func bonus(id: int, stat: int) -> int:
 	return ITEMS[id][2+stat] if id>=0 else 0
 

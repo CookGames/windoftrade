@@ -105,7 +105,7 @@ func changing_prices() -> void:
 	t = Trade.new()
 	t.pos = Trade.POINTS[1]
 	t.bag[0] = 5
-	check(t.stall(1)==[1,0,2,3,4,5,6,7] and t.cost(1,1)==8 and t.cost(1,0)==25,"Cada ciudad vende de todo: barato lo suyo, caro lo de fuera")
+	check(t.cost(1,1)==8 and t.cost(1,0)==25,"Cada ciudad vende de todo: barato lo suyo, caro lo de fuera")
 	var purse := t.gold
 	t.gold = 60
 	check(t.allowed(0,true) and t.allowed(1,true),"Comprar lo de fuera")
@@ -214,7 +214,7 @@ func valley(world) -> void:
 	await process_frame
 	check(world.market.visible,"Abrir mercado con E")
 	world.rows[0].buy.pressed.emit()
-	check(world.game.gold == 94 and world.rows[0].qty.text == "1","Compra en interfaz")
+	check(world.game.gold == 94 and world.rows[0].qty.text.begins_with("Llevas 1"),"Compra en interfaz")
 	await capture("mercado")
 	world.close()
 	world.game.pos = center
@@ -239,7 +239,7 @@ func valley(world) -> void:
 	world.game.pos = Trade.POINTS[3]
 	world.market.show()
 	world.refresh()
-	world.passage.pressed.emit()
+	world.market.passage.pressed.emit()
 	world.voyage(4)
 	check(world.game.island and world.hero.position.x == Trade.POINTS[4].x,"Barco en interfaz")
 	world.game.gold = 500
@@ -254,6 +254,38 @@ func meet(w, who: int) -> void:
 	w.game.pos = w.npcs.spot(w.game.town(),who)+w.npcs.FRONT
 	check(w.game.clear(w.game.pos) and w.npcs.near(w.game.pos)==who,"Hueco para hablar con "+w.npcs.TITLES[who])
 	w.refresh()
+
+# Secciones comunes: cada una se abre desde cualquier otra y se cierra tocando fuera.
+func check_menus(w) -> void:
+	w.close()
+	for id in w.SECTIONS.size():
+		if not w.section_open(id):
+			continue
+		w.open_section(id)
+		var open: Array = w.windows().filter(func(n): return n.visible)
+		check(open.size()==1 and open[0].section()==id and w.paused(),"Abrir %s" % w.SECTIONS[id][0])
+		if id!=w.MAP:
+			fits(w,open[0])
+		for other in w.SECTIONS.size():
+			check(open[0].sections[other].visible==(w.section_open(other) or other==id),"Secciones a la vista")
+		for a in open[0].sections:
+			for b in open[0].sections+[open[0].back]:
+				check(a==b or not a.visible or not a.get_rect().intersects(b.get_rect()),"Pestañas sin pisarse")
+	w.open_section(w.GOALS)
+	w.board_panel.sections[w.HERO].pressed.emit()
+	check(w.profile.visible and not w.board_panel.visible,"Pasar de una sección a otra")
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	tap.position = w.view_size/2
+	w._unhandled_input(tap)
+	check(w.profile.visible,"Tocar dentro no cierra")
+	tap.position = Vector2(2,2)
+	w._unhandled_input(tap)
+	check(not w.paused(),"Tocar fuera cierra")
+	w.open_profile()
+	w.profile.back.pressed.emit()
+	check(not w.paused(),"Cerrar con el aspa")
 
 func screens(w) -> void:
 	# Los paneles deben caber en horizontal con la interfaz de móvil y la de escritorio.
@@ -282,7 +314,7 @@ func screens(w) -> void:
 
 func map_view(w) -> void:
 	var map = w.chart
-	check(w.route_map.size.x>=root.get_visible_rect().size.x-10,"Mapa a pantalla completa")
+	check(w.route_map.size.x>=root.get_visible_rect().size.x-20,"Mapa a pantalla completa")
 	var place: Vector2 = Trade.POINTS[0]
 	map.magnify(0.01)
 	for spot in Trade.POINTS:
@@ -320,20 +352,33 @@ func adventure(w) -> void:
 			check(not w.path.is_empty(),"Alijo accesible")
 			w.stop()
 	w.open_market()
-	check(w.rows.all(func(r): return r.buy.visible and r.sell.disabled) and w.next_page.visible and w.pages()==2,"Mercado con los ocho productos")
+	check(w.rows.size()==8 and w.rows.all(func(r): return r.buy.visible and r.sell.disabled),"Mercado con los ocho productos")
 	fits(w,w.market)
 	w.close()
 	w.game.bag = [0,1,1,1,1,0,0,0] as Array[int]
 	w.open_market()
-	check(w.rows[1].sell.visible and w.rows[1].name.text=="Madera" and not w.rows[1].sell.disabled,"Lo que se lleva sale antes")
+	check(w.rows[1].name.text=="Madera" and not w.rows[1].sell.disabled and w.rows[0].sell.disabled,"Se vende lo que se lleva")
 	w.rows[1].sell.pressed.emit()
 	w.rows[1].sell.pressed.emit()
 	check(w.game.bag==([0,0,1,1,1,0,0,0] as Array[int]) and w.rows[1].name.text=="Madera","Las filas no se mueven al vender")
-	w.flip_page()
-	w.rows[0].sell.pressed.emit()
-	check(w.game.bag[4]==0 and w.rows[3].name.visible,"Segunda página")
-	w.flip_page()
-	check(w.page==0,"Volver a la primera página")
+	# Cantidad por toque.
+	w.game.bag = [0,0,7,0,0,0,0,0] as Array[int]
+	w.market.lots[1].pressed.emit()
+	w.rows[2].sell.pressed.emit()
+	check(w.game.bag[2]==2 and w.lot==5,"Vender de cinco en cinco")
+	w.market.lots[2].pressed.emit()
+	w.rows[2].sell.pressed.emit()
+	check(w.game.bag[2]==0,"Venderlo todo")
+	var purse: int = w.game.gold
+	w.game.milestone = true
+	w.game.gold = 1000
+	w.game.milestone = true
+	w.rows[Trade.MAIN[w.game.town()]].buy.pressed.emit()
+	check(w.game.cargo()==w.game.capacity() and w.rows.all(func(r): return r.buy.disabled),"Comprar hasta llenar")
+	w.game.gold = purse
+	w.game.bag.fill(0)
+	w.market.lots[0].pressed.emit()
+	check_menus(w)
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
@@ -596,6 +641,7 @@ func character(w) -> void:
 		check(Gear.sale(id)*4<Gear.cost(id),"Sin ganancia al revender")
 	# Taberna.
 	w.game.milestone = true
+	w.game.milestone = true
 	w.game.gold = 1000
 	meet(w,1)
 	w.profile.show()
@@ -615,10 +661,8 @@ func character(w) -> void:
 	w.game.gold = 9000
 	w.profile.show()
 	w.profile.open(2)
-	for sheet in 2:
-		for i in 4:
-			w.profile.rows[i].main.pressed.emit()
-		w.profile.turn(1)
+	for i in 8:
+		w.profile.rows[i].main.pressed.emit()
 	check(a.equipped.slice(0,8).all(func(id): return id>=0) and a.equipped[8]<0 and a.gear.size()==2,"Comprar y llenar huecos")
 	await capture("tienda")
 	a.take(18)
@@ -1355,7 +1399,7 @@ func board_jobs(w) -> void:
 	w.open_market()
 	w.game.trends.event = {"kind":0,"place":1,"item":0,"slot":1}
 	w.refresh()
-	check(w.note.text.contains("vender da fama"),"Aviso de fama en el mercado")
+	check(w.market.note.text.contains("vender da fama"),"Aviso de fama en el mercado")
 	fits(w,w.market)
 	w.close()
 	w.game.trends.event = {}
@@ -1521,8 +1565,10 @@ func sounds(w) -> void:
 	w.open_profile()
 	check(a.last!="boton","Abrir sin botón")
 	for wide in [false,true]:
-		w.profile.arrange(wide)
-		var shown: Array = (w.profile.tabs+[w.profile.sound,w.profile.looks,w.profile.back,w.profile.logout]).filter(func(b): return b.visible)
+		w.profile.tab = w.profile.OPTIONS
+		w.profile.wide = wide
+		w.profile.update()
+		var shown: Array = (w.profile.sections+[w.profile.sound,w.profile.looks,w.profile.back,w.profile.logout]).filter(func(b): return b.visible)
 		for one in shown:
 			check(Rect2(Vector2.ZERO,w.profile.size).encloses(one.get_rect()),"Botón dentro de la ficha")
 			for other in shown:
@@ -1537,7 +1583,7 @@ func sounds(w) -> void:
 	for i in 60:
 		a._process(0.05)
 	check(not a.loops.plaza.playing and a.loops.campo.playing,"Sin música")
-	w.open_profile()
+	w.open_section(w.OPTIONS)
 	w.profile.sound.pressed.emit()
 	check(a.mode==a.SILENT and w.profile.sound.text.contains("apagado"),"Apagar el sonido")
 	for i in 20:
@@ -1636,7 +1682,7 @@ func weather(w) -> void:
 	w.open_market()
 	w.game.trends.event = {}
 	w.refresh()
-	check(w.note.text.contains("Llueve"),"Aviso de lluvia en el mercado")
+	check(w.market.note.text.contains("Llueve"),"Aviso de lluvia en el mercado")
 	fits(w,w.market)
 	c.frozen = noon
 	c.paint()

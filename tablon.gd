@@ -1,10 +1,9 @@
-extends Panel
+extends "res://ventana.gd"
 # Panel de encargos (tablón del pueblo y encargos en curso), de logros y de la caravana.
 
 const Trade = preload("res://comercio.gd")
 enum { JOBS, GOALS, CARAVAN }
 const PAGE := 8
-var world
 var tab := JOBS
 var page := 0
 # Página de los encargos en curso y qué encargo ocupa cada hueco (GUILD, el del gremio).
@@ -15,9 +14,6 @@ var listed := []
 var listed_at := Vector2i(-1,-1)
 var shown := []
 var more: Button
-var title: Label
-var tabs := []
-var back: Button
 var heads := []
 var offers := []
 var mine := []
@@ -34,15 +30,10 @@ var purse: Button
 var upgrade: Button
 
 func setup(scene) -> void:
-	world = scene
-	add_theme_stylebox_override("panel",world.box(world.INK,8))
-	title = world.label(self,Rect2(),"",19,world.GOLD)
-	for i in 3:
-		tabs.append(world.button(self,Rect2(),["Encargos","Logros","Caravana"][i],open.bind(i)))
-		tabs[i].add_theme_font_size_override("font_size",15)
-	back = world.button(self,Rect2(),"Volver al valle",world.close)
+	build(scene,true)
 	for i in 2:
-		heads.append(world.label(self,Rect2(),"",15))
+		heads.append(world.label(self,Rect2(),"",16))
+		heads[i].add_theme_font_override("font",Look.HEADLINE)
 	for i in 3:
 		offers.append(card(accept.bind(i)))
 	for i in 4:
@@ -50,28 +41,31 @@ func setup(scene) -> void:
 	for i in PAGE:
 		goals.append(card(claim.bind(i)))
 	more = world.button(self,Rect2(),"",flip_mine)
-	foot = world.label(self,Rect2(),"",13,world.MUTED)
+	foot = world.label(self,Rect2(),"",13,Look.SOFT)
 	next = world.button(self,Rect2(),"",flip)
 	for i in 2:
-		cards.append(world.panel(self,Rect2(),Color("20353a"),6))
+		cards.append(world.sheet(self))
 	for i in 2:
-		ends.append({"less":world.button(self,Rect2(),"«",turn.bind(i,-1)),"name":left(17,world.PAPER),"info":left(13,world.MUTED),"more":world.button(self,Rect2(),"»",turn.bind(i,1))})
+		ends.append({"icon":Look.picture(self),"less":world.button(self,Rect2(),"«",turn.bind(i,-1)),"name":left(17,Look.TEXT),"info":left(13,Look.SOFT),"more":world.button(self,Rect2(),"»",turn.bind(i,1))})
 		for key in ["name","info"]:
 			ends[i][key].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for i in 7:
-		lines.append(left(14,world.GOLD if i in [3,4] else world.PAPER))
+		lines.append(left(14,Look.PRICE if i in [3,4] else Look.TEXT))
 	sendoff = world.button(self,Rect2(),"",dispatch)
 	purse = world.button(self,Rect2(),"",collect)
 	upgrade = world.button(self,Rect2(),"",improve)
 	hide()
 
 func card(action: Callable, second := Callable()) -> Dictionary:
-	var made := {"frame":world.panel(self,Rect2(),Color("20353a"),6),"name":left(15,world.PAPER),"info":left(12,world.MUTED),
-		"state":left(12,world.GOLD),"act":world.button(self,Rect2(),"",action)}
-	made.act.add_theme_font_size_override("font_size",14)
+	var made := {"frame":world.sheet(self),"icon":Look.picture(self),"name":left(16,Look.TEXT),"info":left(12,Look.SOFT),
+		"state":left(12,Look.PRICE),"act":world.button(self,Rect2(),"",action)}
+	made.name.add_theme_font_override("font",Look.HEADLINE)
+	made.act.add_theme_font_size_override("font_size",15)
 	if second.is_valid():
-		made.drop = world.button(self,Rect2(),"Dejar",second)
-		made.drop.add_theme_font_size_override("font_size",13)
+		made.drop = world.button(self,Rect2(),"×",second)
+		Look.dress(made.drop,Look.REDS,Look.RED,20.0)
+		made.drop.add_theme_font_size_override("font_size",22)
+		made.drop.tooltip_text = "Dejar el encargo"
 	return made
 
 func left(size_px: int, color: Color) -> Label:
@@ -98,35 +92,25 @@ func flip_mine() -> void:
 	mine_page += 1
 	update()
 
-func place(node: Control, rect: Rect2) -> void:
-	node.position = rect.position
-	node.size = rect.size
+func section() -> int:
+	return [world.JOBS,world.GOALS,world.CARAVAN][tab]
 
 func put(made: Dictionary, at: Vector2, size_px: Vector2) -> void:
 	place(made.frame,Rect2(at,size_px))
-	var used := 108.0+(66.0 if made.has("drop") else 0.0)
-	place(made.name,Rect2(at+Vector2(10,3),Vector2(size_px.x-used-10,24)))
-	place(made.info,Rect2(at+Vector2(10,27),Vector2(size_px.x-used-10,20)))
-	place(made.state,Rect2(at+Vector2(10,47),Vector2(size_px.x-used-10,20)))
+	var used := 158.0+(44.0 if made.has("drop") else 0.0)
+	place(made.icon,Rect2(at+Vector2(6,(size_px.y-46)/2),Vector2(46,46)))
+	place(made.name,Rect2(at+Vector2(58,3),Vector2(size_px.x-used-10,24)))
+	place(made.info,Rect2(at+Vector2(58,27),Vector2(size_px.x-used-10,20)))
+	place(made.state,Rect2(at+Vector2(58,47),Vector2(size_px.x-used-10,20)))
 	place(made.act,Rect2(at+Vector2(size_px.x-102,(size_px.y-46)/2),Vector2(94,46)))
 	if made.has("drop"):
-		place(made.drop,Rect2(at+Vector2(size_px.x-168,(size_px.y-46)/2),Vector2(60,46)))
+		place(made.drop,Rect2(at+Vector2(size_px.x-144,(size_px.y-46)/2),Vector2(38,46)))
 
 func arrange() -> void:
 	var wide: bool = not world.portrait
 	size = Vector2(780,420) if wide else Vector2(464,770)
 	position = (world.view_size-size)/2
 	var w := size.x
-	if wide:
-		place(title,Rect2(10,6,w-474,38))
-		for i in 3:
-			place(tabs[i],Rect2(w-460+i*96,6,92,40))
-		place(back,Rect2(w-168,6,158,40))
-	else:
-		place(title,Rect2(0,6,w,34))
-		for i in 3:
-			place(tabs[i],Rect2(8+i*98,44,94,40))
-		place(back,Rect2(w-156,44,148,40))
 	var half := 378.0 if wide else w-16
 	var right := Vector2(394,52) if wide else Vector2(8,350)
 	place(heads[0],Rect2(8,52 if wide else 90,half,24))
@@ -147,8 +131,9 @@ func arrange() -> void:
 		var y := top.y+12+i*68
 		place(ends[i].less,Rect2(top.x+10,y,56,56))
 		place(ends[i].more,Rect2(top.x+half-66,y,56,56))
-		place(ends[i].name,Rect2(top.x+70,y+4,half-140,26))
-		place(ends[i].info,Rect2(top.x+70,y+30,half-140,22))
+		place(ends[i].icon,Rect2(top.x+72,y+4,48,48))
+		place(ends[i].name,Rect2(top.x+122,y+4,half-192,26))
+		place(ends[i].info,Rect2(top.x+122,y+30,half-192,22))
 	for i in 2:
 		place(lines[i],Rect2(top.x+14,top.y+152+i*25,half-28,24))
 	place(sendoff,Rect2(top.x+10,top.y+222,half-20,56))
@@ -171,19 +156,15 @@ func update() -> void:
 	arrange()
 	for node in get_children():
 		node.hide()
-	for node in [title,back,foot]+tabs:
-		node.show()
-	var waiting: int = world.game.goals.pending()
-	tabs[1].text = "Logros (%d)" % waiting if waiting>0 else "Logros"
-	for i in 3:
-		for state in ["normal","hover"]:
-			tabs[i].add_theme_stylebox_override(state,world.box(Color("c07a2c") if i==tab else Color("30655b")))
+	foot.show()
+	title.text = ""
 	if tab==JOBS:
 		draw_jobs()
 	elif tab==GOALS:
 		draw_goals()
 	else:
 		draw_caravan()
+	crown(title.text)
 
 func start_draft() -> void:
 	var c = world.game.caravan
@@ -225,6 +206,7 @@ func draw_caravan() -> void:
 		for part in ends[i].values():
 			part.show()
 		lines[i].show()
+		ends[i].icon.texture = Look.icon(Trade.MAIN[draft[i]])
 		ends[i].name.text = Trade.TOWNS[draft[i]]
 		ends[i].info.text = "Produce "+Trade.GOODS[Trade.MAIN[draft[i]]].to_lower()
 	# Distancia y gastos de la ruta elegida, sin decir si conviene.
@@ -272,14 +254,23 @@ func improve() -> void:
 		start_draft()
 		changed()
 
-func reveal(made: Dictionary, title_text: String, info: String, state: String, act_text: String) -> void:
+# Dibujo de un encargo: lo que se entrega, el arma de caza o el carro del envío.
+func art(job: Dictionary) -> Texture2D:
+	var jobs = world.game.jobs
+	return Look.icon(job.what if job.kind==jobs.DELIVER else Look.WAGON) if job.kind!=jobs.HUNT else preload("res://equipo.gd").icon(5)
+
+func reveal(made: Dictionary, picture: Texture2D, title_text: String, info: String, state: String, act_text: String) -> void:
 	for part in made.values():
 		part.show()
+	made.icon.texture = picture
 	made.name.text = title_text
 	made.info.text = info
 	made.state.text = state
 	made.act.text = act_text
 	made.act.visible = not act_text.is_empty()
+	if act_text.is_empty():
+		for key in ["name","info","state"]:
+			made[key].size.x = made.frame.size.x-66
 	made.act.disabled = false
 
 func draw_jobs() -> void:
@@ -301,7 +292,7 @@ func draw_jobs() -> void:
 		for i in listed.size():
 			var job: Dictionary = jobs.offer(game,town,listed[i])
 			var done: bool = job.key in jobs.taken
-			reveal(offers[i],jobs.describe(game,job),"%d oro · Fama +%d%s" % [job.gold,job.fame," · Equipo" if job.gear else ""],
+			reveal(offers[i],art(job),jobs.describe(game,job),"%d oro · Fama +%d%s" % [job.gold,job.fame," · Equipo" if job.gear else ""],
 				"Ya lo has aceptado" if done else "Tiempo: %s" % jobs.clock(job.left) if job.kind==jobs.EXPRESS else "Se cobra aquí","Aceptar")
 			offers[i].act.disabled = not jobs.can_accept(job)
 		var need: int = jobs.RANKS[mini(jobs.rank(town),jobs.RANKS.size()-1)]
@@ -331,7 +322,7 @@ func draw_jobs() -> void:
 		var ready: bool = jobs.ready(game,job)
 		var hunting: bool = job.kind==jobs.HUNT and job.done<job.amount
 		var state: String = "Listo para cobrar" if ready else "Llevas %d de %d" % [mini(game.bag[job.what],job.amount),job.amount] if job.kind==jobs.DELIVER else "Cazados: %d de %d" % [job.done,job.amount] if job.kind==jobs.HUNT else "Quedan %s" % jobs.clock(job.left)
-		reveal(mine[i],"Paquete urgente" if job.kind==jobs.EXPRESS else jobs.describe(game,job),"%s · %d oro" % [Trade.TOWNS[job.goal],job.gold],state,"Cobrar" if ready else "Buscar" if hunting else "Ir")
+		reveal(mine[i],art(job),"Paquete urgente" if job.kind==jobs.EXPRESS else jobs.describe(game,job),"%s · %d oro" % [Trade.TOWNS[job.goal],job.gold],state,"Cobrar" if ready else "Buscar" if hunting else "Ir")
 
 # Lo que falta para poder llevar otro encargo.
 func room_text(jobs) -> String:
@@ -344,7 +335,7 @@ func room_text(jobs) -> String:
 func draw_guild(game, made: Dictionary, town: int) -> void:
 	var row: Array = Trade.JOBS[game.delivered]
 	var ready: bool = town==row[0] and game.bag[row[1]]>=row[2]
-	reveal(made,"Gremio: %d de %s" % [row[2],Trade.GOODS[row[1]].to_lower()],"%s · Prima de %d oro" % [Trade.TOWNS[row[0]],row[3]],
+	reveal(made,Look.icon(row[1]),"Gremio: %d de %s" % [row[2],Trade.GOODS[row[1]].to_lower()],"%s · Prima de %d oro" % [Trade.TOWNS[row[0]],row[3]],
 		"Listo para cobrar" if ready else "Llevas %d de %d" % [mini(game.bag[row[1]],row[2]),row[2]],"Cobrar" if ready else "Ir")
 	made.drop.hide()
 
@@ -356,7 +347,8 @@ func draw_goals() -> void:
 		var row: Array = g.LIST[list[i]]
 		var got: bool = list[i] in g.reached
 		var paid: bool = list[i] in g.claimed
-		reveal(goals[i],row[0],row[1],"Conseguido" if paid else "Premio: %d oro" % row[4] if got else "%d de %d · Premio: %d oro" % [mini(g.progress(world.game,row[2]),row[3]),row[3],row[4]],"" if paid or not got else "Cobrar")
+		reveal(goals[i],Look.icon(Look.CUP),row[0],row[1],"Conseguido" if paid else "Premio: %d oro" % row[4] if got else "%d de %d · Premio: %d oro" % [mini(g.progress(world.game,row[2]),row[3]),row[3],row[4]],"" if paid or not got else "Cobrar")
+		goals[i].icon.modulate = Color.WHITE if got else Color(0.55,0.5,0.45,0.45)
 	foot.text = "%d de %d logros.%s" % [g.reached.size(),g.LIST.size()," Próximo título: %s." % g.upcoming() if not g.upcoming().is_empty() else " ¡Tienes el título más alto!"]
 	next.text = "Más   %d/%d" % [page+1,ceili(g.LIST.size()/float(PAGE))]
 	next.show()

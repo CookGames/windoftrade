@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.32.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.33.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -16,7 +16,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 
 ## Combate en móvil
 
-- Arrastra el pulgar izquierdo para moverte. Mantén **ATACAR** a la derecha para golpear al enemigo más cercano que esté a tu alcance. En ordenador puedes mantener la barra espaciadora.
+- Arrastra el pulgar izquierdo para moverte. Mantén el botón de la **espada**, a la derecha, para golpear al enemigo más cercano que esté a tu alcance. En ordenador puedes mantener la barra espaciadora.
 - El mapa muestra enemigos con rombos. Puedes tocar un rombo para acercarte. Los caminos y los pueblos son zonas seguras; fuera de ellos abundan los monstruos. El viaje automático a un punto del mapa prefiere los caminos.
 - Si golpeas a un monstruo, te persigue y ataca también dentro de los caminos y los pueblos hasta que te alejas o pasan 12 segundos sin lucha. Mientras te persigue no recuperas vida.
 - Cada monstruo deja su propio trofeo y, a veces, uno raro más valioso. No ocupan carga y se venden al **tendero** de cualquier ciudad. Todos reaparecen a los 2 minutos de juego, salvo que estés a menos de 7 metros de su guarida.
@@ -30,6 +30,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 
 - Camina con **WASD** o las **flechas**. Pulsa **E** junto a las casas y usa el ratón para comprar o vender. Cierra el mercado con **Esc**.
 - Abre el mapa con **M** y ajusta la distancia de la cámara con la rueda del ratón.
+- Los menús comparten una ventana (`ventana.gd`, aspecto en `menus/`). Arriba están las secciones Personaje, Equipo, Encargos, Caravana, Logros, Mapa y Ajustes, y la tienda o la taberna si estás junto a su encargado. Se cierran con la × o tocando fuera. En el mercado se elige la cantidad por toque: 1, 5 o todo lo posible.
 - El mapamundi ocupa casi toda la pantalla. Arrástralo para moverte y usa **+**, **−**, **Ver todo** o la rueda del ratón para el zoom. El punto rojo marca tu posición. Toca un pueblo o un punto transitable de tu región para iniciar el recorrido. Usa el joystick o el teclado para desviarte.
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.

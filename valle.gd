@@ -9,26 +9,34 @@ const DANGER := Color("ff9a7d")
 const GOLD := Color("ffd584")
 const PAPER := Color("fff3d4")
 const MUTED := Color("bbd2c8")
+const Look = preload("res://menus/estilo.gd")
+# Secciones de los menús: nombre e icono. El orden es el de las pestañas.
+enum { SHOP, TAVERN, HERO, GEAR, JOBS, CARAVAN, GOALS, MAP, OPTIONS }
+const SECTIONS := [["Tienda",Look.FORGE],["Taberna",Look.MUG],["Personaje",Look.HERO],["Equipo",Look.CHEST],["Encargos",Look.BOARD],["Caravana",Look.WAGON],["Logros",Look.CUP],["Mapa",Look.CHART],["Ajustes",Look.OPTIONS]]
+# Unidades por toque en los mercados.
+const LOTS := [1,5,99]
+var lot := 1
+# Accesos directos de arriba: [botón, aviso, sección].
+var shortcuts := []
 
 
 @onready var hero = $Mercader
 @onready var cam: Camera3D = $Camera3D
 @onready var hud: CanvasLayer = $Interfaz
 var game := Trade.new()
-var market: Panel
+var market := preload("res://lonja.gd").new()
 var victory: Panel
 var hint: Label
 var money: Label
 var cargo: Label
-var heading: Label
-var passage: Button
-var note: Label
 var rows := []
 var last_town := -2
 var combat := preload("res://combate.gd").new()
 var attack_button: Button
 var player_button: Button
 var health: ProgressBar
+var level_label: Label
+var life_label: Label
 var profile: Panel
 var npcs := preload("res://ciudadanos.gd").new()
 const City = preload("res://ciudad.gd")
@@ -54,10 +62,6 @@ var ambience := preload("res://ambiente.gd").new()
 # Con quién se puede hablar ahora, o -1.
 var host := -1
 var view_size := Vector2(960,540)
-var next_page: Button
-var page := 0
-# Productos del mercado abierto. No cambia al vender, para que los botones no se muevan.
-var stall: Array[int] = []
 # Último suceso anunciado.
 var announced := -1
 var checkpoint := 0
@@ -83,7 +87,7 @@ var inset := 0.0
 var in_danger := false
 var warning_wait := 0.0
 var action: Button
-var route_map: Panel
+var route_map
 var mission: Button
 var toggle: Button
 var region: Label
@@ -99,9 +103,6 @@ const NO_TOUCH := -(1<<40)
 var touch_id := NO_TOUCH
 var touch_check := 0.0
 var chart: Control
-var map_title: Label
-var map_help: Label
-var map_tools := []
 var sailing := 0.0
 var sailing_to_island := true
 var feedback := 0.0
@@ -120,7 +121,24 @@ func panel(parent: Node, rect: Rect2, color := INK, radius := 5) -> Panel:
 	node.add_theme_stylebox_override("panel", box(color,radius))
 	return node
 
-func label(parent: Node, rect: Rect2, value: String, size_px := 16, color := PAPER) -> Label:
+# Dentro de una ventana se escribe con tinta; sobre el mundo, en claro.
+func on_paper(node: Node) -> bool:
+	while node is Control:
+		if node.has_meta("papel"):
+			return true
+		node = node.get_parent()
+	return false
+
+func sheet(parent: Node) -> Panel:
+	var node := Panel.new()
+	parent.add_child(node)
+	node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	node.add_theme_stylebox_override("panel",Look.sheet())
+	return node
+
+func label(parent: Node, rect: Rect2, value: String, size_px := 16, color := Color.TRANSPARENT) -> Label:
+	if color.a==0:
+		color = Look.TEXT if on_paper(parent) else PAPER
 	var node := Label.new()
 	parent.add_child(node)
 	node.text = value
@@ -139,11 +157,7 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 	node.size = rect.size
 	node.text = value
 	node.focus_mode = Control.FOCUS_NONE
-	node.add_theme_stylebox_override("normal",box(Color("30655b")))
-	node.add_theme_stylebox_override("hover",box(Color("448374")))
-	node.add_theme_stylebox_override("pressed",box(Color("234842")))
-	node.add_theme_stylebox_override("disabled",box(Color("263a3c")))
-	node.add_theme_color_override("font_color",PAPER)
+	Look.dress(node)
 	node.pressed.connect(func(): audio.play("boton"))
 	node.pressed.connect(action)
 	return node
@@ -177,13 +191,32 @@ func _ready() -> void:
 	census = label(hud,Rect2(0,44,244,20),"",13,PAPER)
 	census.add_theme_color_override("font_outline_color",INK)
 	census.add_theme_constant_override("outline_size",5)
-	var purse := panel(hud,Rect2(13,13,257,44),Color("16282ce8"),11)
-	money = label(purse,Rect2(0,0,122,44),"",17,GOLD)
-	cargo = label(purse,Rect2(119,0,120,44),"",15)
-	toggle = button(hud,Rect2(0,13,114,45),"Mapa  M",show_map)
+	var purse := panel(hud,Rect2(13,72,250,38))
+	purse.add_theme_stylebox_override("panel",Look.patch(Look.WOOD,Color("d9c3ae")))
+	money = label(purse,Rect2(38,0,84,38),"",17,GOLD)
+	cargo = label(purse,Rect2(150,0,74,38),"",16)
+	for i in 2:
+		Look.picture(purse,[Look.COINS,Look.BAG][i]).set_deferred("size",Vector2(28,28))
+		purse.get_child(-1).position = Vector2([10,124][i],5)
+		for node in [[money,cargo][i]]:
+			node.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+			node.add_theme_font_override("font",Look.HEADLINE)
+			node.add_theme_color_override("font_outline_color",Look.TEXT)
+			node.add_theme_constant_override("outline_size",4)
+	for id in [GEAR,JOBS,MAP,OPTIONS]:
+		var b := button(hud,Rect2(0,12,52,52),"",show_map if id==MAP else open_section.bind(id))
+		b.icon = Look.icon(SECTIONS[id][1])
+		b.expand_icon = true
+		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.tooltip_text = SECTIONS[id][0]
+		shortcuts.append([b,Look.badge(b),id])
+		if id==MAP:
+			toggle = b
 	update_button = button(hud,Rect2(0,65,142,44),"¡Actualizar!",open_news)
-	update_button.add_theme_stylebox_override("normal",box(Color("b06f22")))
-	mission = button(hud,Rect2(13,65,257,44),"",mission_tap)
+	Look.mark(update_button,true)
+	mission = button(hud,Rect2(13,116,250,38),"",mission_tap)
+	mission.add_theme_font_size_override("font_size",14)
+	mission.clip_text = true
 	action = button(hud,Rect2(0,0,236,55),"",talk)
 	hint = label(hud,Rect2(0,0,430,45),"",16)
 	hint.add_theme_color_override("font_outline_color",INK)
@@ -209,12 +242,15 @@ func _ready() -> void:
 	people.setup(self)
 	build_rpg()
 	build_map()
-	build_market()
+	hud.add_child(market)
+	market.setup(self)
 	# Después de los botones, para desplegarse por encima.
 	hud.add_child(pack)
 	pack.setup(self,purse)
 	victory = panel(hud,Rect2(245,182,470,176))
-	label(victory,Rect2(0,22,470,55),"¡Has reunido 500 de oro!",25,GOLD)
+	victory.set_meta("papel",true)
+	victory.add_theme_stylebox_override("panel",Look.window())
+	label(victory,Rect2(0,22,470,55),"¡Has reunido 500 de oro!",25,Look.PRICE)
 	button(victory,Rect2(25,99,200,50),"Seguir explorando",continue_game)
 	button(victory,Rect2(245,99,200,50),"Nueva partida",restart)
 	get_window().size_changed.connect(resize)
@@ -497,25 +533,38 @@ func restore(source: Dictionary) -> bool:
 	return true
 
 func build_rpg() -> void:
-	player_button = button(hud,Rect2(13,116,257,55),"",open_profile)
+	player_button = button(hud,Rect2(13,10,250,56),"",open_profile)
 	player_button.add_theme_font_size_override("font_size",15)
-	player_button.add_theme_stylebox_override("normal",box(INK,9))
+	var face := Look.picture(player_button,Look.HERO)
+	face.position = Vector2(6,5)
+	face.size = Vector2(46,46)
+	level_label = label(player_button,Rect2(58,5,118,24),"",17)
+	life_label = label(player_button,Rect2(150,5,90,24),"",14,PAPER)
+	for node in [level_label,life_label]:
+		node.add_theme_font_override("font",Look.HEADLINE)
+		node.add_theme_color_override("font_outline_color",Look.TEXT)
+		node.add_theme_constant_override("outline_size",4)
+	level_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	life_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	shortcuts.append([player_button,Look.badge(player_button),HERO])
 	health = ProgressBar.new()
 	player_button.add_child(health)
 	health.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	health.position = Vector2(12,40)
+	health.position = Vector2(58,33)
 	health.show_percentage = false
-	health.add_theme_stylebox_override("fill",box(Color("f07855"),3))
-	health.add_theme_stylebox_override("background",box(Color("572e2a"),3))
-	health.size = Vector2(233,7)
-	attack_button = button(hud,Rect2(0,0,100,100),"ATACAR",combat.attack)
+	health.add_theme_stylebox_override("fill",box(Color("e5533d"),5))
+	health.add_theme_stylebox_override("background",box(Color("4a2c17"),5))
+	health.size = Vector2(182,13)
+	attack_button = button(hud,Rect2(0,0,100,100),"",combat.attack)
 	attack_button.button_down.connect(begin_attack)
 	attack_button.button_up.connect(combat.cancel)
-	attack_button.add_theme_color_override("font_color",PAPER)
+	attack_button.expand_icon = true
+	attack_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	for state in ["normal","hover","pressed"]:
 		var style := box(Color("9e3928") if state=="normal" else Color("c55b33"),50)
-		style.set_border_width_all(3)
-		style.border_color = GOLD
+		style.set_border_width_all(5)
+		style.border_color = Color("7a4a25")
+		style.set_content_margin_all(18)
 		attack_button.add_theme_stylebox_override(state,style)
 	message = label(hud,Rect2(0,0,438,44),"",18,GOLD)
 	message.add_theme_color_override("font_outline_color",INK)
@@ -537,7 +586,9 @@ func update_player() -> void:
 	var stats = game.rpg
 	health.max_value = stats.max_hp()
 	health.value = stats.hp
-	player_button.text = "Nv. %d  ·  Vida %d/%d  ·  %s" % [stats.level,stats.hp,stats.max_hp(),"+%d puntos" % stats.points() if stats.points()>0 else "Equipo"]
+	level_label.text = "Nivel %d" % stats.level
+	life_label.text = "%d/%d" % [stats.hp,stats.max_hp()]
+	attack_button.icon = Gear.icon(maxi(0,stats.equipped[0]))
 	attack_button.modulate = Color("ffc19c") if combat.cooldown>0.15 else Color.WHITE
 
 func notify_player(text: String) -> void:
@@ -560,64 +611,54 @@ func rescue() -> void:
 	audio.play("derrota")
 	notify_player("Rescate en %s   ·   −%d oro" % [Trade.TOWNS[checkpoint],lost])
 
-func open_profile(tab := 0) -> void:
+func windows() -> Array:
+	return [profile,market,town_panel,home_panel,board_panel,route_map]
+
+# Abre una sección general y cierra lo que hubiera.
+func open_section(id: int) -> void:
 	if sailing>0 or victory.visible:
 		return
 	stop()
-	route_map.hide()
-	market.hide()
-	town_panel.hide()
-	home_panel.hide()
-	board_panel.hide()
-	profile.tab = tab
-	profile.page = 0
-	profile.visible = not profile.visible
+	for node in windows():
+		node.hide()
+	match id:
+		MAP: route_map.show()
+		JOBS,GOALS,CARAVAN:
+			board_panel.open([JOBS,GOALS,CARAVAN].find(id))
+		_:
+			profile.show()
+			profile.open([HERO,GEAR,SHOP,TAVERN,OPTIONS].find(id))
 	refresh()
 
-func flip_page() -> void:
-	page = (page+1)%pages()
-	refresh()
+# La tienda y la taberna solo aparecen junto a su encargado.
+func section_open(id: int) -> bool:
+	return nearby()==(npcs.SHOPKEEPER if id==SHOP else npcs.INNKEEPER) if id in [SHOP,TAVERN] else true
 
-func pages() -> int:
-	return maxi(1,ceili(stall.size()/4.0))
+# Avisos pendientes de una sección.
+func section_badge(id: int) -> int:
+	match id:
+		HERO: return game.rpg.points()
+		GOALS: return game.goals.pending()
+		JOBS: return game.jobs.active.filter(func(job): return game.jobs.ready(game,job)).size()
+		OPTIONS: return int(not new_version.is_empty())
+	return 0
+
+# Abre la ficha por una pestaña, o la cierra si ya estaba abierta.
+func open_profile(tab := 0) -> void:
+	if profile.visible:
+		close()
+	else:
+		open_section([HERO,GEAR,SHOP,TAVERN,OPTIONS][tab])
 
 func continue_game() -> void:
 	game.milestone = true
 	refresh()
 
 func build_map() -> void:
-	route_map = panel(hud,Rect2(0,0,470,490))
-	map_title = label(route_map,Rect2(0,4,470,38),"Mapamundi",22,GOLD)
-	chart = preload("res://mapamundi.gd").new()
-	route_map.add_child(chart)
-	chart.position = Vector2(8,44)
-	chart.setup(self)
-	map_help = label(route_map,Rect2(0,0,464,28),"Arrastra para moverte   ·   Toca un punto para ir",14,MUTED)
-	map_tools = [
-		button(route_map,Rect2(0,0,58,48),"−",chart.magnify.bind(1/1.4)),
-		button(route_map,Rect2(0,0,58,48),"+",chart.magnify.bind(1.4)),
-		button(route_map,Rect2(0,0,104,48),"Ver todo",chart.magnify.bind(0.01)),
-		button(route_map,Rect2(0,0,180,48),"Volver al valle",close)
-	]
-	route_map.hide()
-
-# El mapa ocupa casi toda la pantalla.
-func fit_map(area: Vector2) -> void:
-	route_map.size = area-Vector2(8+inset*2,16)
-	route_map.position = Vector2(4+inset,8)
-	var inner := route_map.size
-	map_title.size.x = inner.x if portrait else 190.0
-	map_help.position = Vector2(0,inner.y-84) if portrait else Vector2(190,10)
-	map_help.size.x = inner.x if portrait else 380.0
-	map_help.visible = portrait or inner.x>=940
-	chart.size = inner-Vector2(16,132 if portrait else 52)
-	var x := 8.0 if portrait else inner.x-4*6-58*2-104-140
-	for tool in map_tools:
-		tool.position = Vector2(x,inner.y-54 if portrait else 4.0)
-		tool.size.y = 48 if portrait else 36
-		x += tool.size.x+8
-	var back: Button = map_tools[3]
-	back.size.x = inner.x-8-back.position.x
+	route_map = preload("res://atlas.gd").new()
+	hud.add_child(route_map)
+	route_map.setup(self)
+	chart = route_map.chart
 
 func resize() -> void:
 	var window := get_window()
@@ -639,8 +680,13 @@ func resize() -> void:
 	# Con muesca, los controles se apartan de los dos lados.
 	for node in [money.get_parent(),mission,player_button]:
 		node.position.x = 13+inset
-	toggle.position.x = size.x-128-inset
-	update_button.position = Vector2(toggle.position.x-28,65)
+	for i in 4:
+		var wide := 44.0 if portrait else 52.0
+		shortcuts[i][0].size = Vector2(wide,wide)
+		shortcuts[i][0].position = Vector2(size.x-13-inset-(4-i)*(wide+4)+4,12)
+	for row in shortcuts:
+		row[1].position = Vector2(row[0].size.x-15,-4)
+	update_button.position = Vector2(size.x-155-inset,72)
 	pack.update()
 	town_panel.update()
 	home_panel.update()
@@ -652,37 +698,12 @@ func resize() -> void:
 		node.position.x -= inset
 	view_size = size
 	profile.arrange(not portrait)
+	route_map.arrange()
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
 	census.position = region.position+Vector2(0,30)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
 	message.position = Vector2((size.x-438)/2,size.y-252 if portrait else size.y-165)
-	fit_map(size)
 	victory.position = (size-victory.size)/2
-	market.size = Vector2(472,600) if portrait else Vector2(730,416)
-	market.position = (size-market.size)/2
-	heading.size.x = market.size.x
-	heading.size.x -= 127
-	heading.add_theme_font_size_override("font_size",19 if portrait else 23)
-	next_page.position.x = market.size.x-126
-	note.position.x = 8
-	for i in 4:
-		market.get_child(i+1).visible = not portrait
-		var y := 62+103*i
-		var row = rows[i]
-		row.name.position = Vector2(0,y) if portrait else Vector2(12,95+48*i)
-		row.price.position = Vector2(100,y) if portrait else Vector2(124,95+48*i)
-		row.qty.position = Vector2(174,y) if portrait else Vector2(206,95+48*i)
-		row.trend.position = Vector2(246,y) if portrait else Vector2(502,95+48*i)
-		for j in 2:
-			var b: Button = row.sell if j else row.buy
-			b.position = Vector2(13+j*227,y+37) if portrait else Vector2(288+110*j,95+48*i)
-			b.size = Vector2(218,56) if portrait else Vector2(100,36)
-	note.position.y = 473 if portrait else 289
-	note.size.x = market.size.x-16
-	passage.position = Vector2(8,526) if portrait else Vector2(40,345)
-	passage.size = Vector2(234,60) if portrait else Vector2(322,42)
-	market.get_child(-1).position = Vector2(249,526) if portrait else Vector2(477,345)
-	market.get_child(-1).size.y = 60 if portrait else 42
 	refresh()
 
 func camera() -> void:
@@ -720,16 +741,10 @@ func _notification(what: int) -> void:
 			save_progress()
 
 func show_map() -> void:
-	if sailing>0 or victory.visible:
-		return
-	stop()
-	profile.hide()
-	market.hide()
-	town_panel.hide()
-	home_panel.hide()
-	board_panel.hide()
-	route_map.visible = not route_map.visible
-	refresh()
+	if route_map.visible:
+		close()
+	else:
+		open_section(MAP)
 
 func travel(i: int) -> void:
 	close()
@@ -856,9 +871,7 @@ func approach_plot(screen: Vector2) -> bool:
 func open_market() -> void:
 	if game.town()>=0 and not paused():
 		stop()
-		page = 0
 		game.trends.advance(Time.get_unix_time_from_system(),Trade.MAIN)
-		stall = game.stall(game.town())
 		market.show()
 		refresh()
 
@@ -1024,6 +1037,13 @@ func release_lost_touches(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if paused():
+		# Tocar fuera de la ventana la cierra.
+		var tap: bool = event is InputEventScreenTouch or (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT and event.device!=InputEvent.DEVICE_ID_EMULATION)
+		if tap and event.pressed and not must_turn:
+			for node in windows():
+				if node.visible and not node.get_global_rect().grow(10).has_point(event.position):
+					close()
+					break
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and touch_id==NO_TOUCH and event.position.x < get_viewport().get_visible_rect().size.x*0.5:
@@ -1080,37 +1100,13 @@ func _input(event: InputEvent) -> void:
 		press = Vector2.INF
 		stick = Vector2.ZERO
 
-func build_market() -> void:
-	market = panel(hud,Rect2(115,63,730,416))
-	market.hide()
-	heading = label(market,Rect2(0,10,730,41),"",23,GOLD)
-	for i in 4:
-		label(market,Rect2([12,124,206,502][i],55,[112,82,82,220][i],30),
-			["Producto","Comp./Vend.","Carga","Precio de venta"][i],14,MUTED)
-	for i in 4:
-		var y := 95+i*48
-		var item := label(market,Rect2(12,y,112,36),Trade.GOODS[i])
-		var trend := label(market,Rect2(502,y,220,36),"",16,GOLD)
-		rows.append({
-			"name": item, "trend": trend,
-			"price": label(market,Rect2(124,y,82,36),""),
-			"qty": label(market,Rect2(206,y,82,36),""),
-			"buy": button(market,Rect2(288,y,100,36),"Comprar",exchange.bind(i,true)),
-			"sell": button(market,Rect2(398,y,100,36),"Vender",exchange.bind(i,false))
-		})
-	next_page = button(market,Rect2(0,8,117,46),"",flip_page)
-	note = label(market,Rect2(0,289,300,42),"",14,MUTED)
-	passage = button(market,Rect2(40,345,322,42),"",sail)
-	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
-
-
 func refresh() -> void:
 	dirty = true
 	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible and not home_panel.visible and not board_panel.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
-	money.text = "%d oro" % game.gold
-	cargo.text = "Carga %d / %d" % [game.cargo(),game.capacity()]
+	money.text = str(game.gold)
+	cargo.text = "%d/%d" % [game.cargo(),game.capacity()]
 	pack.update()
 	victory.visible = game.gold>=Trade.GOAL and not game.milestone and sailing<=0
 	if victory.visible:
@@ -1126,6 +1122,11 @@ func refresh() -> void:
 		game.goals.visit(last_town)
 	attack_button.visible = not paused()
 	player_button.visible = not paused()
+	for row in shortcuts:
+		row[0].visible = not paused()
+		var count := section_badge(row[2])+(section_badge(GOALS) if row[2]==JOBS else 0)
+		row[1].visible = count>0
+		row[1].text = str(count)
 	message.visible = not paused()
 	update_player()
 	if profile.visible:
@@ -1136,6 +1137,8 @@ func refresh() -> void:
 		home_panel.update()
 	if board_panel.visible:
 		board_panel.update()
+	if route_map.visible:
+		route_map.update()
 	host = nearby()
 	action.visible = not paused() and host>=0
 	if host>=0:
@@ -1143,49 +1146,19 @@ func refresh() -> void:
 	region.visible = not paused()
 	census.visible = region.visible
 	show_region()
-	toggle.visible = not paused()
 	update_button.visible = not paused() and not new_version.is_empty()
 	mission.visible = not paused()
 	show_mission()
 	hint.visible = not paused()
 	if message.text.is_empty():
-		hint.text = "Izquierda para andar   ·   Mantén ATACAR" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
+		hint.text = "Izquierda para andar   ·   Mantén la espada para atacar" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
 		feedback = 5
 	if not storage_warning.is_empty():
 		hint.text = storage_warning
 		feedback = -1
 	if not market.visible:
 		return
-	heading.text = "%s   ·   %d oro   ·   %d/%d" % [Trade.TOWNS[last_town],game.gold,game.cargo(),game.capacity()]
-	next_page.visible = pages()>1
-	next_page.text = "Más   %d/%d" % [page+1,pages()]
-	for i in rows.size():
-		var used := page*4+i<stall.size()
-		for part in rows[i].values():
-			part.visible = used
-		if not used:
-			continue
-		var index := stall[page*4+i]
-		var change: float = game.trends.factor(last_town,index,Trade.MAIN)
-		rows[i].name.text = Trade.GOODS[index]
-		rows[i].trend.text = "Alto" if change>1.05 else "Muy bajo" if change<0.7 else "Bajo" if change<0.95 else "Normal"
-		rows[i].trend.add_theme_color_override("font_color",SAFE if change>1.05 else DANGER if change<0.95 else MUTED)
-		rows[i].price.text = "%s / %d" % [str(game.cost(last_town,index)),game.value(last_town,index)]
-		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[index])
-		rows[i].buy.disabled = not game.allowed(index,true)
-		rows[i].sell.disabled = not game.allowed(index,false)
-	passage.visible = last_town in [3,4]
-	passage.disabled = not game.can_sail()
-	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
-	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s. Lo demás viene de lejos y sale caro." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
-	var rumor := gossip()
-	var event: Dictionary = game.trends.event
-	if not event.is_empty() and event.place==last_town:
-		note.text += "\n%s aquí: vender da fama (%d). Quedan %d min." % ["Feria" if event.kind==game.trends.FAIR else "Escasez de "+Trade.GOODS[event.item].to_lower(),game.jobs.fame[last_town],game.trends.minutes_left()]
-	elif not rumor.is_empty():
-		note.text += "\n%s. Quedan %d min." % [rumor,game.trends.minutes_left()]
-	elif game.trends.raining:
-		note.text += "\nLlueve: trigo, sal y pescado se pagan más donde no los producen."
+	market.update()
 
 # Suceso que sube los precios en algún pueblo, o vacío.
 func gossip() -> String:
@@ -1325,8 +1298,10 @@ func close() -> void:
 	refresh()
 
 func exchange(item: int, buy: bool) -> void:
-	game.trade(stall[item+page*4],buy)
-	urgent = true
+	var done := 0
+	while done<lot and game.trade(item,buy):
+		done += 1
+	urgent = done>0 or urgent
 	refresh()
 
 func sail() -> void:

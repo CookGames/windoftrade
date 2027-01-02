@@ -1,27 +1,26 @@
-extends Panel
-# Panel del personaje: atributos, equipo, tienda de piezas y taberna.
+extends "res://ventana.gd"
+# Personaje: atributos, equipo, tienda de piezas, taberna y ajustes.
 
 const Gear = preload("res://equipo.gd")
 const Trade = preload("res://comercio.gd")
-const TABS := ["Atributos","Equipo","Tienda","Taberna"]
-enum { STATS, GEAR, SHOP, TAVERN }
-const ROWS := 4
+enum { STATS, GEAR, SHOP, TAVERN, OPTIONS }
+const ROWS := 8
 const Town = preload("res://ciudadanos.gd")
 # Casillas del inventario y de los huecos del personaje.
 const CELL := 54.0
-const COLUMNS := 5
+const COLUMNS := 7
 const LINES := 3
 # Columna y fila de cada hueco alrededor de la miniatura.
 const PLACES := [Vector2(1,0),Vector2(0,0),Vector2(0,1),Vector2(0,3),Vector2(1,1),Vector2(1,2),Vector2(0,2),Vector2(1,3),Vector2(1,4)]
-var world
+# Piezas que ilustran los atributos e iconos de las mejoras de la taberna.
+const STAT_ART := [5,-1,45,-1,225]
+const TAVERN_ART := [Look.BAG,Look.CHEST,Look.STEW,Look.BOOK,Look.BOOTS]
 var tab := STATS
 # Hueco elegido, que filtra el inventario, o -1. Pieza elegida del inventario, o -1.
 var slot := -1
 var chosen := -1
 var page := 0
 var wide := true
-var title: Label
-var tabs := []
 var slots := []
 var cells := []
 var rows := []
@@ -38,139 +37,98 @@ var previous: Button
 var following: Button
 var sell_loot: Button
 var logout: Button
-var back: Button
 var news: Button
 var looks: Button
 var sound: Button
-var content: Control
 # Posiciones del inventario que muestran las casillas.
 var shown := []
 
 func setup(scene) -> void:
-	world = scene
-	size = Vector2(464,522)
-	add_theme_stylebox_override("panel",world.box(world.INK,8))
-	# El contenido va en un nodo propio para colocar las pestañas arriba o a la izquierda.
-	content = Control.new()
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(content)
-	title = world.label(self,Rect2(0,4,464,32),"",20,world.GOLD)
-	for i in TABS.size():
-		tabs.append(world.button(self,Rect2(10+i*112,40,108,42),TABS[i],open.bind(i)))
-	summary = world.label(content,Rect2(8,86,448,46),"",15)
+	build(scene,true)
+	summary = world.label(self,Rect2(),"",15)
 	figure = preload("res://muestra.gd").new()
 	add_child(figure)
 	for i in Gear.SLOTS.size():
 		slots.append(cell(pick.bind(i)))
 	for i in COLUMNS*LINES:
 		cells.append(cell(choose.bind(i)))
-	totals = world.label(self,Rect2(0,0,280,50),"",14)
-	detail = world.label(self,Rect2(0,0,312,24),"",16)
-	perks = world.label(self,Rect2(0,0,312,22),"",14)
-	change = world.label(self,Rect2(0,0,312,22),"",13,world.MUTED)
-	wear_button = world.button(self,Rect2(0,0,152,46),"Equipar",put_on)
-	sell_button = world.button(self,Rect2(0,0,152,46),"Vender",sell_piece)
-	for i in 5:
-		var name_label: Label = world.label(content,Rect2(14,0,260,24),"",16)
-		var info: Label = world.label(content,Rect2(14,0,260,22),"",13,world.MUTED)
-		for l in [name_label,info]:
+	totals = world.label(self,Rect2(),"",14)
+	detail = world.label(self,Rect2(),"",17)
+	detail.add_theme_font_override("font",Look.HEADLINE)
+	perks = world.label(self,Rect2(),"",14)
+	change = world.label(self,Rect2(),"",13,Look.SOFT)
+	wear_button = world.button(self,Rect2(),"Equipar",put_on)
+	sell_button = world.button(self,Rect2(),"Vender",sell_piece)
+	for i in ROWS:
+		var row := {"frame":world.sheet(self),"icon":Look.picture(self),"name":world.label(self,Rect2(),"",16),
+			"info":world.label(self,Rect2(),"",13,Look.SOFT),"main":world.button(self,Rect2(),"",act.bind(i))}
+		row.name.add_theme_font_override("font",Look.HEADLINE)
+		for l in [row.name,row.info]:
 			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 			l.clip_text = true
-		var main: Button = world.button(content,Rect2(0,0,0,0),"",act.bind(i))
-		main.add_theme_font_size_override("font_size",15)
-		var picture := TextureRect.new()
-		content.add_child(picture)
-		picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		picture.size = Vector2(46,46)
-		rows.append({"name":name_label,"info":info,"main":main,"icon":picture})
-	previous = world.button(self,Rect2(10,402,72,44),"<",turn.bind(-1))
-	following = world.button(self,Rect2(382,402,72,44),">",turn.bind(1))
-	footer = world.label(self,Rect2(86,402,292,44),"",15)
-	sell_loot = world.button(content,Rect2(10,402,444,44),"",sell_drops)
-	back = world.button(self,Rect2(10,462,218,50),"Volver al valle",world.close)
-	logout = world.button(self,Rect2(236,462,218,50),"Guardado local",world.leave_account)
-	logout.add_theme_font_size_override("font_size",14)
-	news = world.button(self,Rect2(0,0,0,0),"Novedades",world.open_news)
-	news.add_theme_font_size_override("font_size",14)
-	news.visible = OS.has_feature("web")
-	looks = world.button(self,Rect2(0,0,0,0),"",world.ambience.choose)
-	looks.add_theme_font_size_override("font_size",13)
-	sound = world.button(self,Rect2(0,0,0,0),"",world.audio.choose)
-	sound.add_theme_font_size_override("font_size",13)
+		row.main.add_theme_font_size_override("font_size",15)
+		rows.append(row)
+	previous = world.button(self,Rect2(),"«",turn.bind(-1))
+	following = world.button(self,Rect2(),"»",turn.bind(1))
+	footer = world.label(self,Rect2(),"",15)
+	sell_loot = world.button(self,Rect2(),"",sell_drops)
+	sound = world.button(self,Rect2(),"",world.audio.choose)
+	looks = world.button(self,Rect2(),"",world.ambience.choose)
+	news = world.button(self,Rect2(),"Novedades",world.open_news)
+	logout = world.button(self,Rect2(),"Guardado local",world.leave_account)
 	hide()
+
+func section() -> int:
+	return [world.HERO,world.GEAR,world.SHOP,world.TAVERN,world.OPTIONS][tab]
 
 func cell(action: Callable) -> Button:
 	var b: Button = world.button(self,Rect2(0,0,CELL,CELL),"",action)
 	b.expand_icon = true
+	b.add_theme_font_override("font",Look.BODY)
 	b.add_theme_font_size_override("font_size",10)
-	b.add_theme_color_override("font_color",world.MUTED)
+	b.add_theme_constant_override("outline_size",0)
+	for state in ["font_color","font_hover_color","font_pressed_color","font_disabled_color"]:
+		b.add_theme_color_override(state,Look.SOFT)
 	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	return b
 
-# En horizontal las pestañas pasan a la izquierda y el panel cabe en pantallas bajas.
 func arrange(landscape: bool) -> void:
 	wide = landscape
-	var gear := tab==GEAR
-	var side := 158.0
-	size = Vector2(780 if gear else 464+side,412) if wide else Vector2(464,776 if gear else 522)
+	size = Vector2(780,420) if wide else Vector2(464,776)
 	position = (world.view_size-size)/2
-	title.size.x = size.x-(side if wide else 110.0)
-	var doll := Vector2(side+14,42) if wide else Vector2(92,88)
-	var bag := Vector2(side+306,42) if wide else Vector2(76,404)
+	var w := size.x
+	# Equipo: el personaje con sus huecos y, al lado, el inventario.
+	var doll := Vector2(14,56) if wide else Vector2(94,94)
+	var bag := Vector2(334,58) if wide else Vector2(17,458)
 	var lines := LINES if wide else 2
 	for i in slots.size():
-		slots[i].position = doll+Vector2(PLACES[i].x*222,PLACES[i].y*(CELL+5))
-	figure.position = doll+Vector2(CELL+2,0)
-	figure.size = Vector2(164,290 if wide else 236)
-	totals.position = doll+Vector2(0,304)
-	totals.size = Vector2(276,50)
-	if not wide:
-		# En vertical falta alto: los totales van bajo la columna izquierda.
-		totals.position = doll+Vector2(CELL,240)
-		totals.size = Vector2(168,56)
-		totals.add_theme_font_size_override("font_size",12)
+		slots[i].position = doll+Vector2(PLACES[i].x*226,PLACES[i].y*(CELL+5))
+	place(totals,Rect2(doll+Vector2(0,304),Vector2(282,50)))
 	for i in cells.size():
-		cells[i].position = bag+Vector2(i%COLUMNS,int(i/COLUMNS))*(CELL+8)
+		cells[i].position = bag+Vector2(i%COLUMNS,int(i/float(COLUMNS)))*(CELL+8)
 	var y := bag.y+lines*(CELL+8)
-	detail.position = Vector2(bag.x-4,y+46)
-	perks.position = Vector2(bag.x-4,y+70)
-	change.position = Vector2(bag.x-4,y+92)
-	wear_button.position = Vector2(bag.x-3,y+118)
-	sell_button.position = Vector2(bag.x+157,y+118)
-	if gear:
-		previous.position = Vector2(bag.x,y)
-		following.position = Vector2(bag.x+238,y)
-		footer.position = Vector2(bag.x+66,y)
-		footer.size = Vector2(170,40)
-	else:
-		var low := 306.0 if tab==SHOP else 358.0
-		previous.position = Vector2(10+(side if wide else 0.0),low+(0.0 if wide else 44.0))
-		following.position = Vector2(390+(side if wide else 0.0),low+(0.0 if wide else 44.0))
-		footer.position = Vector2(86+(side if wide else 0.0),low+(0.0 if wide else 44.0))
-		footer.size = Vector2(292,40)
-	for b in [previous,following]:
-		b.size = Vector2(64,40)
-	content.position = Vector2(side,-44) if wide else Vector2.ZERO
-	title.position = Vector2(side if wide else 0.0,4)
-	for i in tabs.size():
-		tabs[i].position = Vector2(10,10+i*54) if wide else Vector2(10+i*112,40)
-		tabs[i].size = Vector2(side-10,48) if wide else Vector2(108,42)
-	news.position = Vector2(10,236) if wide else Vector2(356,4)
-	news.size = Vector2(side-10,50) if wide else Vector2(98,32)
-	looks.position = Vector2(10,180) if wide else Vector2(234,40)
-	looks.size = Vector2(side-10,50) if wide else Vector2(106,42)
-	sound.position = Vector2(10,122) if wide else Vector2(346,40)
-	sound.size = Vector2(side-10,50) if wide else Vector2(106,42)
-	sound.visible = tab==STATS
-	sound.text = "Sonido:\n"+world.audio.NAMES[world.audio.mode]
-	looks.visible = tab==STATS
-	looks.text = "Gráficos:\n%s" % ("altos" if world.ambience.high else "bajos")
-	var bottom := size.y-60
-	back.position = Vector2(10,352) if wide else Vector2(10,bottom)
-	back.size = Vector2(side-10,50) if wide else Vector2(218,50)
-	logout.position = Vector2(10,294) if wide else Vector2(236,bottom)
-	logout.size = Vector2(side-10,50) if wide else Vector2(218,50)
-	logout.add_theme_font_size_override("font_size",13 if wide else 14)
+	var half := 426.0
+	place(previous,Rect2(bag.x,y,64,40))
+	place(following,Rect2(bag.x+half-60,y,64,40))
+	place(footer,Rect2(bag.x+68,y,half-132,40))
+	place(detail,Rect2(bag.x,y+44,half,26))
+	place(perks,Rect2(bag.x,y+70,half,20))
+	place(change,Rect2(bag.x,y+90,half,20))
+	place(wear_button,Rect2(bag.x,y+114,half/2-4,48))
+	place(sell_button,Rect2(bag.x+half/2+4,y+114,half/2-4,48))
+	place(figure,Rect2(doll+Vector2(CELL+2,0),Vector2(168,292)))
+	if tab==STATS:
+		place(figure,Rect2(28,54,210,262) if wide else Rect2(127,92,210,230))
+		place(summary,Rect2(10,312,246,100) if wide else Rect2(8,322,w-16,76))
+		for i in 5:
+			place_row(i,Vector2(266,56+i*71) if wide else Vector2(8,404+i*71),Vector2(506 if wide else w-16,65))
+	elif tab in [SHOP,TAVERN]:
+		place(summary,Rect2(10,50,w-20,40) if wide else Rect2(8,92,w-16,42))
+		for i in ROWS:
+			place_row(i,Vector2(8+i%2*386,94+int(i/2.0)*68) if wide else Vector2(8,140+i*68),Vector2(378 if wide else w-16,62))
+		place(sell_loot,Rect2(w/2-210,368,420,46) if wide else Rect2(8,710,w-16,54))
+	for i in 4:
+		place([sound,looks,news,logout][i],Rect2(30+i%2*366,90+int(i/2.0)*110,354,86) if wide else Rect2(20,120+i*110,w-40,90))
 
 func open(which: int) -> void:
 	tab = which
@@ -196,20 +154,18 @@ func turn(step: int) -> void:
 	chosen = -1
 	update()
 
-func place_row(i: int, y: float, picture := false) -> void:
+func place_row(i: int, at: Vector2, span: Vector2) -> void:
 	var row: Dictionary = rows[i]
-	var left := 66.0 if picture else 14.0
-	row.icon.visible = picture
-	row.icon.position = Vector2(13,y)
-	row.name.position = Vector2(left,y)
-	row.info.position = Vector2(left,y+23)
-	row.name.size.x = 318-left
-	row.info.size.x = 318-left
-	row.main.position = Vector2(324,y+1)
-	row.main.size = Vector2(130,44)
-	row.name.add_theme_color_override("font_color",world.PAPER)
-	for part in ["name","info","main"]:
-		row[part].show()
+	place(row.frame,Rect2(at,span))
+	place(row.icon,Rect2(at+Vector2(7,(span.y-48)/2),Vector2(48,48)))
+	place(row.name,Rect2(at+Vector2(64,span.y/2-25),Vector2(span.x-180,26)))
+	place(row.info,Rect2(at+Vector2(64,span.y/2+1),Vector2(span.x-180,20)))
+	place(row.main,Rect2(at+Vector2(span.x-112,(span.y-48)/2),Vector2(104,48)))
+
+func show_row(i: int) -> void:
+	for part in rows[i].values():
+		part.show()
+	rows[i].name.add_theme_color_override("font_color",Look.TEXT)
 
 func update() -> void:
 	var a = world.game.rpg
@@ -219,56 +175,55 @@ func update() -> void:
 	if (tab==SHOP and host!=Town.SHOPKEEPER) or (tab==TAVERN and host!=Town.INNKEEPER):
 		tab = STATS
 	arrange(wide)
-	title.text = ["Personaje","Equipo","Tienda","Taberna"][tab]
+	for node in get_children():
+		node.hide()
+	var text: String = ["Personaje","Equipo","Tienda","Taberna","Ajustes"][tab]
 	if tab in [SHOP,TAVERN]:
-		title.text += " de %s   ·   %d oro" % [Trade.TOWNS[town],world.game.gold]
-	for i in tabs.size():
-		tabs[i].visible = i<SHOP or i==tab
-		if wide:
-			tabs[i].position.y = 10+mini(i,2)*54
-		for state in ["normal","hover"]:
-			tabs[i].add_theme_stylebox_override(state,world.box(Color("c07a2c") if i==tab else Color("30655b")))
-	summary.visible = tab!=GEAR
-	for node in slots+cells+[figure,totals,detail,perks,change,wear_button,sell_button]:
-		node.visible = tab==GEAR
-	previous.visible = tab in [GEAR,SHOP]
-	following.visible = previous.visible
-	footer.visible = tab!=TAVERN
-	sell_loot.visible = tab==SHOP
-	for row in rows:
-		for part in row.values():
-			part.hide()
-	var account: bool = world.cloud!=null and not str(world.cloud.user()).is_empty()
-	logout.disabled = not account
-	news.text = "Novedades" if world.new_version.is_empty() else "Actualizar a\n"+world.new_version
-	logout.text = "Cerrar sesión\n"+str(world.cloud.status()) if account else "Guardado local"
+		text += " de %s   ·   %d oro" % [Trade.TOWNS[town],world.game.gold]
+	crown(text)
 	match tab:
 		STATS: draw_stats(a)
 		GEAR: draw_gear(a,town)
 		SHOP: draw_shop(a,town)
 		TAVERN: draw_tavern(a)
+		OPTIONS: draw_options()
+
+func draw_options() -> void:
+	sound.text = "Sonido\n"+world.audio.NAMES[world.audio.mode]
+	looks.text = "Gráficos\n%s" % ("Altos" if world.ambience.high else "Bajos, para que vaya más fluido")
+	var account: bool = world.cloud!=null and not str(world.cloud.user()).is_empty()
+	logout.disabled = not account
+	logout.text = "Cerrar sesión\n"+str(world.cloud.status()) if account else "Partida guardada\nen este dispositivo"
+	news.text = "Novedades" if world.new_version.is_empty() else "Actualizar a la\n"+world.new_version
+	for b in [sound,looks,logout]:
+		b.show()
+	news.visible = OS.has_feature("web")
 
 func draw_stats(a) -> void:
-	summary.text = "Nivel %d   ·   EXP %d/%d   ·   Vida %d/%d   ·   Bajas %d\nATQ %d  ·  DEF %d  ·  Crítico %d%%  ·  Vel. +%d%%  ·  Suerte %d" % [a.level,a.xp,a.required(),a.hp,a.max_hp(),a.kills,a.power(),a.defense(),a.crit(),a.speed(),a.luck()]
+	figure.show()
+	figure.show_gear(a.equipped)
+	summary.show()
+	summary.text = "Nivel %d   ·   Experiencia %d/%d\nVida %d/%d   ·   Bajas %d\nAtaque %d   ·   Defensa %d\n%s" % [a.level,a.xp,a.required(),a.hp,a.max_hp(),a.kills,a.power(),a.defense(),"Te quedan %d puntos" % a.points() if a.points()>0 else "Cada nivel da %d puntos" % a.POINTS_PER_LEVEL]
 	for i in 5:
-		place_row(i,140+i*52)
+		show_row(i)
+		rows[i].icon.texture = Gear.icon(STAT_ART[i]) if STAT_ART[i]>=0 else Look.icon(Look.STEW if i==1 else Look.BOOTS)
 		rows[i].name.text = "%s   %d" % [a.STATS[i],a.stats[i]]
 		rows[i].info.text = a.STAT_HELP[i]
 		rows[i].main.text = "Mejorar"
 		rows[i].main.disabled = a.points()<=0
-	footer.text = "Puntos disponibles: %d" % a.points() if a.points()>0 else "Cada nivel da %d puntos" % a.POINTS_PER_LEVEL
 
 func frame(b: Button, id: int, picked: bool, empty := "") -> void:
 	b.icon = Gear.icon(id) if id>=0 else null
 	b.text = empty if id<0 else ""
 	for state in ["normal","hover","pressed","disabled"]:
-		var style: StyleBoxFlat = world.box(Color("3f6b60") if picked else Color("22383b"),6)
-		style.set_border_width_all(3 if picked else 2)
-		style.border_color = Gear.color(id) if id>=0 else Color("41595a")
-		style.set_content_margin_all(3)
+		var style: StyleBoxFlat = Look.sheet(Color("fff6d8") if picked else Color("e6cb98") if id>=0 else Color("eed9ae"),Gear.color(id).darkened(0.25) if id>=0 else Color("d3b27c"))
+		style.set_border_width_all(4 if picked else 3 if id>=0 else 2)
+		style.set_content_margin_all(4)
 		b.add_theme_stylebox_override(state,style)
 
 func draw_gear(a, town: int) -> void:
+	for node in slots+cells+[figure,totals,detail,perks,change,previous,following,footer]:
+		node.show()
 	figure.show_gear(a.equipped)
 	shown.clear()
 	for i in a.gear.size():
@@ -298,7 +253,7 @@ func draw_gear(a, town: int) -> void:
 		id = a.equipped[slot]
 	wear_button.visible = id>=0
 	sell_button.visible = chosen>=0
-	detail.add_theme_color_override("font_color",Gear.color(id) if id>=0 else world.MUTED)
+	detail.add_theme_color_override("font_color",Gear.ink(id) if id>=0 else Look.SOFT)
 	if id<0:
 		detail.text = "Hueco vacío: %s" % Gear.SLOTS[slot] if slot>=0 else "Toca una pieza o un hueco"
 		perks.text = ""
@@ -344,30 +299,29 @@ func changed() -> void:
 	world.refresh()
 
 func draw_shop(a, town: int) -> void:
-	summary.text = "Las épicas y legendarias solo las sueltan los enemigos.\n"+("Botín: "+a.carried() if a.price()>0 else "Cada ciudad vende piezas distintas.")
+	summary.show()
+	summary.text = "Las piezas épicas y legendarias solo las sueltan los enemigos.\n"+("Botín: "+a.carried() if a.price()>0 else "Cada ciudad vende piezas distintas.")
 	var stock := Gear.stock(town)
-	var pages := ceili(stock.size()/float(ROWS))
-	page = clampi(page,0,pages-1)
-	for i in ROWS:
-		var id: int = stock[page*ROWS+i]
-		place_row(i,138+i*52,true)
+	for i in stock.size():
+		var id: int = stock[i]
+		show_row(i)
 		rows[i].icon.texture = Gear.icon(id)
 		rows[i].name.text = Gear.title(id)
-		rows[i].name.add_theme_color_override("font_color",Gear.color(id))
+		rows[i].name.add_theme_color_override("font_color",Gear.ink(id))
 		rows[i].info.text = Gear.describe(id)
 		rows[i].main.text = "%d oro" % Gear.cost(id)
 		rows[i].main.disabled = not a.can_buy_gear(world.game,id)
-	footer.text = "Página %d/%d" % [page+1,pages]
-	previous.disabled = page==0
-	following.disabled = page>=pages-1
+	sell_loot.show()
 	sell_loot.text = "Vender botín de caza   ·   %d oro" % a.price()
 	sell_loot.disabled = a.price()==0
 
 func draw_tavern(a) -> void:
+	summary.show()
 	summary.text = "Mejoras permanentes.\nCarga %d   ·   Huecos de equipo %d" % [world.game.capacity(),a.room()]
 	for i in 5:
-		place_row(i,140+i*52)
+		show_row(i)
 		var cost: int = a.tavern_cost(i)
+		rows[i].icon.texture = Look.icon(TAVERN_ART[i])
 		rows[i].name.text = "%s   %d/%d" % [a.TAVERN[i],a.tavern[i],a.TAVERN_COST[i].size()]
 		rows[i].info.text = a.TAVERN_HELP[i]
 		rows[i].main.text = "Completo" if cost<0 else "%d oro" % cost
@@ -380,7 +334,7 @@ func act(row: int) -> void:
 		STATS:
 			a.improve(row)
 		SHOP:
-			a.buy_gear(game,Gear.stock(game.town())[page*ROWS+row])
+			a.buy_gear(game,Gear.stock(game.town())[row])
 		TAVERN:
 			a.improve_tavern(game,row)
 	changed()

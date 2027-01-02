@@ -1,4 +1,10 @@
 [
+ {"version":"0.33.0","fecha":"2027-01-02","titulo":"Menús nuevos","puntos":[
+  "Todos los menús son ahora una misma ventana de madera y pergamino, con dibujos de cada producto y edificio.",
+  "Las pestañas de arriba llevan a Personaje, Equipo, Encargos, Caravana, Logros, Mapa y Ajustes desde cualquiera de ellas.",
+  "Se cierran con la × de la esquina o tocando fuera.",
+  "El mercado enseña los ocho productos a la vez y deja comprar y vender de uno en uno, de cinco en cinco o todo lo posible.",
+  "En pantalla, el personaje, el oro y la carga van juntos, con avisos rojos cuando hay algo que cobrar o puntos que repartir."]},
  {"version":"0.32.0","fecha":"2027-01-02","titulo":"Tu propia caravana","puntos":[
   "Compra una caravana por 3000 de oro y elige su ruta: dos ciudades unidas por camino.",
   "En cada ciudad vende lo que trae y compra lo que se produce allí. Sigue trabajando con el juego cerrado, hasta 8 horas.",

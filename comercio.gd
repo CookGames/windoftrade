@@ -92,17 +92,6 @@ func value(place: int, item: int, known := true) -> int:
 func drop(place: int) -> float:
 	return trends.DROP*towns.steadiness(place)
 
-# Todos los productos: primero el del pueblo, luego los que llevas y al final el resto.
-func stall(place: int) -> Array[int]:
-	var list: Array[int] = [MAIN[place]]
-	for item in bag.size():
-		if bag[item]>0 and item!=MAIN[place]:
-			list.append(item)
-	for item in bag.size():
-		if not item in list:
-			list.append(item)
-	return list
-
 func on_land(p: Vector2) -> bool:
 	if island:
 		return p.distance_to(POINTS[4]) < ISLE
