@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos", "-- sonido" o "-- clima", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos", "-- sonido", "-- clima" o "-- urbes", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -43,6 +43,8 @@ func run() -> void:
 		await sounds(world)
 	if all or "clima" in part:
 		await weather(world)
+	if all or "urbes" in part:
+		await growing_towns(world)
 	if all or "encargos" in part:
 		await board_jobs(world)
 	if all or "ciudad" in part:
@@ -1757,3 +1759,121 @@ func population(w) -> void:
 	game.pos = before.pos
 	game.trends.sold.clear()
 	w.refresh()
+
+# Crecimiento a la vista: casas, muralla y guardias sin cortar el paso.
+func growing_towns(w) -> void:
+	const Roads = preload("res://caminos.gd")
+	w.restart()
+	w.game.milestone = true
+	w.autosave = false
+	var empty: int = w.game.obstacles.size()
+	check(w.urban.drawn.is_empty() and w.urban.stages.max()==0,"Al empezar todo son aldeas")
+	var slowest := 0
+	var previous := 0
+	for stage in range(1,5):
+		for town in 15:
+			w.game.towns.people[town] = w.game.towns.NEEDS[stage]
+		w.urban.setup(w)
+		check(w.urban.stages.min()==stage and w.game.obstacles.size()>previous,"Etapa %d" % stage)
+		previous = w.game.obstacles.size()
+		for line in Roads.lines:
+			for p in line:
+				check(w.game.clear(p),"Camino libre en %s" % p)
+		for camp in w.combat.camps:
+			w.game.island = camp.base.distance_to(Trade.POINTS[4])<Trade.ISLE
+			check(w.game.clear(camp.base),"Guarida libre en %s" % camp.base)
+		for town in 15:
+			w.game.island = town==4
+			var origin: Vector2 = Trade.POINTS[town]
+			var spots: Array = w.people.reachable(town)
+			for p in [w.game.jobs.FRONT,w.game.home.DOOR,w.people.STALL]:
+				check(w.game.cell(origin+p) in spots,"Llegar a %s en %s" % [p,Trade.TOWNS[town]])
+			for who in 3:
+				var host: Vector2 = preload("res://ciudadanos.gd").spot(town,who)
+				check(spots.any(func(c): return Vector2(c).distance_to(host)<2.5),"Llegar al personaje %d de %s" % [who,Trade.TOWNS[town]])
+			# Se puede salir de la muralla por los cuatro lados que den a tierra.
+			var ways := 0
+			for side in [Vector2.LEFT,Vector2.RIGHT,Vector2.UP,Vector2.DOWN]:
+				var out: Vector2 = origin+side*31
+				if w.game.on_land(out) and town!=4:
+					for shift in 9:
+						var goal: Vector2i = w.game.cell(out+side.orthogonal()*(shift-4))
+						if w.game.clear(Vector2(goal)) and not w.grid.get_id_path(w.game.cell(origin),goal).is_empty():
+							ways += 1
+							break
+			check(ways>=2 or town==4,"Salidas de "+Trade.TOWNS[town])
+			var start := Time.get_ticks_usec()
+			w.urban.draw(town)
+			slowest = maxi(slowest,Time.get_ticks_usec()-start)
+			var made: Dictionary = w.urban.drawn[town]
+			check(made.guards.size()==[0,0,2,4,4][stage] or (stage>=2 and made.guards.size()>=2),"Guardias de %s: %d" % [Trade.TOWNS[town],made.guards.size()])
+			w.urban.erase(town)
+	w.game.island = false
+	print("Dibujar un pueblo: hasta %.1f ms" % (slowest/1000.0))
+	for line in Roads.LINKS:
+		check(not w.grid.get_id_path(w.game.cell(Trade.POINTS[line[0]]),w.game.cell(Trade.POINTS[line[1]])).is_empty(),"Camino entre pueblos con muralla")
+	# Dentro de la muralla no hay monstruos; fuera, los de siempre.
+	w.game.pos = Trade.POINTS[1]
+	w.combat.tick(0.016)
+	var inside := 0
+	for camp in w.combat.camps:
+		if w.urban.walled(camp.base):
+			inside += 1
+			check(camp.sleep>0 and camp.node==null and not w.combat.wilderness(camp.base),"Sin monstruos dentro de la muralla")
+	print("Guaridas dentro de las murallas: %d de %d" % [inside,w.combat.camps.size()])
+	check(inside>0 and inside<80,"Solo se vacían las guaridas de dentro")
+	# La casa con taller sigue teniendo sitio.
+	w.game.home.town = 1
+	w.game.home.level = 5
+	w.quarter.rebuild()
+	for p in w.game.home.QUEUE:
+		check(w.game.cell(Trade.POINTS[1]+p) in w.people.reachable(1),"Cola del mostrador en una gran ciudad")
+	# Solo se dibuja lo cercano.
+	w.game.pos = Trade.POINTS[1]
+	w.urban.wait = 0
+	w.urban._process(0.1)
+	var steps := 0
+	var worst := 0
+	while w.urban.building>=0 and steps<400:
+		var tick := Time.get_ticks_usec()
+		w.urban._process(0.016)
+		worst = maxi(worst,Time.get_ticks_usec()-tick)
+		steps += 1
+	print("Gran ciudad en %d fotogramas, el peor de %.1f ms" % [steps,worst/1000.0])
+	check(w.urban.drawn.keys()==[1] and w.ambience.urban.size()>0,"Dibujar solo el pueblo cercano")
+	w.game.pos = Trade.POINTS[12]
+	w.urban.wait = 0
+	w.urban._process(0.1)
+	w.urban._process(0.1)
+	check(w.urban.drawn.keys()==[12],"Retirar el pueblo lejano")
+	# Crecer con el jugador encima de un solar.
+	w.restart()
+	check(w.game.obstacles.size()==empty and w.urban.stages.max()==0 and w.urban.drawn.is_empty(),"Partida nueva sin murallas")
+	w.game.pos = Trade.POINTS[1]+w.urban.Sites.TOWNS[1].houses[0]
+	w.game.towns.people[1] = 395
+	w.game.towns.grow(1,10)
+	w.message.text = ""
+	w.goal_check = 9
+	w.run_jobs(0.016)
+	w.goal_check = 0
+	check(w.urban.stages[1]==1 and w.game.clear(w.game.pos),"Una casa nueva no atrapa al jugador")
+	# Se conserva al guardar.
+	var wire: String = w.encode_progress()
+	w.restart()
+	check(w.decode_progress(wire) and w.urban.stages[1]==1,"Recuperar la etapa al cargar")
+	w.restart()
+	check(w.game.obstacles.size()==empty and not w.combat.camps.any(func(e): return e.get("walled",false)),"Sin restos tras cargar")
+	# Ciudad propia.
+	w.game.gold = 99999
+	w.game.rpg.level = 20
+	w.game.city.found(w.game,0,"Prueba",Time.get_unix_time_from_system())
+	w.settle()
+	w.game.city.levels = [5,5,1,1,1,1,1,5] as Array[int]
+	w.game.city.folk = 3500
+	w.message.text = ""
+	w.goal_check = 9
+	w.run_jobs(0.016)
+	check(w.quarter.city_stage==4 and w.message.text.contains("gran ciudad") and w.quarter.folk.size()==12,"Crece la ciudad propia")
+	var middle: Vector2 = w.game.city.center()
+	check(w.game.clear(middle) and not w.grid.get_id_path(w.game.cell(middle),w.game.cell(Trade.POINTS[0])).is_empty(),"Entrar y salir de la ciudad propia")
+	w.restart()

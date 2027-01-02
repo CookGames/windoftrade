@@ -192,7 +192,7 @@ func wilderness(p: Vector2) -> bool:
 	for spot in Trade.POINTS:
 		if p.distance_squared_to(spot)<REFUGE*REFUGE:
 			return false
-	if world.game.city.holds(p,world.game.city.refuge()):
+	if world.game.city.holds(p,world.game.city.refuge()) or world.urban.walled(p):
 		return false
 	return road_distance(p)>=3.7
 
@@ -392,7 +392,7 @@ func tick(delta: float) -> void:
 	var guarded: float = pow(city.refuge(),2) if city.founded() else -1.0
 	var heart: Vector2 = city.center() if city.founded() else Vector2.ZERO
 	for e in camps:
-		if e.base.distance_squared_to(heart)<=guarded:
+		if e.base.distance_squared_to(heart)<=guarded or e.get("walled",false):
 			e.sleep = maxf(e.sleep,4.0)
 			e.angry = 0.0
 			if e.node:

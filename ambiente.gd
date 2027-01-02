@@ -28,6 +28,9 @@ var extra_vents := []
 # Puntos de luz del mapa y de la ciudad propia: [posición, tamaño].
 var spots := []
 var extra := []
+# Los de los pueblos que han crecido.
+var urban := []
+var urban_vents := []
 var high := true
 var forward := false
 var glimmer := 1.5
@@ -241,12 +244,12 @@ func place(here: Vector2) -> void:
 	mist.multimesh.instance_count = banks.size()
 	for i in banks.size():
 		mist.multimesh.set_instance_transform(i,banks[i])
-	particles.vents = world.get_node("Mapa").vents+extra_vents
+	particles.vents = world.get_node("Mapa").vents+extra_vents+urban_vents
 	particles.place(here,sin(here.x*0.13)+cos(here.y*0.15)>-0.2 and world.get_node("Mapa").clearance(here)>1)
 	rays.multimesh.instance_count = list.size()
 	for i in list.size():
 		rays.multimesh.set_instance_transform(i,list[i])
-	var close := (spots+extra).filter(func(s): return Vector2(s[0].x,s[0].z).distance_squared_to(here)<1600)
+	var close := (spots+extra+urban).filter(func(s): return Vector2(s[0].x,s[0].z).distance_squared_to(here)<1600)
 	halos.multimesh.instance_count = close.size()
 	for i in close.size():
 		halos.multimesh.set_instance_transform(i,Transform3D(Basis.from_scale(Vector3.ONE*close[i][1]),close[i][0]))

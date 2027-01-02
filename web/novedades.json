@@ -1,4 +1,10 @@
 [
+ {"version":"0.30.0","fecha":"2027-01-02","titulo":"Ciudades que se ven crecer","puntos":[
+  "Al crecer, cada ciudad gana casas nuevas, hasta ocho, y más vecinos por la calle.",
+  "Las murallas dejan fuera a los monstruos.",
+  "Pueblo: empalizada con puertas. Villa: fuente, puestos de mercado y guardias.",
+  "Ciudad: muralla de piedra y casas de dos plantas. Gran ciudad: torres, banderas y una fuente monumental.",
+  "Tu ciudad propia también cambia al crecer."]},
  {"version":"0.29.0","fecha":"2027-01-02","titulo":"Las ciudades crecen","puntos":[
   "Cada ciudad tiene población, desde 200 habitantes. Crece cuando compras, vendes o cumples encargos allí, y nunca baja.",
   "Cinco etapas: aldea, pueblo, villa, ciudad y gran ciudad.",

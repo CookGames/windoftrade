@@ -251,6 +251,36 @@ func cottage(p: Vector3,roof: String,wall := "ffdfa1") -> void:
 		box(p+Vector3(-0.38+i*0.19,1,1.883),Vector3(0.16,1.84,0.06),TIMBER)
 	box(p+Vector3(0,0.14,2),Vector3(1.4,0.23,0.69),"bdab90")
 
+# Casa de dos plantas para las ciudades grandes.
+func townhouse(p: Vector3, roof: String, wall: String) -> void:
+	hall(p,4.2,3.4,4.7,roof,wall)
+	box(p+Vector3(0,1.25,0),Vector3(4.28,2.5,3.48),"b6b0a6")
+	for s in [-1,1]:
+		box(p+Vector3(0,2.55,s*1.76),Vector3(4.4,0.2,0.16),WOOD)
+		box(p+Vector3(s*1.42,1.5,1.77),Vector3(0.7,0.8,0.1),WOOD)
+		box(p+Vector3(s*1.42,1.5,1.83),Vector3(0.5,0.6,0.05),"ffba49")
+	box(p+Vector3(0,3.6,1.74),Vector3(0.9,1.1,0.1),WOOD)
+	box(p+Vector3(0,3.6,1.8),Vector3(0.66,0.86,0.05),"ffba49")
+	box(p+Vector3(1.3,6.0,-0.5),Vector3(0.56,1.8,0.6),"a87558")
+	vents.append(p+Vector3(1.3,7.0,-0.5))
+
+func fountain(p: Vector3, grand: bool) -> void:
+	block(p,2.8,2.8)
+	drum(p+Vector3.UP*0.3,2.9,0.6,"b6b0a6")
+	drum(p+Vector3.UP*0.6,2.5,0.06,"a9dbe0")
+	drum(p+Vector3.UP*0.95,0.5,1.5,"c9bda4")
+	drum(p+Vector3.UP*1.55,1.4,0.18,"b6b0a6")
+	drum(p+Vector3.UP*1.65,1.2,0.06,"d9f0ee")
+	if grand:
+		drum(p+Vector3.UP*2.3,0.34,1.3,"c9bda4")
+		oval(p+Vector3.UP*3.1,0.6,0.6,0.6,"ffd35a")
+		for s in [-1,1]:
+			for t in [-1,1]:
+				box(p+Vector3(s*1.25,1.9,t*1.25),Vector3(0.09,3.8,0.09),WOOD)
+				box(p+Vector3(s*1.25+0.4,3.35,t*1.25),Vector3(0.8,0.6,0.05),"a32a33")
+	else:
+		oval(p+Vector3.UP*1.85,0.4,0.4,0.4,"c9bda4")
+
 func tavern(p: Vector3) -> void:
 	box(p+Vector3(0,2.72,2.5),Vector3(2.5,0.66,0.12),WOOD)
 	box(p+Vector3(0,2.72,2.57),Vector3(2.32,0.5,0.04),"ffcf70")

@@ -22,6 +22,8 @@ var wares := []
 const COLORS := ["e0b24a","aa6535","c8413f","fffdf6","6b7178","efb041","7b3048","8fb7c9"]
 var tag: Label3D
 var ground: Node3D
+# Etapa con la que está dibujada la ciudad propia.
+var city_stage := 0
 
 func setup(scene) -> void:
 	world = scene
@@ -278,10 +280,16 @@ func settle() -> void:
 	var origin: Vector2 = city.center()
 	var p := Vector3(origin.x,0,origin.y)
 	var at: Array = city.levels
+	city_stage = city.stage()
 	plaza(origin,City.RADIUS,0.05)
+	if city_stage>=2:
+		fountain(p+Vector3(0,0,5),city_stage>=4)
 	town_hall(p+Vector3(0,0,-10),at[City.HALL])
 	for i in at[City.HOUSES]:
-		cottage(p+HOMES[i],ROOFS[[0,3,1,5,2][i]],WALLS[[0,3,2,5,6][i]])
+		if city_stage>=3 and i<city_stage:
+			townhouse(p+HOMES[i],ROOFS[[0,3,1,5,2][i]],WALLS[[0,3,2,5,6][i]])
+		else:
+			cottage(p+HOMES[i],ROOFS[[0,3,1,5,2][i]],WALLS[[0,3,2,5,6][i]])
 	if at[City.TAVERN]>0:
 		cottage(p+Vector3(9.5,0,-9),"7b3048","e5c3a8")
 		tavern(p+Vector3(9.5,0,-9))
@@ -311,7 +319,7 @@ func settle() -> void:
 			box(lamp+Vector3.UP*1.3,Vector3(0.16,2.6,0.16),WOOD)
 			box(lamp+Vector3.UP*2.7,Vector3(0.42,0.5,0.42),"ffd479")
 			block(lamp,0.6,0.6)
-	for i in mini(8,city.people()):
+	for i in mini(8,city.people())+city_stage:
 		var actor := preload("res://mercader.gd").new()
 		actor.traveler = true
 		actor.extras = false

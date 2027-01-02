@@ -37,6 +37,7 @@ enum { MAYOR = 3, LAND, HOUSE, BOARD }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
 var climate := preload("res://clima.gd").new()
+var urban := preload("res://urbes.gd").new()
 var pack := preload("res://alforja.gd").new()
 var audio := preload("res://sonido.gd").new()
 var board_panel := preload("res://tablon.gd").new()
@@ -189,6 +190,7 @@ func _ready() -> void:
 	add_child(npcs)
 	npcs.setup(self)
 	add_child(quarter)
+	add_child(urban)
 	hud.add_child(town_panel)
 	town_panel.setup(self)
 	hud.add_child(home_panel)
@@ -261,6 +263,8 @@ func prepare_grid() -> void:
 # Coloca la ciudad del jugador y hace preferibles sus calles.
 func settle() -> void:
 	quarter.setup(self)
+	urban.setup(self)
+	quarter.free_player()
 	if game.city.founded():
 		grid.fill_weight_scale_region(Rect2i(Rect2(game.city.center(),Vector2.ZERO).grow(16)),1.0)
 
@@ -930,6 +934,13 @@ func hunted(kind: int) -> String:
 	show_mission()
 	return "   ·   Encargo %d/%d" % [job.done,job.amount]
 
+# Levanta la etapa nueva de un pueblo. Si está a la vista, los vecinos vuelven a repartirse.
+func raise_town(place: int) -> void:
+	if urban.raise(place) and game.pos.distance_to(Trade.POINTS[place])<60:
+		stop_walk()
+		quarter.free_player()
+		people.reset()
+
 # Reloj de los envíos urgentes: solo corre mientras se juega.
 func run_jobs(delta: float) -> void:
 	for job in game.jobs.tick(delta):
@@ -951,9 +962,18 @@ func run_jobs(delta: float) -> void:
 		feedback = 5
 	if not game.towns.news.is_empty() and message.text.is_empty():
 		var place: int = game.towns.news.pop_front()
+		raise_town(place)
 		urgent = true
 		audio.play("logro")
 		notify_player("%s crece: ya es %s" % [Trade.TOWNS[place],["una aldea","un pueblo","una villa","una ciudad","una gran ciudad"][game.towns.stage(place)]])
+		feedback = 5
+		show_mission()
+		return
+	if game.city.founded() and game.city.stage()>quarter.city_stage and message.text.is_empty():
+		quarter.rebuild()
+		urgent = true
+		audio.play("logro")
+		notify_player("%s crece: ya es %s" % [game.city.title,["una aldea","un pueblo","una villa","una ciudad","una gran ciudad"][game.city.stage()]])
 		feedback = 5
 		show_mission()
 		return

@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.29.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.30.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -39,7 +39,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - La **música, el ambiente y los efectos** los compone `sonido/generar.cjs` (`node sonido/generar.cjs`) y los reproduce `sonido.gd`. Se eligen en Personaje: todo, sin música o apagado.
 - El **día** dura 16 minutos y a ratos **llueve**. Depende de la hora real (`clima.gd`). De noche los monstruos pegan un 25 % más, dan un 30 % más de experiencia y sueltan más y mejor equipo. Con lluvia te ven de más cerca, y el trigo, la sal y el pescado se pagan un 20 % más donde no se producen.
 - Toca el indicador de **oro y carga**, o pulsa **C**, para desplegar las mercancías que llevas (`alforja.gd`).
-- Cada ciudad tiene **población** (`poblacion.gd`). Empieza en 200 habitantes y crece con lo que compras y vendes (2 por unidad, el doble en sus sucesos), con los encargos (15) y un poco con los mercaderes y tu mostrador. Nunca baja. Las etapas son aldea, pueblo (400), villa (800), ciudad (1600) y gran ciudad (3000). En cada una los precios bajan menos al vender y llegan más clientes a tu mostrador; el tablón gana una oferta en villa y otra en gran ciudad. En tu ciudad propia, las casas marcan el máximo.
+- Cada ciudad tiene **población** (`poblacion.gd`). Empieza en 200 habitantes y crece con lo que compras y vendes (2 por unidad, el doble en sus sucesos), con los encargos (15) y un poco con los mercaderes y tu mostrador. Nunca baja. Las etapas son aldea, pueblo (400), villa (800), ciudad (1600) y gran ciudad (3000). En cada una los precios bajan menos al vender y llegan más clientes a tu mostrador; el tablón gana una oferta en villa y otra en gran ciudad. En tu ciudad propia, las casas marcan el máximo. La muralla echa a los monstruos de dentro. Al crecer aparecen casas, empalizada, fuente, puestos, guardias, muralla de piedra y torres (`urbes.gd`). Los sitios están calculados en `solares.gd`; si cambias los pueblos o los caminos, genéralos de nuevo con `Tests/solares.gd`.
 - Por los caminos viajan 36 **mercaderes** que compran y venden con los mismos precios que tú y los hacen bajar. Ellos y los vecinos compran en tu mostrador. Están en `gente.gd`. No cruzan a Isla Sal ni comercian con el juego cerrado.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
@@ -49,6 +49,8 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 ![Casa con taller, mostrador y clientes en Fragua](Docs/mostrador.png)
 
 ![Los ocho talleres, en los niveles 1 y 5](Docs/talleres.png)
+
+![Pinar convertida en gran ciudad](Docs/gran-ciudad.png)
 
 ![Noche de lluvia en Pinar](Docs/noche.png)
 
@@ -70,7 +72,7 @@ El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje d
 
 ## Pruebas
 
-Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio`, `-- aventura`, `-- ciudad`, `-- casa`, `-- encargos`, `-- sonido` o `-- clima` para ejecutar solo ese bloque; los siete pueden ejecutarse a la vez.
+Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio`, `-- aventura`, `-- ciudad`, `-- casa`, `-- encargos`, `-- sonido`, `-- clima` o `-- urbes` para ejecutar solo ese bloque; los ocho pueden ejecutarse a la vez.
 
 ## Gráficos
 

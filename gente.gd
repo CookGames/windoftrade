@@ -6,7 +6,9 @@ const Trade = preload("res://comercio.gd")
 const Roads = preload("res://caminos.gd")
 const Merchant = preload("res://mercader.gd")
 const TRADERS := 36
-const NEIGHBORS := 10
+# Vecinos a la vista en una aldea y los que suma cada etapa.
+const NEIGHBORS := 7
+const CROWD := 2
 const SIGHT := 42.0
 const SPEED := 2.1
 const COATS := ["c8413f","2f7f9e","e8b23a","7a4a93","4f8f5b","a8672f","d9567c","46535f"]
@@ -242,7 +244,8 @@ func settle() -> void:
 		if here.distance_to(Trade.POINTS[i])<54:
 			place = i
 			spots = reachable(i)
-			for n in NEIGHBORS if world.get_node("Mapa").lush else int(NEIGHBORS/2.0):
+			var crowd: int = NEIGHBORS+CROWD*world.game.towns.stage(i)
+			for n in crowd if world.get_node("Mapa").lush else int(crowd/2.0):
 				var who := person(n*3+i)
 				who.pos = Vector2(spots[rng.randi_range(0,spots.size()-1)])
 				who.rest = rng.randf_range(0,4)
