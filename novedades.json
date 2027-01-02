@@ -1,4 +1,10 @@
 [
+ {"version":"0.27.0","fecha":"2027-01-02","titulo":"Fama global y fama de cada ciudad","puntos":[
+  "La fama global sube con los encargos y te deja llevar más a la vez.",
+  "La fama de cada ciudad mejora tus precios en esa ciudad.",
+  "La fama de una ciudad también sube al vender allí durante sus ferias y escaseces: 1 punto cada 4 unidades.",
+  "Conservas toda la fama que tenías.",
+  "Icono propio al añadir el juego a la pantalla de inicio del móvil."]},
  {"version":"0.26.0","fecha":"2027-01-02","titulo":"Más encargos a la vez","puntos":[
   "La fama total de todas las ciudades sube los encargos que puedes llevar: de 3 hasta 8.",
   "Se gana un hueco con 10, 25, 50, 90 y 150 de fama.",
