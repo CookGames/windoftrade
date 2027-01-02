@@ -1,4 +1,7 @@
 [
+ {"version":"0.19.1","fecha":"2027-01-02","titulo":"Precios de la casa","puntos":[
+  "La casa cuesta ahora 1000 de oro en cualquier ciudad.",
+  "Montar el taller cuesta 1000 de oro y contratar al vendedor, 500."]},
  {"version":"0.19.0","fecha":"2027-01-02","titulo":"Casa con taller","puntos":[
   "Compra una casa en cualquier ciudad: busca el cartel «Se vende».",
   "Monta un taller que fabrica el producto de esa ciudad y mejóralo hasta el nivel 5.",
