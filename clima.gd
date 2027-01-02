@@ -108,6 +108,9 @@ func paint() -> void:
 	light = daylight(moment)
 	rain = rainfall(moment)
 	var dark := 1.0-light
+	# Con el mercado abierto los precios no se mueven.
+	if not world.market or not world.market.visible:
+		world.game.trends.raining = rain>0.5
 	# Tono anaranjado a mitad del amanecer y del anochecer.
 	var warm := sin(PI*light)*(1.0-rain*0.7)
 	sky.sun.light_color = MOON.lerp(sun_color,light).lerp(SUNSET,warm*0.7).lerp(Color("aebfd6"),rain*0.7*light)
@@ -141,14 +144,15 @@ func paint() -> void:
 
 # Avisa del cambio cuando no hay otro mensaje.
 func tell() -> void:
-	var state := "Llueve" if rain>0.1 else "Noche" if light<0.5 else "Día"
+	var state := "Llueve" if rain>0.5 else "Noche" if light<0.5 else "Día"
 	if noted.is_empty() or state==noted:
 		noted = state
 		return
 	if world.paused() or not world.message.text.is_empty():
 		return
-	var text: String = {"Llueve":"Empieza a llover","Noche":"Cae la noche","Día":"Deja de llover" if noted=="Llueve" else "Amanece"}[state]
+	var text: String = {"Llueve":"Empieza a llover: suben trigo, sal y pescado","Noche":"Cae la noche: más peligro y mejor botín","Día":"Deja de llover" if noted=="Llueve" else "Amanece"}[state]
 	if noted=="Llueve" and state=="Noche":
 		text = "Deja de llover"
 	noted = state
 	world.notify_player(text)
+	world.feedback = 5

@@ -1473,6 +1473,41 @@ func weather(w) -> void:
 		c.frozen += 960
 	c.paint()
 	check(w.ambience.sun.light_energy<bright*0.5 and w.ambience.blaze>2 and c.lantern.visible==w.ambience.high,"Luz de noche")
+	# De noche: más daño, experiencia y botín.
+	var beast: Dictionary = w.combat.camps.filter(func(e): return e.kind==1 and e.rank==3)[0]
+	w.game.rpg.stats.fill(0)
+	var hurt: int = w.combat.harm(beast)
+	c.light = 1.0
+	var mild: int = w.combat.harm(beast)
+	var reward := [0,0]
+	var fallen := [0,0]
+	for pass_ in 2:
+		c.light = float(pass_)
+		w.game.rpg.rng.seed = 5
+		for i in 400:
+			w.game.rpg.level = 8
+			w.game.rpg.xp = 0
+			w.game.rpg.hp = 500
+			w.game.pos = beast.base+Vector2(0.5,0)
+			for e in w.combat.camps:
+				e.sleep = 50.0
+			beast.sleep = 0.0
+			beast.pos = beast.base
+			beast.hp = 1
+			w.combat.cooldown = 0
+			w.combat.attack()
+			reward[pass_] = w.game.rpg.xp
+		fallen[pass_] = w.combat.drops.size()
+		for item in w.combat.drops:
+			item.node.queue_free()
+		w.combat.drops.clear()
+	c.light = 1.0
+	check(hurt==ceili(mild*1.25) and hurt>mild,"De noche pegan más")
+	print("Noche y día: experiencia %s, piezas %s, daño %d y %d" % [reward,fallen,hurt,mild])
+	check(reward[1]>0 and absf(float(reward[0])/reward[1]-1.3)<0.1 and fallen[0]>fallen[1]*1.2,"De noche dan más")
+	w.combat.reset()
+	w.game.rpg.hp = w.game.rpg.max_hp()
+	c.paint()
 	check(w.audio.target("grillos")==1 and w.audio.target("campo")==0 and w.audio.target("lluvia")==0,"Sonido de noche")
 	c.frozen = 150
 	while c.rainfall(c.frozen)<1 or c.daylight(c.frozen)<1:
@@ -1481,9 +1516,29 @@ func weather(w) -> void:
 	w.message.text = ""
 	c.paint()
 	c.tell()
-	check(c.drops.emitting and w.audio.target("lluvia")==1 and w.message.text=="Empieza a llover","Lluvia")
+	check(c.drops.emitting and w.audio.target("lluvia")==1 and w.message.text.begins_with("Empieza a llover"),"Lluvia")
+	# Lluvia: menos vista y precios más altos, sin ganar comprando y vendiendo en el sitio.
+	check(w.combat.sight()<6 and w.game.trends.raining,"Con lluvia ven menos")
+	w.game.trends.sold.clear()
+	w.game.trends.event = {}
+	check(w.game.value(1,0)==12 and w.game.value(0,0)==4 and w.game.value(1,2)==14,"Precios con lluvia")
+	for town in 15:
+		w.game.jobs.fame[town] = 40
+		check(w.game.cost(town,Trade.MAIN[town])>w.game.value(town,Trade.MAIN[town]),"Sin ganancia en el mismo pueblo con lluvia")
+		w.game.jobs.fame[town] = 0
+	w.game.pos = Trade.POINTS[1]
+	w.refresh()
+	w.open_market()
+	w.game.trends.event = {}
+	w.refresh()
+	check(w.note.text.contains("Llueve"),"Aviso de lluvia en el mercado")
+	fits(w,w.market)
 	c.frozen = noon
 	c.paint()
+	check(w.game.trends.raining,"Los precios no cambian con el mercado abierto")
+	w.close()
+	c.paint()
+	check(not w.game.trends.raining and w.game.value(1,0)==10 and w.combat.sight()==9,"Al escampar todo vuelve")
 	c.tell()
 	check(is_equal_approx(w.ambience.sun.light_energy,bright) and not c.drops.emitting,"Vuelve el día")
 	# Desplegable de la carga.

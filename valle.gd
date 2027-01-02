@@ -1124,6 +1124,8 @@ func refresh() -> void:
 	var rumor := gossip()
 	if not rumor.is_empty():
 		note.text += "\n%s. Quedan %d min." % [rumor,game.trends.minutes_left()]
+	elif game.trends.raining:
+		note.text += "\nLlueve: trigo, sal y pescado se pagan más donde no los producen."
 
 # Suceso que sube los precios en algún pueblo, o vacío.
 func gossip() -> String:

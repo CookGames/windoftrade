@@ -11,6 +11,9 @@ const SPAN := 600
 const CHANCE := 0.6
 enum { SCARCITY, FAIR }
 const RISE := [1.6,1.25]
+# Con lluvia, el trigo y la sal se mojan y los barcos no pescan: se pagan más.
+const WET := [0,3,7]
+const WET_RISE := 1.2
 # La ciudad propia va detrás de los quince pueblos.
 const OWN := 15
 const ITEMS := 8
@@ -21,6 +24,8 @@ var stamp := 0.0
 # Suceso en curso: {kind,place,item,slot}, o vacío.
 var event := {}
 var slot := -1
+# La fija clima.gd. No se guarda.
+var raining := false
 
 func advance(now: float, main: Array) -> void:
 	now = floorf(now)
@@ -63,6 +68,9 @@ func factor(place: int, item: int, main: Array) -> float:
 	var rise := 1.0
 	if not event.is_empty() and event.place==place and main[place]!=item and (event.kind==FAIR or event.item==item):
 		rise = RISE[event.kind]
+	# Como los sucesos, nunca afecta a lo que produce el propio pueblo.
+	if raining and place<main.size() and main[place]!=item and item in WET:
+		rise *= WET_RISE
 	return rise*(1-fall(place,item))
 
 func data() -> Dictionary:

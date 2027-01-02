@@ -228,6 +228,18 @@ func model(e: Dictionary) -> void:
 	e.label = tag
 	show_life(e)
 
+# De noche los monstruos pegan más, pero dan más experiencia y mejor botín.
+func night() -> bool:
+	return world.climate.light<0.5
+
+# Distancia a la que ven al jugador: la lluvia la acorta.
+func sight() -> float:
+	return SIGHT*(WET_SIGHT if world.climate.rain>0.5 else 1.0)
+
+func harm(e: Dictionary) -> int:
+	var force: float = TYPES[e.kind].damage*(1+0.22*(e.rank-1))
+	return ceili(maxi(1+e.rank,2+int(force)-world.game.rpg.defense())*(NIGHT_DAMAGE if night() else 1.0))
+
 func show_life(e: Dictionary) -> void:
 	if e.label:
 		e.label.text = "%s %d   %d/%d" % [TYPES[e.kind].name,e.rank,e.hp,e.max]
@@ -287,6 +299,12 @@ func open_line(a: Vector2,b: Vector2) -> bool:
 			return false
 	return true
 
+const SIGHT := 9.0
+const WET_SIGHT := 0.6
+const NIGHT_DAMAGE := 1.25
+const NIGHT_XP := 1.3
+const NIGHT_DROP := 1.5
+
 func attack() -> void:
 	if world.paused() or cooldown>0:
 		return
@@ -329,7 +347,7 @@ func attack() -> void:
 		world.ambience.particles.burst(victim.pos,Color(TYPES[victim.kind].color),1.2)
 		world.ambience.particles.mark(victim.pos,1.7 if type.boss else 1.0)
 	var previous: int = stats.level
-	var xp: int = stats.reward(victim.kind,int(type.xp*(1+0.25*(victim.rank-1))),victim.rank)
+	var xp: int = stats.reward(victim.kind,int(type.xp*(1+0.25*(victim.rank-1))*(NIGHT_XP if night() else 1.0)),victim.rank)
 	world.dirty = true
 	var msg := "+%d EXP   ·   %s" % [xp,stats.LOOT[victim.kind]]
 	if stats.level>previous:
@@ -339,7 +357,7 @@ func attack() -> void:
 	if rare>=0:
 		msg += "   ·   ¡%s!" % stats.LOOT[rare]
 		world.urgent = true
-	var item: int = stats.drop(type.drop,victim.rank,0 if not type.boss else 3 if victim.kind==12 else 2,type.gear)
+	var item: int = stats.drop(type.drop*(NIGHT_DROP if night() else 1.0),victim.rank+int(night()),0 if not type.boss else 3 if victim.kind==12 else 2,type.gear)
 	if item>=0:
 		drop(item,victim.pos)
 	world.notify_player(msg+world.hunted(victim.kind))
@@ -409,7 +427,7 @@ func tick(delta: float) -> void:
 		e.angry = maxf(0,e.angry-delta) if dist<PURSUIT else 0.0
 		var angry: bool = e.angry>0
 		hunted = hunted or angry
-		var chase: bool = angry or not safe and dist<9 and game.pos.distance_to(e.base)<13
+		var chase: bool = angry or not safe and dist<sight() and game.pos.distance_to(e.base)<13
 		var goal: Vector2 = game.pos if chase else e.base
 		var dir: Vector2 = e.pos.direction_to(goal)
 		var moving: bool = e.pos.distance_to(goal)>(TYPES[e.kind].reach-0.31 if chase else 0.16)
@@ -427,7 +445,7 @@ func tick(delta: float) -> void:
 			e.cool = 1.4
 			if angry:
 				e.angry = GRUDGE
-			var damage := maxi(1+e.rank,2+int(TYPES[e.kind].damage*(1+0.22*(e.rank-1)))-stats.defense())
+			var damage := harm(e)
 			stats.hp -= damage
 			world.audio.play("dano")
 			world.dirty = true
