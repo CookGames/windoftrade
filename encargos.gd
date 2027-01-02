@@ -3,9 +3,12 @@ extends RefCounted
 
 enum { DELIVER, HUNT, EXPRESS }
 const DAY := 86400
-# Ofertas por tablón y encargos que se pueden llevar a la vez.
+# Ofertas por tablón.
 const SLOTS := 3
+# Encargos a la vez: tres al principio y uno más con cada cantidad de fama total.
 const LIMIT := 3
+const RENOWN := [10,25,50,90,150]
+const MOST := 8
 # Fama necesaria para cada rango. Cada uno mejora un 2 % los precios del pueblo.
 const RANKS := [3,8,15,25,40]
 const FAVOR := 0.02
@@ -32,6 +35,16 @@ func _init() -> void:
 
 func rank(town: int) -> int:
 	return RANKS.filter(func(need): return fame[town]>=need).size()
+
+func renown() -> int:
+	var total := 0
+	for value in fame:
+		total += value
+	return total
+
+func limit() -> int:
+	var total := renown()
+	return LIMIT+RENOWN.filter(func(need): return total>=need).size()
 
 func advance(now: float) -> void:
 	if int(now/DAY)!=day:
@@ -74,7 +87,7 @@ static func fives(amount: float) -> int:
 	return roundi(amount/5)*5
 
 func can_accept(job: Dictionary) -> bool:
-	return active.size()<LIMIT and not job.key in taken
+	return active.size()<limit() and not job.key in taken
 
 func accept(job: Dictionary) -> bool:
 	if not can_accept(job):
@@ -160,7 +173,7 @@ func restore(saved, game) -> bool:
 		return true
 	if not saved.get("active") is Array or not saved.get("taken") is Array or not saved.get("fame") is Array or typeof(saved.get("day")) not in [TYPE_INT,TYPE_FLOAT]:
 		return false
-	if saved.active.size()>LIMIT or saved.fame.size()!=fame.size() or not saved.fame.all(number) or not saved.taken.all(number):
+	if saved.active.size()>MOST or saved.fame.size()!=fame.size() or not saved.fame.all(number) or not saved.taken.all(number):
 		return false
 	for entry in saved.active:
 		if not entry is Dictionary or not entry.get("gear") is bool:

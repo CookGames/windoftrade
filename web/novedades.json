@@ -1,4 +1,8 @@
 [
+ {"version":"0.26.0","fecha":"2027-01-02","titulo":"Más encargos a la vez","puntos":[
+  "La fama total de todas las ciudades sube los encargos que puedes llevar: de 3 hasta 8.",
+  "Se gana un hueco con 10, 25, 50, 90 y 150 de fama.",
+  "La lista de encargos tiene páginas y pone primero los que ya puedes cobrar."]},
  {"version":"0.25.0","fecha":"2027-01-02","titulo":"El tiempo cuenta","puntos":[
   "De noche los monstruos pegan un 25 % más.",
   "A cambio, de noche dan un 30 % más de experiencia y sueltan más equipo y de mejor calidad.",

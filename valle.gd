@@ -41,6 +41,9 @@ var pack := preload("res://alforja.gd").new()
 var audio := preload("res://sonido.gd").new()
 var board_panel := preload("res://tablon.gd").new()
 var goal_check := 0.0
+# Encargos que se podían llevar en la última comprobación, y de qué partida.
+var job_room := 0
+var job_source = null
 var home_panel := preload("res://vivienda.gd").new()
 var people := preload("res://gente.gd").new()
 var home_check := 0.0
@@ -267,7 +270,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 7: casa con taller.
 # Formato 8: mozo de carga.
 # Formato 9: encargos y logros.
-const FORMAT := 9
+# Formato 10: hasta ocho encargos a la vez.
+const FORMAT := 10
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -347,7 +351,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -928,6 +932,13 @@ func run_jobs(delta: float) -> void:
 	if goal_check<0.5:
 		return
 	goal_check = 0
+	if job_source!=game.jobs:
+		job_source = game.jobs
+		job_room = game.jobs.limit()
+	elif game.jobs.limit()>job_room and message.text.is_empty():
+		job_room = game.jobs.limit()
+		notify_player("Tu fama crece: ya puedes llevar %d encargos" % job_room)
+		feedback = 5
 	var fresh: Array = game.goals.check(game)
 	if not fresh.is_empty():
 		dirty = true

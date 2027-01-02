@@ -434,7 +434,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":10}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":11}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -1344,6 +1344,56 @@ func board_jobs(w) -> void:
 	var sales: int = g.counts.sold
 	w.game.trade(0,false)
 	check(g.counts.sold==sales+1,"Contar ventas")
+	# La fama total sube los encargos que se pueden llevar, de tres a ocho.
+	jobs.active.clear()
+	jobs.taken.clear()
+	jobs.fame.fill(0)
+	for step in [[0,3],[9,3],[10,4],[25,5],[50,6],[90,7],[149,7],[150,8],[9000,8]]:
+		jobs.fame[2] = step[0]-step[0]/2
+		jobs.fame[7] = step[0]/2
+		check(jobs.limit()==step[1],"Con %d de fama, %d encargos" % step)
+	w.goal_check = 9
+	w.job_source = jobs
+	w.job_room = 7
+	w.message.text = ""
+	g.check(w.game)
+	w.run_jobs(0.016)
+	check(w.message.text.contains("8 encargos"),"Aviso de más encargos")
+	for town in [1,2,3]:
+		for slot in 3:
+			jobs.accept(jobs.offer(w.game,town,slot))
+	check(jobs.active.size()==8 and not jobs.can_accept(jobs.offer(w.game,3,2)),"Ocho encargos como máximo")
+	w.game.pos = Trade.POINTS[9]
+	w.game.bag.fill(0)
+	w.open_board()
+	var seen := []
+	for i in 3:
+		seen += w.board_panel.shown
+		check(w.board_panel.more.visible and w.board_panel.shown.size()==3,"Página de encargos")
+		fits(w,w.board_panel)
+		await capture("ocho_%d" % i)
+		w.board_panel.more.pressed.emit()
+	seen.sort()
+	check(seen==range(-1,8) and w.board_panel.mine_page==0,"Las páginas muestran todos los encargos")
+	# El que está listo sale primero, y los botones actúan sobre el encargo de su hueco.
+	var done: int = range(8).filter(func(i): return jobs.active[i].kind==jobs.HUNT)[-1]
+	var target: Dictionary = jobs.active[done]
+	target.done = target.amount
+	w.game.pos = Trade.POINTS[target.goal]
+	w.refresh()
+	var hole: int = w.board_panel.shown.find(done)
+	check(hole>=0 and range(hole+1).all(func(i): return w.board_panel.mine[i].act.text=="Cobrar"),"Primero lo que se cobra")
+	w.board_panel.mine[hole].act.pressed.emit()
+	check(jobs.active.size()==7 and not target in jobs.active,"Cobrar el encargo del hueco")
+	var second: Dictionary = jobs.active[w.board_panel.shown[1]]
+	w.board_panel.mine[1].drop.pressed.emit()
+	check(jobs.active.size()==6 and not second in jobs.active,"Dejar el encargo del hueco")
+	w.close()
+	var many: String = w.encode_progress()
+	check(w.decode_progress(many) and w.game.jobs.active.size()==6 and w.game.jobs.limit()==8,"Guardar más de tres encargos")
+	jobs = w.game.jobs
+	jobs.active.clear()
+	jobs.taken.clear()
 	# Guardado.
 	jobs.accept(jobs.offer(w.game,5,2))
 	jobs.accept(jobs.offer(w.game,5,1))

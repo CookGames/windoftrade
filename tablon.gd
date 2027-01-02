@@ -7,6 +7,11 @@ const PAGE := 8
 var world
 var tab := JOBS
 var page := 0
+# Página de los encargos en curso y qué encargo ocupa cada hueco (GUILD, el del gremio).
+const GUILD := -1
+var mine_page := 0
+var shown := []
+var more: Button
 var title: Label
 var tabs := []
 var back: Button
@@ -28,11 +33,11 @@ func setup(scene) -> void:
 		heads.append(world.label(self,Rect2(),"",15))
 	for i in 3:
 		offers.append(card(accept.bind(i)))
-	# El último hueco es el encargo del gremio, el de siempre.
 	for i in 4:
 		mine.append(card(act.bind(i),abandon.bind(i)))
 	for i in PAGE:
 		goals.append(card(claim.bind(i)))
+	more = world.button(self,Rect2(),"",flip_mine)
 	foot = world.label(self,Rect2(),"",13,world.MUTED)
 	next = world.button(self,Rect2(),"",flip)
 	hide()
@@ -55,11 +60,16 @@ func left(size_px: int, color: Color) -> Label:
 func open(which: int) -> void:
 	tab = which
 	page = 0
+	mine_page = 0
 	show()
 	world.refresh()
 
 func flip() -> void:
 	page = (page+1)%ceili(world.game.goals.LIST.size()/float(PAGE))
+	update()
+
+func flip_mine() -> void:
+	mine_page += 1
 	update()
 
 func place(node: Control, rect: Rect2) -> void:
@@ -99,10 +109,11 @@ func arrange() -> void:
 		put(offers[i],Vector2(8,(80 if wide else 116)+i*78),Vector2(half,72))
 	for i in 4:
 		put(mine[i],right+Vector2(0,28+i*78),Vector2(half,72))
+	place(more,Rect2(right+Vector2(0,266),Vector2(half,46)))
 	for i in PAGE:
 		put(goals[i],Vector2(8+i%2*386,54+int(i/2)*78) if wide else Vector2(8,92+i*78),Vector2(half,72))
 	if tab==JOBS:
-		place(foot,Rect2(8,318,half,92) if wide else Rect2(8,694,half,70))
+		place(foot,Rect2(8,318,half,92) if wide else Rect2(8,688,half,80))
 	else:
 		place(foot,Rect2(8,370 if wide else 720,w-160,44))
 		place(next,Rect2(w-144,370 if wide else 720,136,44))
@@ -155,23 +166,47 @@ func draw_jobs() -> void:
 			offers[i].act.disabled = not jobs.can_accept(job)
 		var need: int = jobs.RANKS[mini(jobs.rank(town),jobs.RANKS.size()-1)]
 		var favor: int = roundi(jobs.rank(town)*jobs.FAVOR*100)
-		foot.text = "Fama: %d%s.\nMejora tus precios en esta ciudad: %d %% ahora.\nOfertas nuevas en %d h." % [jobs.fame[town]," de %d para subir de rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,jobs.hours_left(now)]
+		foot.text = "Fama: %d%s.\nMejora tus precios en esta ciudad: %d %% ahora.\n%s\nOfertas nuevas en %d h." % [jobs.fame[town]," de %d para subir de rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,room_text(jobs),jobs.hours_left(now)]
 	else:
 		heads[0].text = "Tablones"
-		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada día. Acércate a uno para verlos."
-	heads[1].text = "En curso: %d de %d" % [jobs.active.size(),jobs.LIMIT]
-	for i in jobs.active.size():
-		var job: Dictionary = jobs.active[i]
+		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada día. Acércate a uno para verlos.\n"+room_text(jobs)
+	heads[1].text = "En curso: %d de %d" % [jobs.active.size(),jobs.limit()]
+	# Primero los que ya se pueden cobrar; el del gremio, al final.
+	var order := range(jobs.active.size())
+	order = order.filter(func(i): return jobs.ready(game,jobs.active[i]))+order.filter(func(i): return not jobs.ready(game,jobs.active[i]))
+	if game.delivered<Trade.JOBS.size():
+		order.append(GUILD)
+	# Si no caben en los cuatro huecos, el último deja sitio al botón de página.
+	var room := mine.size() if order.size()<=mine.size() else mine.size()-1
+	var pages := maxi(1,ceili(order.size()/float(room)))
+	mine_page %= pages
+	shown = order.slice(mine_page*room,(mine_page+1)*room)
+	more.visible = pages>1
+	more.text = "Más encargos   %d/%d" % [mine_page+1,pages]
+	for i in shown.size():
+		if shown[i]==GUILD:
+			draw_guild(game,mine[i],town)
+			continue
+		var job: Dictionary = jobs.active[shown[i]]
 		var ready: bool = jobs.ready(game,job)
 		var hunting: bool = job.kind==jobs.HUNT and job.done<job.amount
 		var state: String = "Listo para cobrar" if ready else "Llevas %d de %d" % [mini(game.bag[job.what],job.amount),job.amount] if job.kind==jobs.DELIVER else "Cazados: %d de %d" % [job.done,job.amount] if job.kind==jobs.HUNT else "Quedan %s" % jobs.clock(job.left)
 		reveal(mine[i],"Paquete urgente" if job.kind==jobs.EXPRESS else jobs.describe(game,job),"%s · %d oro" % [Trade.TOWNS[job.goal],job.gold],state,"Cobrar" if ready else "Buscar" if hunting else "Ir")
-	if game.delivered<Trade.JOBS.size():
-		var row: Array = Trade.JOBS[game.delivered]
-		var ready: bool = town==row[0] and game.bag[row[1]]>=row[2]
-		reveal(mine[3],"Gremio: %d de %s" % [row[2],Trade.GOODS[row[1]].to_lower()],"%s · Prima de %d oro" % [Trade.TOWNS[row[0]],row[3]],
-			"Listo para cobrar" if ready else "Llevas %d de %d" % [mini(game.bag[row[1]],row[2]),row[2]],"Cobrar" if ready else "Ir")
-		mine[3].drop.hide()
+
+# Lo que falta para poder llevar otro encargo.
+func room_text(jobs) -> String:
+	var total: int = jobs.renown()
+	if jobs.limit()>=jobs.MOST:
+		return "Fama total: %d. Ya llevas el máximo de encargos." % total
+	return "Fama total: %d. Con %d podrás llevar %d encargos." % [total,jobs.RENOWN[jobs.limit()-jobs.LIMIT],jobs.limit()+1]
+
+# Encargo del gremio, el de siempre.
+func draw_guild(game, made: Dictionary, town: int) -> void:
+	var row: Array = Trade.JOBS[game.delivered]
+	var ready: bool = town==row[0] and game.bag[row[1]]>=row[2]
+	reveal(made,"Gremio: %d de %s" % [row[2],Trade.GOODS[row[1]].to_lower()],"%s · Prima de %d oro" % [Trade.TOWNS[row[0]],row[3]],
+		"Listo para cobrar" if ready else "Llevas %d de %d" % [mini(game.bag[row[1]],row[2]),row[2]],"Cobrar" if ready else "Ir")
+	made.drop.hide()
 
 func draw_goals() -> void:
 	var g = world.game.goals
@@ -193,14 +228,18 @@ func accept(slot: int) -> void:
 		world.refresh()
 
 func act(index: int) -> void:
-	if index==3:
+	if index>=shown.size():
+		return
+	if shown[index]==GUILD:
 		world.close()
 		world.contract()
-	elif index<world.game.jobs.active.size():
-		world.follow(index)
+	else:
+		world.follow(shown[index])
 
 func abandon(index: int) -> void:
-	world.game.jobs.abandon(index)
+	if index>=shown.size() or shown[index]==GUILD:
+		return
+	world.game.jobs.abandon(shown[index])
 	world.urgent = true
 	world.refresh()
 
