@@ -89,14 +89,20 @@ form>*{grid-column:2}
 </section></div>
 <div id="insets" style="position:fixed;visibility:hidden;pointer-events:none;padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)"></div>
 <div id="warning" hidden role="alert"></div>
+<script>
+// El juego se detiene con la página oculta, pero su sonido no: se pausa aquí.
+{const Base=window.AudioContext||window.webkitAudioContext,contexts=[]
+ if(Base){window.AudioContext=class extends Base{constructor(...options){super(...options);contexts.push(this)}}
+ document.addEventListener('visibilitychange',()=>{for(const c of contexts)void (document.hidden?c.suspend():c.resume()).catch(()=>{})})}}
+</script>
 <script src="index.js"></script>
 <script>
 'use strict'
 const $=id=>document.getElementById(id)
 const account=$('account'), notice=$('notice'), warning=$('warning')
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3969392,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":5596796,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
 // Debe coincidir con config/version de project.godot y con la primera entrada de novedades.json.
-const VERSION='0.22.0'
+const VERSION='0.23.0'
 // El número en la dirección evita mezclar esta página con datos antiguos de la caché.
 const pack='index.pck?v='+VERSION
 config.fileSizes[pack]=config.fileSizes['index.pck']
