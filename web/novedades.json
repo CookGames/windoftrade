@@ -1,4 +1,7 @@
 [
+ {"version":"0.21.1","fecha":"2027-01-02","titulo":"Precios del taller","puntos":[
+  "El mozo de carga cuesta ahora 1000 de oro.",
+  "Las mejoras del taller cuestan 3000, 4500, 6500 y 9000 de oro, además de las mercancías."]},
  {"version":"0.21.0","fecha":"2027-01-02","titulo":"Mozo de carga","puntos":[
   "Contrata a un mozo de carga por 500 de oro: lleva lo fabricado del almacén al mostrador.",
   "Con vendedor y mozo, el taller aprovecha las 8 horas con el juego cerrado.",

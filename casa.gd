@@ -7,7 +7,7 @@ const RATE := [20,35,55,80,110]
 const ROOM := [50,90,140,200,280]
 # Oro y mercancías de otras ciudades para alcanzar cada nivel. Caben en la mochila inicial.
 const PRICE := 1000
-const GOLD := [1000,1500,2200,3000,4000]
+const GOLD := [1000,3000,4500,6500,9000]
 const GOODS := [[0,0],[4,2],[5,3],[6,4],[7,5]]
 # Nombre del taller según el producto y cómo se presenta al comprar la casa.
 const KINDS := ["Molino","Serrería","Telar","Salina","Fragua","Colmenar","Bodega","Pesquería"]
@@ -17,7 +17,7 @@ const SUPPLIES := [1,4,2]
 const START := 6.0
 const WAGE := 500
 # Mozo de carga: pasa lo fabricado del almacén al mostrador.
-const PORTER := 500
+const PORTER := 1000
 # El taller y el mostrador siguen con el juego cerrado hasta este tiempo.
 const REST := 8*3600.0
 # Segundos entre clientes y unidades que compra cada uno, como máximo.

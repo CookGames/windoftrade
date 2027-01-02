@@ -1058,7 +1058,7 @@ func own_house(w) -> void:
 	check(h.clerk and w.game.gold==500 and w.quarter.clerk!=null,"Contratar al vendedor")
 	fits(w,w.home_panel)
 	check(h.supplies(w.game)=={1:4,4:2} and h.obstacle(w.game)=="Falta oro","Mejorar pide oro")
-	w.game.gold = 2000
+	w.game.gold = 4000
 	check(h.obstacle(w.game)=="Faltan mercancías","Mejorar pide mercancías de fuera")
 	w.game.gold = 500
 	# Producción, almacén y mostrador.
@@ -1094,7 +1094,7 @@ func own_house(w) -> void:
 	w.game.gold = 400
 	w.refresh()
 	check(w.home_panel.cards[2].act.disabled,"Mozo sin oro")
-	w.game.gold = 600
+	w.game.gold = 1100
 	h.store = 10.0
 	w.refresh()
 	w.home_panel.cards[2].act.pressed.emit()
@@ -1180,7 +1180,7 @@ func own_house(w) -> void:
 	# Mejoras, guardado y venta.
 	h.clerk = true
 	for level in range(2,6):
-		w.game.gold = 5000
+		w.game.gold = 10000
 		w.game.bag.fill(0)
 		for id in h.supplies(w.game):
 			w.game.bag[id] = h.supplies(w.game)[id]
