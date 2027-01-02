@@ -6,12 +6,13 @@ const TOP := 5
 const RATE := [6,10,15,21,28]
 const ROOM := [15,25,40,60,80]
 # Oro y mercancías de otras ciudades para alcanzar cada nivel. Caben en la mochila inicial.
-const GOLD := [100,200,350,550,800]
+const PRICE := 1000
+const GOLD := [1000,200,350,550,800]
 const GOODS := [[0,0],[4,2],[5,3],[6,4],[7,5]]
 const SUPPLIES := [1,4,2]
 # Primera remesa, para estrenar el taller sin esperar.
 const START := 6.0
-const WAGE := 80
+const WAGE := 500
 # El taller y el mostrador siguen con el juego cerrado hasta este tiempo.
 const REST := 8*3600.0
 # Segundos entre clientes y unidades que compra cada uno, como máximo.
@@ -39,19 +40,16 @@ var rng := RandomNumberGenerator.new()
 func owned() -> bool:
 	return town>=0
 
-static func price(game, which: int) -> int:
-	return 200+(game.PRICES[which][game.MAIN[which]]-3)*40
-
 func item(game) -> int:
 	return game.MAIN[town]
 
 func can_buy(game, which: int) -> bool:
-	return town<0 and which>=0 and game.affords(price(game,which))
+	return town<0 and which>=0 and game.affords(PRICE)
 
 func buy(game, which: int, now: float) -> bool:
 	if not can_buy(game,which):
 		return false
-	spent = price(game,which)
+	spent = PRICE
 	game.gold -= spent
 	town = which
 	stamp = floorf(now)

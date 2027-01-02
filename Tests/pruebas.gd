@@ -1030,15 +1030,15 @@ func own_house(w) -> void:
 	w.action.pressed.emit()
 	check(w.home_panel.visible and w.paused() and w.home_panel.purchase.disabled,"Casa sin oro suficiente")
 	fits(w,w.home_panel)
-	w.game.gold = 1000
+	w.game.gold = 3000
 	w.refresh()
 	w.home_panel.purchase.pressed.emit()
 	var h = w.game.home
-	check(h.town==0 and w.game.gold==760 and not h.can_hire(w.game),"Comprar la casa")
+	check(h.town==0 and w.game.gold==2000 and not h.can_hire(w.game),"Comprar la casa")
 	w.home_panel.cards[0].act.pressed.emit()
-	check(h.level==1 and h.units()==6 and w.game.gold==660,"Montar el taller")
+	check(h.level==1 and h.units()==6 and w.game.gold==1000,"Montar el taller")
 	w.home_panel.cards[1].act.pressed.emit()
-	check(h.clerk and w.game.gold==580 and w.quarter.clerk!=null,"Contratar al vendedor")
+	check(h.clerk and w.game.gold==500 and w.quarter.clerk!=null,"Contratar al vendedor")
 	fits(w,w.home_panel)
 	check(h.supplies(w.game)=={1:4,4:2} and h.obstacle(w.game)=="Faltan mercancías","Mejorar pide mercancías de fuera")
 	# Producción, almacén y mostrador.

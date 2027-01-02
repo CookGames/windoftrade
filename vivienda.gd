@@ -115,7 +115,7 @@ func update() -> void:
 		var made: String = Trade.GOODS[Trade.MAIN[town]].to_lower()
 		title.text = "Casa en venta · %s" % Trade.TOWNS[town]
 		offer.text = "Monta aquí un taller de %s, contrata a un vendedor\ny pon tu mostrador. Trabaja también con el juego cerrado.\n\nTienes %d de oro. Solo puedes tener una casa." % [made,game.gold]
-		purchase.text = "Comprar   ·   %d oro" % h.price(game,town)
+		purchase.text = "Comprar   ·   %d oro" % h.PRICE
 		purchase.disabled = not h.can_buy(game,town)
 		offer.show()
 		purchase.show()
