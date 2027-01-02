@@ -94,9 +94,9 @@ form>*{grid-column:2}
 'use strict'
 const $=id=>document.getElementById(id)
 const account=$('account'), notice=$('notice'), warning=$('warning')
-const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3915348,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
+const config={"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":3942488,"index.wasm":39514754},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4}
 // Debe coincidir con config/version de project.godot y con la primera entrada de novedades.json.
-const VERSION='0.18.0'
+const VERSION='0.19.0'
 // El número en la dirección evita mezclar esta página con datos antiguos de la caché.
 const pack='index.pck?v='+VERSION
 config.fileSizes[pack]=config.fileSizes['index.pck']
@@ -191,7 +191,7 @@ async function announce(){
 // El juego consulta si debe esperar y si hay una versión nueva.
 window.windState=()=>(window.windMustTurn()||!$('news').hidden?'1':'0')+available
 const server={url:'https://rvldkdzwkjdjotistrzt.supabase.co',publishableKey:'sb_publishable_gI7vc8n4d6NCEcSjUwSoPg_Zp6YoZgD'}
-let create=true, client, owner, revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
+let create=true, client, owner, playerName='', revision=0, latest='', desired='', sending=false, conflict=false, retry=0, launched=false
 let pendingKey, cachedToken='', lastSent=0, timer=0, dueAt=Infinity
 // En móviles y tabletas el juego solo se muestra en horizontal. La cuenta se puede crear en vertical.
 const handheld=matchMedia('(hover:none) and (pointer:coarse)')
@@ -258,6 +258,7 @@ function noteSent(state){
 }
 async function cloudLoad(session){
  owner=session.user.id
+ playerName=(session.user.email||'').split('@')[0]
  cachedToken=session.access_token
  pendingKey='windoftrade:pending:'+owner
  const {data,error}=await client.from('wind_saves').select('revision,state').eq('player',owner).maybeSingle()
@@ -354,6 +355,7 @@ window.windSave={
  read(){return desired},
  write,
  user(){return owner||''},
+ name(){return playerName},
  status(){return conflict?'Conflicto':sending||latest!==desired?'Pendiente':'En la nube'},
  async logout(){
   if(!conflict){
