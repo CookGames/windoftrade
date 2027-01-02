@@ -33,9 +33,11 @@ var profile: Panel
 var npcs := preload("res://ciudadanos.gd").new()
 const City = preload("res://ciudad.gd")
 # Además de los personajes de los pueblos, el alcalde y las parcelas libres.
-enum { MAYOR = 3, LAND, HOUSE }
+enum { MAYOR = 3, LAND, HOUSE, BOARD }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
+var board_panel := preload("res://tablon.gd").new()
+var goal_check := 0.0
 var home_panel := preload("res://vivienda.gd").new()
 var people := preload("res://gente.gd").new()
 var home_check := 0.0
@@ -164,7 +166,7 @@ func _ready() -> void:
 	toggle = button(hud,Rect2(0,13,114,45),"Mapa  M",show_map)
 	update_button = button(hud,Rect2(0,65,142,44),"¡Actualizar!",open_news)
 	update_button.add_theme_stylebox_override("normal",box(Color("b06f22")))
-	mission = button(hud,Rect2(13,65,257,44),"",contract)
+	mission = button(hud,Rect2(13,65,257,44),"",mission_tap)
 	action = button(hud,Rect2(0,0,236,55),"",talk)
 	hint = label(hud,Rect2(0,0,430,45),"",16)
 	hint.add_theme_color_override("font_outline_color",INK)
@@ -176,6 +178,8 @@ func _ready() -> void:
 	town_panel.setup(self)
 	hud.add_child(home_panel)
 	home_panel.setup(self)
+	hud.add_child(board_panel)
+	board_panel.setup(self)
 	add_child(combat)
 	combat.setup(self)
 	if autosave:
@@ -251,7 +255,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 6: ciudad propia.
 # Formato 7: casa con taller.
 # Formato 8: mozo de carga.
-const FORMAT := 8
+# Formato 9: encargos y logros.
+const FORMAT := 9
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -265,6 +270,8 @@ func snapshot() -> Dictionary:
 		data.camps.append(enemy.sleep)
 	data.city = game.city.data()
 	data.home = game.home.data()
+	data.jobs = game.jobs.data()
+	data.goals = game.goals.data()
 	data.market = game.trends.data()
 	return data.duplicate(true)
 
@@ -329,7 +336,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -419,8 +426,14 @@ func restore(source: Dictionary) -> bool:
 	var home := preload("res://casa.gd").new()
 	if not home.restore(data.get("home",{}),Trade.POINTS.size()):
 		return false
+	var jobs := preload("res://encargos.gd").new()
+	var goals := preload("res://metas.gd").new()
+	if not jobs.restore(data.get("jobs",{}),game) or not goals.restore(data.get("goals",{})):
+		return false
 	game.city = city
 	game.home = home
+	game.jobs = jobs
+	game.goals = goals
 	game.trends.restore(data.get("market"))
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
@@ -517,6 +530,7 @@ func open_profile(tab := 0) -> void:
 	market.hide()
 	town_panel.hide()
 	home_panel.hide()
+	board_panel.hide()
 	profile.tab = tab
 	profile.page = 0
 	profile.visible = not profile.visible
@@ -591,6 +605,7 @@ func resize() -> void:
 	update_button.position = Vector2(toggle.position.x-28,65)
 	town_panel.update()
 	home_panel.update()
+	board_panel.update()
 	action.size = Vector2(203,56) if portrait else Vector2(236,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(367,99)
 	attack_button.position = size-Vector2(119,123)
@@ -644,7 +659,7 @@ func camera() -> void:
 	hero.rig.get_node("Silueta").visible = behind
 
 func paused() -> bool:
-	return market.visible or victory.visible or route_map.visible or profile.visible or town_panel.visible or home_panel.visible or sailing>0 or must_turn
+	return market.visible or victory.visible or route_map.visible or profile.visible or town_panel.visible or home_panel.visible or board_panel.visible or sailing>0 or must_turn
 
 func stop() -> void:
 	combat.cancel()
@@ -672,6 +687,7 @@ func show_map() -> void:
 	market.hide()
 	town_panel.hide()
 	home_panel.hide()
+	board_panel.hide()
 	route_map.visible = not route_map.visible
 	refresh()
 
@@ -720,6 +736,8 @@ func nearby() -> int:
 		return who
 	if game.town()>=0 and game.home.town in [-1,game.town()] and game.pos.distance_to(Trade.POINTS[game.town()]+game.home.DOOR)<npcs.NEAR:
 		return HOUSE
+	if game.town()>=0 and game.pos.distance_to(Trade.POINTS[game.town()]+game.jobs.BOARD)<2.8:
+		return BOARD
 	if game.city.founded():
 		return MAYOR if game.pos.distance_to(game.city.center()+quarter.MAYOR)<npcs.NEAR else -1
 	return LAND if City.plot_at(game.pos,4.5)>=0 else -1
@@ -734,6 +752,11 @@ func talk() -> void:
 		MAYOR: open_city()
 		LAND: open_city()
 		HOUSE: open_home()
+		BOARD: open_board()
+
+func open_board(which := 0) -> void:
+	stop()
+	board_panel.open(which)
 
 func open_home() -> void:
 	stop()
@@ -771,6 +794,13 @@ func approach(screen: Vector2) -> bool:
 			else:
 				go(door+Vector2(0,0.6))
 			return true
+	var notice: Vector2 = Trade.POINTS[place]+game.jobs.BOARD
+	if cam.unproject_position(Vector3(notice.x,1.5,notice.y)).distance_to(screen)<40:
+		if nearby()==BOARD:
+			talk()
+		else:
+			go(Trade.POINTS[place]+game.jobs.FRONT)
+		return true
 	return false
 
 func approach_plot(screen: Vector2) -> bool:
@@ -791,6 +821,105 @@ func open_market() -> void:
 		stall = game.stall(game.town())
 		market.show()
 		refresh()
+
+# Encargo del gremio listo para entregar.
+func guild_ready() -> bool:
+	if game.delivered>=Trade.JOBS.size():
+		return false
+	var job: Array = Trade.JOBS[game.delivered]
+	return game.town()==job[0] and game.bag[job[1]]>=job[2]
+
+# El botón muestra lo más urgente: cobrar, el reloj de un envío, el encargo en curso o el del gremio.
+func show_mission() -> void:
+	var jobs = game.jobs
+	for job in jobs.active:
+		if jobs.ready(game,job):
+			mission.text = "Cobrar encargo   +%d" % job.gold
+			return
+	if guild_ready():
+		mission.text = "Entregar al gremio"
+		return
+	for job in jobs.active:
+		if job.kind==jobs.EXPRESS:
+			mission.text = "%s   ·   %s" % [Trade.TOWNS[job.goal],jobs.clock(job.left)]
+			return
+	if game.goals.pending()>0:
+		mission.text = "¡Logro conseguido!"
+		return
+	if not jobs.active.is_empty():
+		var job: Dictionary = jobs.active[0]
+		mission.text = jobs.describe(game,job)+("   %d/%d" % [job.done,job.amount] if job.kind==jobs.HUNT else "")
+	elif game.delivered<Trade.JOBS.size():
+		var job: Array = Trade.JOBS[game.delivered]
+		mission.text = "%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
+	else:
+		mission.text = "Encargos y logros"
+
+func mission_tap() -> void:
+	if paused():
+		return
+	for i in game.jobs.active.size():
+		if game.jobs.ready(game,game.jobs.active[i]):
+			follow(i)
+			return
+	if guild_ready():
+		contract()
+	else:
+		open_board(1 if game.goals.pending()>0 else 0)
+
+# Cobra un encargo o lleva hasta donde se completa.
+func follow(index: int) -> void:
+	var job: Dictionary = game.jobs.active[index]
+	if game.jobs.ready(game,job):
+		var done: Dictionary = game.jobs.finish(game,index)
+		urgent = true
+		combat.dress()
+		refresh()
+		notify_player("Encargo completado   +%d de oro%s" % [done.gold,"   ·   "+Gear.title(done.prize) if done.has("prize") else ""])
+		return
+	close()
+	if job.kind==game.jobs.HUNT and job.done<job.amount:
+		var nearest := {}
+		for camp in combat.camps:
+			if camp.kind==job.what and camp.sleep<=0 and game.clear(camp.base) and (nearest.is_empty() or camp.base.distance_squared_to(game.pos)<nearest.base.distance_squared_to(game.pos)):
+				nearest = camp
+		if nearest.is_empty():
+			notify_player("No hay %s cerca: espera a que reaparezcan" % game.jobs.PLURALS[job.what])
+		else:
+			hunt(nearest.base)
+	elif (job.goal==4)!=game.island:
+		travel(job.goal)
+	else:
+		go(Trade.POINTS[job.goal]+game.jobs.FRONT)
+
+# Apunta una presa en los encargos de caza. Devuelve el texto que se añade al aviso.
+func hunted(kind: int) -> String:
+	if kind in game.jobs.BOSSES:
+		game.goals.count("bosses")
+	var job: Dictionary = game.jobs.killed(kind)
+	if job.is_empty():
+		return ""
+	show_mission()
+	return "   ·   Encargo %d/%d" % [job.done,job.amount]
+
+# Reloj de los envíos urgentes: solo corre mientras se juega.
+func run_jobs(delta: float) -> void:
+	for job in game.jobs.tick(delta):
+		urgent = true
+		notify_player("El paquete a %s ha llegado tarde" % Trade.TOWNS[job.goal])
+	for i in range(game.jobs.active.size()-1,-1,-1):
+		if game.jobs.active[i].kind==game.jobs.EXPRESS and game.jobs.ready(game,game.jobs.active[i]):
+			follow(i)
+	goal_check += delta
+	if goal_check<0.5:
+		return
+	goal_check = 0
+	var fresh: Array = game.goals.check(game)
+	if not fresh.is_empty():
+		dirty = true
+		notify_player("Logro: %s. Cobra tu premio" % game.goals.LIST[fresh[0]][0])
+		feedback = 5
+	show_mission()
 
 func contract() -> void:
 	if paused() or game.delivered>=Trade.JOBS.size():
@@ -903,7 +1032,7 @@ func build_market() -> void:
 
 func refresh() -> void:
 	dirty = true
-	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible and not home_panel.visible
+	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible and not home_panel.visible and not board_panel.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
 	money.text = "%d oro" % game.gold
@@ -914,10 +1043,12 @@ func refresh() -> void:
 		market.hide()
 		town_panel.hide()
 		home_panel.hide()
+		board_panel.hide()
 		stop()
 	last_town = game.town()
 	if last_town>=0:
 		checkpoint = last_town
+		game.goals.visit(last_town)
 	attack_button.visible = not paused()
 	player_button.visible = not paused()
 	message.visible = not paused()
@@ -928,19 +1059,18 @@ func refresh() -> void:
 		town_panel.update()
 	if home_panel.visible:
 		home_panel.update()
+	if board_panel.visible:
+		board_panel.update()
 	host = nearby()
 	action.visible = not paused() and host>=0
 	if host>=0:
-		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else ("Entrar en tu casa" if game.home.owned() else "Ver casa en venta") if host==HOUSE else npcs.CALLS[host]
+		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else ("Entrar en tu casa" if game.home.owned() else "Ver casa en venta") if host==HOUSE else "Ver los encargos" if host==BOARD else npcs.CALLS[host]
 	region.visible = not paused()
 	show_region()
 	toggle.visible = not paused()
 	update_button.visible = not paused() and not new_version.is_empty()
-	mission.visible = not paused() and game.delivered<Trade.JOBS.size()
-	if mission.visible:
-		var job: Array = Trade.JOBS[game.delivered]
-		var ready_to_deliver: bool = last_town==job[0] and game.bag[job[1]]>=job[2]
-		mission.text = ("Entregar   " if ready_to_deliver else "")+"%d %s  a  %s" % [job[2],Trade.GOODS[job[1]],Trade.TOWNS[job[0]]]
+	mission.visible = not paused()
+	show_mission()
 	hint.visible = not paused()
 	if message.text.is_empty():
 		hint.text = "Izquierda para andar   ·   Mantén ATACAR" if DisplayServer.is_touchscreen_available() or portrait else "WASD   ·   Espacio para atacar   ·   M mapa"
@@ -1094,6 +1224,7 @@ func close() -> void:
 	market.hide()
 	town_panel.hide()
 	home_panel.hide()
+	board_panel.hide()
 	route_map.hide()
 	refresh()
 
@@ -1133,7 +1264,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			if not paused(): combat.attack()
 		KEY_E:
-			if market.visible or town_panel.visible or home_panel.visible: close()
+			if market.visible or town_panel.visible or home_panel.visible or board_panel.visible: close()
 			else: talk()
 
 func _physics_process(delta: float) -> void:
@@ -1162,6 +1293,7 @@ func _physics_process(delta: float) -> void:
 		hero.pose(delta,Vector2.ZERO)
 		return
 	release_lost_touches(delta)
+	run_jobs(delta)
 	feedback -= delta
 	if feedback<0 and feedback+delta>=0:
 		hint.text = ""

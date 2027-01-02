@@ -338,7 +338,7 @@ func attack() -> void:
 	var item: int = stats.drop(type.drop,victim.rank,0 if not type.boss else 3 if victim.kind==12 else 2,type.gear)
 	if item>=0:
 		drop(item,victim.pos)
-	world.notify_player(msg)
+	world.notify_player(msg+world.hunted(victim.kind))
 
 func animate(delta: float) -> void:
 	swing = maxf(0,swing-delta)

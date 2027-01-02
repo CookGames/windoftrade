@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad" o "-- casa", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa" o "-- encargos", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -36,6 +36,8 @@ func run() -> void:
 		await adventure(world)
 	if all or "casa" in part:
 		await own_house(world)
+	if all or "encargos" in part:
+		await board_jobs(world)
 	if all or "ciudad" in part:
 		await own_city(world)
 	print("Pruebas completadas. Fallos: ",failures)
@@ -425,7 +427,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":9}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":10}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -1212,4 +1214,145 @@ func own_house(w) -> void:
 	gold = w.game.gold
 	var back: int = h.refund()
 	check(h.leave(w.game)==back+7 and w.game.gold==gold+back+7 and not h.owned(),"Vender la casa")
+	w.restart()
+
+# Tablones, encargos diarios, fama, logros y títulos.
+func board_jobs(w) -> void:
+	w.restart()
+	var jobs = w.game.jobs
+	check(jobs.XP==w.combat.TYPES.map(func(k): return k.xp) and jobs.BOSSES.all(func(i): return w.combat.TYPES[i].boss),"Presas como en el combate")
+	for town in Trade.POINTS.size():
+		w.game.island = town==4
+		check(w.game.cell(Trade.POINTS[town]+jobs.FRONT) in w.people.reachable(town),"Llegar al tablón de "+Trade.TOWNS[town])
+	w.game.island = false
+	# Ofertas de un mes: válidas, repetibles y con tiempo para llegar.
+	var kinds := [0,0,0]
+	var tightest := INF
+	for day in 30:
+		jobs.advance(day*86400.0+5)
+		for town in 15:
+			w.game.rpg.level = 1+day%20
+			for slot in 3:
+				var job: Dictionary = jobs.offer(w.game,town,slot)
+				check(job==jobs.offer(w.game,town,slot),"Oferta repetible")
+				kinds[job.kind] += 1
+				check(job.gold>=40 and job.gold<1500 and job.amount>=1 and job.amount<=Trade.CAPACITY,"Recompensa %s" % job)
+				if job.kind==jobs.DELIVER:
+					check(job.what!=Trade.MAIN[town] and job.gold>job.amount*Trade.PRICES[town][job.what],"Entregar paga más que vender")
+				if job.kind==jobs.EXPRESS and day<4:
+					var route: PackedVector2Array = w.grid.get_point_path(w.game.cell(Trade.POINTS[town]+jobs.FRONT),w.game.cell(Trade.POINTS[job.goal]))
+					var length := 0.0
+					for i in range(1,route.size()):
+						length += route[i].distance_to(route[i-1])
+					tightest = minf(tightest,job.left/((length-16)/5.4))
+	w.game.rpg.level = 1
+	print("Margen mínimo de los envíos urgentes: x%.2f" % tightest)
+	check(kinds.min()>300 and tightest>1.15,"Encargos variados y con tiempo")
+	# Tablón en pantalla.
+	jobs.advance(Time.get_unix_time_from_system())
+	w.game.milestone = true
+	w.game.pos = Trade.POINTS[1]+jobs.FRONT
+	w.refresh()
+	check(w.action.visible and w.action.text=="Ver los encargos","Botón del tablón")
+	w.action.pressed.emit()
+	check(w.board_panel.visible and w.paused(),"Abrir el tablón")
+	for i in 3:
+		w.board_panel.offers[i].act.pressed.emit()
+	check(jobs.active.size()==3 and jobs.taken.size()==3 and w.board_panel.offers[0].act.disabled,"Aceptar tres encargos")
+	fits(w,w.board_panel)
+	check(not jobs.accept(jobs.offer(w.game,2,0)),"Máximo de encargos")
+	await capture("encargos")
+	# Entrega.
+	var order: Dictionary = jobs.active[0]
+	w.game.bag[order.what] = order.amount
+	var gold: int = w.game.gold
+	w.refresh()
+	check(w.board_panel.mine[0].act.text=="Cobrar","Entrega lista")
+	w.board_panel.mine[0].act.pressed.emit()
+	check(w.game.gold==gold+order.gold and w.game.bag[order.what]==0 and jobs.fame[1]==2 and jobs.active.size()==2,"Cobrar la entrega")
+	# Caza.
+	var prey: Dictionary = jobs.active[0]
+	for i in prey.amount:
+		check(not jobs.ready(w.game,prey),"Caza sin terminar")
+		check(w.hunted(prey.what).contains("Encargo"),"Contar la presa")
+	check(w.hunted(prey.what).is_empty() and jobs.ready(w.game,prey),"Caza terminada")
+	w.close()
+	gold = w.game.gold
+	w.mission.pressed.emit()
+	check(w.game.gold>=gold+prey.gold and jobs.fame[1]==5 and jobs.rank(1)==1,"Cobrar la caza con el botón")
+	# Envío urgente.
+	var parcel: Dictionary = jobs.active[0]
+	check(parcel.kind==jobs.EXPRESS and w.mission.text.contains(":"),"Reloj del envío")
+	var left: float = parcel.left
+	w._physics_process(0.1)
+	check(parcel.left<left,"El reloj corre")
+	w.open_board()
+	left = parcel.left
+	w._physics_process(0.1)
+	check(parcel.left==left,"El reloj se para con un panel abierto")
+	w.close()
+	gold = w.game.gold
+	w.game.pos = Trade.POINTS[parcel.goal]
+	w._physics_process(0.016)
+	check(jobs.active.is_empty() and w.game.gold==gold+parcel.gold,"Entregar el paquete al llegar")
+	var late: Dictionary = jobs.offer(w.game,2,2)
+	jobs.accept(late)
+	check(jobs.tick(9999).size()==1 and jobs.active.is_empty() and not jobs.can_accept(late),"Paquete tarde")
+	# Fama y precios.
+	var before: int = w.game.value(1,0)
+	w.game.trends.sold.clear()
+	w.game.trends.event = {}
+	jobs.fame[1] = 40
+	check(jobs.rank(1)==5 and w.game.value(1,0)==11 and w.game.value(1,0,false)==10 and w.game.cost(1,1)==7 and w.game.cost(1,1,false)==8,"La fama mejora los precios")
+	for town in 15:
+		jobs.fame[town] = 40
+		for item in 8:
+			check(w.game.cost(town,item)>w.game.value(town,item),"Con fama tampoco se gana comprando y vendiendo en el sitio")
+	# Logros.
+	var g = w.game.goals
+	g.reached.clear()
+	w.game.rpg.level = 5
+	w.game.rpg.kills = 30
+	var fresh: Array = g.check(w.game)
+	check(9 in fresh and 14 in fresh and 22 in fresh and not 15 in fresh and g.title()!="Buhonero","Alcanzar logros")
+	w.game.rpg.level = 1
+	check(g.check(w.game).is_empty() and 14 in g.reached,"Los logros no se pierden")
+	w.open_board(1)
+	fits(w,w.board_panel)
+	await capture("logros")
+	gold = w.game.gold
+	var first: int = g.order()[0]
+	w.board_panel.goals[0].act.pressed.emit()
+	check(w.game.gold==gold+g.LIST[first][4] and not g.claim(w.game,first),"Cobrar un logro una vez")
+	for i in 3:
+		w.board_panel.next.pressed.emit()
+	w.board_panel.flip()
+	check(w.board_panel.page==0,"Páginas de logros")
+	w.close()
+	for row in g.LIST:
+		check(g.progress(w.game,row[2])>=0 and row[4]>0,"Medida de "+row[0])
+	# Vender en el mercado cuenta; los 200 monstruos, también.
+	w.game.pos = Trade.POINTS[1]
+	w.game.bag[0] = 1
+	var sales: int = g.counts.sold
+	w.game.trade(0,false)
+	check(g.counts.sold==sales+1,"Contar ventas")
+	# Guardado.
+	jobs.accept(jobs.offer(w.game,5,2))
+	jobs.accept(jobs.offer(w.game,5,1))
+	var wire: String = w.encode_progress()
+	w.restart()
+	check(w.game.jobs.active.is_empty() and w.game.goals.reached.is_empty(),"Partida nueva sin encargos")
+	check(w.decode_progress(wire) and w.encode_progress()==wire and w.game.jobs.active.size()==2,"Recuperar encargos y logros")
+	for change in [["jobs","active",[{}]],["jobs","fame",[1]],["jobs","taken","x"],["goals","reached",[99]],["goals","claimed",[25]],["goals","counts",{}]]:
+		var broken: Dictionary = JSON.parse_string(wire)
+		broken[change[0]][change[1]] = change[2]
+		if change[1]=="claimed":
+			broken.goals.reached = []
+		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar "+change[1])
+	var old: Dictionary = JSON.parse_string(wire)
+	old.format = 8
+	old.erase("jobs")
+	old.erase("goals")
+	check(w.decode_progress(JSON.stringify(old)) and w.game.jobs.active.is_empty(),"Partida anterior sin encargos")
 	w.restart()

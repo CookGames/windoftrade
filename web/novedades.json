@@ -1,4 +1,11 @@
 [
+ {"version":"0.22.0","fecha":"2027-01-02","titulo":"Encargos y logros","puntos":[
+  "Un tablón en cada ciudad con tres encargos nuevos cada día: entregas, caza y paquetes urgentes.",
+  "Puedes llevar tres a la vez. Dan oro, fama y, a veces, equipo.",
+  "La fama mejora tus precios en cada ciudad, hasta un 10 %.",
+  "26 logros con premio en oro, para el comercio, la caza, la casa y tu ciudad.",
+  "Seis títulos, de Buhonero a Gran Mercader.",
+  "El botón de encargos muestra lo más urgente y abre la lista completa."]},
  {"version":"0.21.1","fecha":"2027-01-02","titulo":"Precios del taller","puntos":[
   "El mozo de carga cuesta ahora 1000 de oro.",
   "Las mejoras del taller cuestan 3000, 4500, 6500 y 9000 de oro, además de las mercancías."]},

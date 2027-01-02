@@ -653,6 +653,14 @@ func town(i: int) -> void:
 			box(lamp+Vector3.UP*1.3,Vector3(0.16,2.6,0.16),WOOD)
 			box(lamp+Vector3.UP*2.7,Vector3(0.42,0.5,0.42),"ffd479")
 			block(lamp,0.6,0.6)
+	# Tablón de encargos, sobre la valla.
+	var panel := p+Vector3(6.5,0,4.12)
+	for s in [-1,1]:
+		box(panel+Vector3(s*0.95,1.05,0),Vector3(0.14,2.1,0.14),WOOD)
+	box(panel+Vector3(0,1.5,0),Vector3(1.9,1.1,0.1),TIMBER)
+	box(panel+Vector3(0,2.15,0),Vector3(2.2,0.14,0.34),roof)
+	for j in 5:
+		box(panel+Vector3(-0.66+j%3*0.64,1.72-int(j/3)*0.5,0.07),Vector3(0.42,0.38,0.03),"fff7e3" if j%2 else "f4e4bd",Vector3(0,0,0.06*(j%3-1)))
 	# Mostrador del tendero y sitio que ocupan los tres personajes.
 	var desk := p+Vector3(13.2,0,-2.6)
 	box(desk+Vector3.UP*0.45,Vector3(1.7,0.9,0.7),TIMBER)

@@ -31,6 +31,8 @@ var bag: Array[int] = [0,0,0,0,0,0,0,0]
 var rpg := preload("res://aventura.gd").new()
 var city := preload("res://ciudad.gd").new()
 var home := preload("res://casa.gd").new()
+var jobs := preload("res://encargos.gd").new()
+var goals := preload("res://metas.gd").new()
 var trends := preload("res://mercado.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]
@@ -73,12 +75,13 @@ static func coast(margin := 0.0) -> PackedVector2Array:
 		line.append(LAND.get_center()+Vector2.from_angle(angle)*(shore(angle)+margin))
 	return line
 
-func cost(place: int, item: int) -> int:
-	return ceili(PRICES[place][item]*MARKUP)
+# La fama del jugador mejora sus precios; los mercaderes pagan los normales.
+func cost(place: int, item: int, known := true) -> int:
+	return ceili(PRICES[place][item]*MARKUP*(1-(jobs.rank(place)*jobs.FAVOR if known else 0.0)))
 
 # Lo que paga ahora un pueblo por la siguiente unidad.
-func value(place: int, item: int) -> int:
-	return maxi(1,roundi(PRICES[place][item]*trends.factor(place,item,MAIN)))
+func value(place: int, item: int, known := true) -> int:
+	return maxi(1,roundi(PRICES[place][item]*trends.factor(place,item,MAIN)*(1+(jobs.rank(place)*jobs.FAVOR if known else 0.0))))
 
 # Productos del mercado: el que produce el pueblo y los que llevas para vender.
 func stall(place: int) -> Array[int]:
@@ -109,6 +112,7 @@ func deliver() -> int:
 	var payment: int = job[3]+job[2]*PRICES[job[0]][job[1]]
 	gold += payment
 	delivered += 1
+	jobs.fame[job[0]] += 1
 	return payment
 
 func cell(p: Vector2) -> Vector2i:
@@ -140,6 +144,7 @@ func trade(item: int, buy: bool) -> bool:
 	else:
 		gold += value(town(),item)
 		trends.sell(town(),item,trends.DROP)
+		goals.count("sold")
 	bag[item] += 1 if buy else -1
 	return true
 

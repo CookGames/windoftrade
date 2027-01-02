@@ -178,7 +178,7 @@ func deal(who: Dictionary) -> void:
 	var town: int = who.town
 	if who.load>0:
 		for n in who.load:
-			who.gold += game.value(town,who.item)
+			who.gold += game.value(town,who.item,false)
 			game.trends.sell(town,who.item,game.trends.DROP)
 		say(who.pos,"Vende %d de %s" % [who.load,Trade.GOODS[who.item].to_lower()])
 		who.load = 0
@@ -193,8 +193,8 @@ func deal(who: Dictionary) -> void:
 			who.gold -= game.home.till-before
 			world.sold(amount,game.home.till-before,who.pos)
 	else:
-		amount = mini(amount,int(who.gold/game.cost(town,item)))
-		who.gold -= amount*game.cost(town,item)
+		amount = mini(amount,int(who.gold/game.cost(town,item,false)))
+		who.gold -= amount*game.cost(town,item,false)
 	who.load = amount
 	who.item = item
 	if amount==0:
@@ -207,7 +207,7 @@ func depart(who: Dictionary) -> void:
 	var way: Array = ways[rng.randi_range(0,ways.size()-1)]
 	if who.load>0 and rng.randf()<0.7:
 		for other in ways:
-			if world.game.value(other[0],who.item)>world.game.value(way[0],who.item):
+			if world.game.value(other[0],who.item,false)>world.game.value(way[0],who.item,false):
 				way = other
 	who.town = way[0]
 	who.route = way[1]
