@@ -425,7 +425,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":8}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":9}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -1083,13 +1083,44 @@ func own_house(w) -> void:
 	h.stamp = now
 	h.wait = 0
 	check(h.advance(now+450)==10,"Clientes que llegan")
-	check(h.serve_many(w.game,640)==47 and h.counter==0 and h.till>first*6,"Vender con el juego cerrado")
-	check(h.serve_many(w.game,10)==0 and h.advance(now+9000)==0,"Mostrador vacío")
+	check(h.catch_up(w.game,now+8*3600)==47 and h.counter==0 and h.till>first*6,"Vender con el juego cerrado")
+	check(h.catch_up(w.game,now+9*3600)==0 and h.advance(now+10*3600)==0,"Mostrador vacío")
 	var till: int = h.till
 	var gold: int = w.game.gold
 	w.refresh()
 	w.home_panel.collect.pressed.emit()
 	check(h.till==0 and w.game.gold==gold+till,"Recoger el oro")
+	# Mozo de carga.
+	w.game.gold = 400
+	w.refresh()
+	check(w.home_panel.cards[2].act.disabled,"Mozo sin oro")
+	w.game.gold = 600
+	h.store = 10.0
+	w.refresh()
+	w.home_panel.cards[2].act.pressed.emit()
+	check(h.porter and w.game.gold==100 and h.counter==10 and h.units()==0 and w.quarter.porter!=null,"El mozo llena el mostrador")
+	fits(w,w.home_panel)
+	w.home_panel.remove.pressed.emit()
+	check(h.counter==0 and not h.hauling,"Retirar género para al mozo")
+	w.home_panel.cards[2].act.pressed.emit()
+	check(h.hauling and h.counter==10,"Reanudar el transporte")
+	for level in [1,5]:
+		h.level = level
+		h.store = 0.0
+		h.counter = 0
+		h.stamp = now
+		h.wait = 0
+		w.game.trends.sold.clear()
+		var earned: int = h.till
+		var sold: int = h.catch_up(w.game,now+20*3600)
+		var made: int = h.RATE[level-1]*8
+		print("Ocho horas, nivel %d: fabrica %d, vende %d por %d de oro" % [level,made,sold,h.till-earned])
+		check(absi(sold+h.counter+h.units()-made)<=1 and sold>made*0.85,"Aprovechar las ocho horas en el nivel %d" % level)
+	h.level = 1
+	h.store = 0
+	h.till = 0
+	for i in 200:
+		w.quarter._process(0.05)
 	# Un vecino acude andando al mostrador.
 	w.close()
 	h.counter = 10
@@ -1158,10 +1189,15 @@ func own_house(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.game.home.level==5 and w.game.home.clerk and w.encode_progress()==wire,"Recuperar la casa")
-	for change in [["town",15],["level",6],["counter",281],["store",-1],["clerk",3],["till","x"]]:
+	for change in [["town",15],["level",6],["counter",281],["store",-1],["clerk",3],["porter","x"],["till","x"]]:
 		var broken: Dictionary = JSON.parse_string(wire)
 		broken.home[change[0]] = change[1]
 		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar casa dañada: "+change[0])
+	var earlier: Dictionary = JSON.parse_string(wire)
+	earlier.format = 7
+	earlier.home.erase("porter")
+	earlier.home.erase("hauling")
+	check(w.decode_progress(JSON.stringify(earlier)) and w.game.home.clerk and not w.game.home.porter,"Casa de la 0.20 sin mozo")
 	var old: Dictionary = JSON.parse_string(wire)
 	old.format = 6
 	old.erase("home")

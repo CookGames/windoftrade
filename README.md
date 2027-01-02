@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.20.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.21.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -34,7 +34,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.
 - Puedes fundar **una ciudad propia** en una de las cinco parcelas del mapa (banderas blancas), desde el nivel 3 y 600 de oro. El **alcalde** abre su panel. En **Edificios** se construye con oro y mercancías de la mochila o del almacén; ningún edificio puede superar al ayuntamiento. En **Gestión** se reparten los vecinos y se mueve el almacén. Produce 2 unidades por vecino y hora, más lo que sumen la parcela y la taberna, también con el juego cerrado (8 horas como máximo). Las reglas están en `ciudad.gd`.
-- Puedes comprar **una casa** en cualquier pueblo (cartel «Se vende», 1000 de oro) y montar un **taller** (1000 de oro) de cinco niveles que fabrica su producto: molino, serrería, telar, salina, fragua, colmenar, bodega o pesquería. Desde el almacén, **Coger** lo pasa a la mochila y **Vender** lo pone en el mostrador. Un **vendedor** (500 de oro) atiende a los clientes y guarda el oro. Todo sigue con el juego cerrado, 8 horas como máximo. Las reglas están en `casa.gd`.
+- Puedes comprar **una casa** en cualquier pueblo (cartel «Se vende», 1000 de oro) y montar un **taller** (1000 de oro) de cinco niveles que fabrica su producto: molino, serrería, telar, salina, fragua, colmenar, bodega o pesquería. Desde el almacén, **Coger** lo pasa a la mochila y **Vender** lo pone en el mostrador. Un **vendedor** (500 de oro) atiende a los clientes y guarda el oro, y un **mozo de carga** (500 de oro) repone el mostrador desde el almacén. Todo sigue con el juego cerrado, 8 horas como máximo. Las reglas están en `casa.gd`.
 - Por los caminos viajan 36 **mercaderes** que compran y venden con los mismos precios que tú y los hacen bajar. Ellos y los vecinos compran en tu mostrador. Están en `gente.gd`. No cruzan a Isla Sal ni comercian con el juego cerrado.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.

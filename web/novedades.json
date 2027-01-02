@@ -1,4 +1,9 @@
 [
+ {"version":"0.21.0","fecha":"2027-01-02","titulo":"Mozo de carga","puntos":[
+  "Contrata a un mozo de carga por 500 de oro: lleva lo fabricado del almacén al mostrador.",
+  "Con vendedor y mozo, el taller aprovecha las 8 horas con el juego cerrado.",
+  "Puedes pararlo cuando quieras guardar el género para venderlo tú.",
+  "Corregidos unos símbolos que no se veían en el panel del taller."]},
  {"version":"0.20.0","fecha":"2027-01-02","titulo":"Un taller para cada recurso","puntos":[
   "Ocho talleres distintos según la ciudad: molino, serrería, telar, salina, fragua, colmenar, bodega y pesquería.",
   "Cada uno tiene su propio aspecto y crece con el nivel.",

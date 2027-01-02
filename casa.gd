@@ -16,6 +16,8 @@ const SUPPLIES := [1,4,2]
 # Primera remesa, para estrenar el taller sin esperar.
 const START := 6.0
 const WAGE := 500
+# Mozo de carga: pasa lo fabricado del almacén al mostrador.
+const PORTER := 500
 # El taller y el mostrador siguen con el juego cerrado hasta este tiempo.
 const REST := 8*3600.0
 # Segundos entre clientes y unidades que compra cada uno, como máximo.
@@ -32,6 +34,9 @@ const CLERKS := ["Inés","Bruno","Carmen","Tomás","Lucía","Martín","Elena","H
 var town := -1
 var level := 0
 var clerk := false
+var porter := false
+# El mozo repone el mostrador solo si está activo.
+var hauling := false
 var store := 0.0
 var counter := 0
 var till := 0
@@ -111,6 +116,26 @@ func hire(game) -> bool:
 	wait = 0
 	return true
 
+func can_hire_porter(game) -> bool:
+	return clerk and not porter and game.affords(PORTER)
+
+func hire_porter(game) -> bool:
+	if not can_hire_porter(game):
+		return false
+	game.gold -= PORTER
+	spent += PORTER
+	porter = true
+	hauling = true
+	haul()
+	return true
+
+func haul() -> void:
+	if porter and hauling:
+		display(units())
+
+static func porter_name(which: int) -> String:
+	return CLERKS[(which+7)%CLERKS.size()]
+
 # Del almacén a la mochila.
 func take(game, amount: int) -> int:
 	amount = mini(amount,mini(units(),game.capacity()-game.cargo()))
@@ -148,6 +173,7 @@ func advance(now: float) -> int:
 	stamp = now
 	if level>0:
 		store = maxf(store,minf(room(),store+RATE[level-1]*passed/3600))
+		haul()
 	if not open_for_sale():
 		wait = 0
 		return 0
@@ -167,15 +193,17 @@ func serve(game, amount := 0) -> int:
 	counter -= amount
 	return amount
 
-# Clientes que llegaron sin el jugador delante: entre uno y otro el precio se recupera.
-func serve_many(game, arrivals: int) -> int:
+# Pone al día el taller tras una ausencia: produce, repone y vende a la vez, por tramos.
+# Devuelve las unidades vendidas.
+func catch_up(game, now: float) -> int:
+	now = floorf(now)
+	stamp = clampf(stamp,now-REST,now)
 	var total := 0
-	for i in arrivals:
-		if not open_for_sale():
-			break
-		if i>0:
-			game.trends.ease(town,item(game),PACE)
-		total += serve(game)
+	while stamp<now:
+		var arrivals := advance(minf(now,stamp+PACE))
+		game.trends.ease(town,item(game),PACE)
+		for i in arrivals:
+			total += serve(game)
 	return total
 
 func refund() -> int:
@@ -193,6 +221,8 @@ func leave(game) -> int:
 	town = -1
 	level = 0
 	clerk = false
+	porter = false
+	hauling = false
 	store = 0
 	till = 0
 	spent = 0
@@ -200,7 +230,7 @@ func leave(game) -> int:
 	return payment
 
 func data() -> Dictionary:
-	return {} if town<0 else {"town":town,"level":level,"clerk":clerk,"store":snappedf(store,0.0001),"counter":counter,"till":till,"spent":spent,"stamp":stamp}
+	return {} if town<0 else {"town":town,"level":level,"clerk":clerk,"porter":porter,"hauling":hauling,"store":snappedf(store,0.0001),"counter":counter,"till":till,"spent":spent,"stamp":stamp}
 
 static func number(value) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(value) and value>=0
@@ -214,14 +244,19 @@ func restore(saved, towns: int) -> bool:
 	for field in ["town","level","store","counter","till","spent","stamp"]:
 		if not number(saved.get(field)):
 			return false
+	# Las casas de la versión 0.20 no tenían mozo.
+	if not saved.get("porter",false) is bool or not saved.get("hauling",false) is bool:
+		return false
 	if not saved.get("clerk") is bool or saved.town>=towns or saved.level>TOP:
 		return false
 	town = int(saved.town)
 	level = int(saved.level)
 	clerk = saved.clerk
+	porter = saved.get("porter",false)
+	hauling = saved.get("hauling",false)
 	store = float(saved.store)
 	counter = int(saved.counter)
 	till = int(saved.till)
 	spent = int(saved.spent)
 	stamp = float(saved.stamp)
-	return store<=room()+0.01 and counter<=room() and (level>0 or not clerk)
+	return store<=room()+0.01 and counter<=room() and (level>0 or not clerk) and (clerk or not porter)

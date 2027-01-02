@@ -29,7 +29,7 @@ func setup(scene) -> void:
 	back = world.button(self,Rect2(),"Volver al pueblo",world.close)
 	offer = world.label(self,Rect2(),"",16)
 	purchase = world.button(self,Rect2(),"",buy)
-	for action in [improve,hire]:
+	for action in [improve,hire,employ]:
 		var card := {"frame":world.panel(self,Rect2(),Color("20353a"),6),"name":left(16,world.PAPER),
 			"info":left(13,world.MUTED),"cost":left(13,world.GOLD),"act":world.button(self,Rect2(),"",action)}
 		card.act.add_theme_font_size_override("font_size",14)
@@ -82,14 +82,14 @@ func arrange() -> void:
 	place(title,Rect2(14,6,w-200,40))
 	place(back,Rect2(w-178,6,168,40))
 	var half := 376.0 if wide else w-16
-	for i in 2:
-		var at := Vector2(8,56+i*118)
-		place(cards[i].frame,Rect2(at,Vector2(half,110)))
-		place(cards[i].name,Rect2(at+Vector2(12,8),Vector2(half-24,26)))
-		place(cards[i].info,Rect2(at+Vector2(12,36),Vector2(half-24,22)))
-		place(cards[i].cost,Rect2(at+Vector2(12,68),Vector2(half-148,26)))
-		place(cards[i].act,Rect2(at+Vector2(half-130,58),Vector2(120,46)))
-	var corner := Vector2(396,56) if wide else Vector2(8,294)
+	for i in 3:
+		var at := Vector2(8,56+i*94)
+		place(cards[i].frame,Rect2(at,Vector2(half,88)))
+		place(cards[i].name,Rect2(at+Vector2(12,4),Vector2(half-24,26)))
+		place(cards[i].info,Rect2(at+Vector2(12,28),Vector2(half-24,22)))
+		place(cards[i].cost,Rect2(at+Vector2(12,54),Vector2(half-148,26)))
+		place(cards[i].act,Rect2(at+Vector2(half-130,45),Vector2(120,40)))
+	var corner := Vector2(396,56) if wide else Vector2(8,342)
 	var pair := half/2-4
 	place(stock,Rect2(corner,Vector2(half,28)))
 	for i in 4:
@@ -98,8 +98,8 @@ func arrange() -> void:
 	place(remove,Rect2(corner+Vector2(0,178),Vector2(pair,48)))
 	place(collect,Rect2(corner+Vector2(pair+8,178),Vector2(pair,48)))
 	place(coins,Rect2(corner+Vector2(0,230),Vector2(half,26)))
-	place(leave,Rect2(8,300,half,46) if wide else Rect2(8,558,half,46))
-	place(details,Rect2(8,352,w-16,60) if wide else Rect2(8,612,half,100))
+	place(leave,Rect2(396,318,half,46) if wide else Rect2(8,606,half,46))
+	place(details,Rect2(8,368,w-16,48) if wide else Rect2(8,656,half,62))
 
 func update() -> void:
 	arrange()
@@ -133,6 +133,12 @@ func update() -> void:
 	clerk.act.text = "Contratar"
 	clerk.act.visible = not h.clerk
 	clerk.act.disabled = not h.can_hire(game)
+	var porter: Dictionary = cards[2]
+	porter.name.text = "Mozo de carga: %s" % h.porter_name(h.town) if h.porter else "Mozo de carga"
+	porter.info.text = "Lleva lo fabricado al mostrador" if not h.porter or h.hauling else "Parado: todo se queda en el almacén"
+	porter.cost.text = ("Trabajando" if h.hauling else "En descanso") if h.porter else "%d oro" % h.PORTER if h.clerk else "Antes necesitas un vendedor"
+	porter.act.text = ("Parar" if h.hauling else "Reanudar") if h.porter else "Contratar"
+	porter.act.disabled = not h.porter and not h.can_hire_porter(game)
 	stock.text = "Almacén: %d/%d de %s" % [h.units(),h.room(),goods]
 	shelf.text = "Mostrador: %d/%d   ·   Se paga a %d" % [h.counter,h.room(),game.value(h.town,h.item(game))]
 	coins.text = "Oro guardado: %d" % h.till
@@ -147,7 +153,7 @@ func update() -> void:
 	collect.disabled = h.till==0
 	leave.text = "¿Seguro? Toca otra vez para vender" if sure else "Vender la casa   ·   +%d oro" % h.refund() if h.empty() else "Vacía el almacén para vender la casa"
 	leave.disabled = not h.empty()
-	details.text = "«Coger» pasa las unidades a tu mochila; «Vender» las pone en el mostrador.\nVecinos y mercaderes vienen a comprar. Cada venta baja un poco el precio en %s.\nTodo sigue con el juego cerrado, hasta 8 horas." % Trade.TOWNS[h.town]
+	details.text = "«Coger» lo pasa a tu mochila; «Vender», al mostrador. Cada venta baja un poco el precio." + (" " if not world.portrait else "\n") + "Todo sigue con el juego\ncerrado, hasta 8 horas; con un mozo, el taller no se para al llenarse el almacén."
 	for node in [stock,shelf,coins,take_one,take_all,show_one,show_all,remove,collect,leave,details]:
 		node.show()
 
@@ -155,7 +161,7 @@ func draw_workshop(h, game, goods: String) -> void:
 	var card: Dictionary = cards[0]
 	card.name.text = "%s de %s   %d/%d" % [h.KINDS[h.item(game)],goods,h.level,h.TOP]
 	var next: int = mini(h.level,h.TOP-1)
-	card.info.text = "%d por hora · Almacén %d" % [h.RATE[next],h.ROOM[next]] if h.level in [0,h.TOP] else "%d por hora → %d · Almacén %d → %d" % [h.RATE[next-1],h.RATE[next],h.ROOM[next-1],h.ROOM[next]]
+	card.info.text = "%d por hora · Almacén %d" % [h.RATE[next],h.ROOM[next]] if h.level in [0,h.TOP] else "De %d a %d por hora · Almacén de %d a %d" % [h.RATE[next-1],h.RATE[next],h.ROOM[next-1],h.ROOM[next]]
 	if h.level>=h.TOP:
 		card.cost.text = "Nivel máximo"
 		card.act.hide()
@@ -192,11 +198,23 @@ func hire() -> void:
 	if home().hire(world.game):
 		changed(true)
 
+func employ() -> void:
+	var h = home()
+	if h.porter:
+		h.hauling = not h.hauling
+		h.haul()
+		changed()
+	elif h.hire_porter(world.game):
+		changed(true)
+
 func take(amount: int) -> void:
 	if home().take(world.game,amount)>0:
 		changed()
 
 func display(amount: int) -> void:
+	# Si retiras género, el mozo no debe volver a sacarlo.
+	if amount<0:
+		home().hauling = false
 	if home().display(amount)!=0:
 		changed()
 

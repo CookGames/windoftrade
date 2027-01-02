@@ -250,7 +250,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 5: nueve huecos de equipo.
 # Formato 6: ciudad propia.
 # Formato 7: casa con taller.
-const FORMAT := 7
+# Formato 8: mozo de carga.
+const FORMAT := 8
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -328,7 +329,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -1003,17 +1004,20 @@ func update_home() -> void:
 	# Con el mercado abierto los precios no se mueven: los clientes esperan.
 	if not game.home.owned() or market.visible:
 		return
-	var arrivals: int = game.home.advance(Time.get_unix_time_from_system())
-	if arrivals==1 and not paused() and people.send_customer():
-		return
-	if arrivals>0:
+	var now := Time.get_unix_time_from_system()
+	if now-game.home.stamp>game.home.PACE*3:
 		var before: int = game.home.till
-		var amount: int = game.home.serve_many(game,arrivals)
-		quarter.show_wares()
+		var amount: int = game.home.catch_up(game,now)
 		dirty = true
-		if arrivals>3 and amount>0:
+		if amount>0:
 			notify_player("Tu mostrador ha vendido %d por %d de oro" % [amount,game.home.till-before])
 			feedback = 5
+	else:
+		var arrivals: int = game.home.advance(now)
+		if arrivals>0 and (paused() or not people.send_customer()):
+			game.home.serve(game)
+			dirty = true
+	quarter.show_wares()
 	if home_panel.visible:
 		home_panel.update()
 

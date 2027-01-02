@@ -14,6 +14,10 @@ var folk := []
 var mayor
 # Vendedor del mostrador y mercancía a la vista.
 var clerk
+var porter
+var bundle: Node3D
+# Recorrido del mozo: del taller al mostrador, respecto al centro del pueblo.
+const HAUL := [Vector2(-10.2,13.4),Vector2(-8,13)]
 var wares := []
 const COLORS := ["e0b24a","aa6535","c8413f","fffdf6","6b7178","efb041","7b3048","8fb7c9"]
 var tag: Label3D
@@ -47,6 +51,8 @@ func rebuild() -> void:
 	folk.clear()
 	mayor = null
 	clerk = null
+	porter = null
+	bundle = null
 	wares.clear()
 	tag = null
 	rng.seed = 99
@@ -135,6 +141,9 @@ func homes() -> void:
 		clerk = world.npcs.person(self,home.CLERKS[home.town],"4f8f5b",[-1,-1,45,-1,-1,-1,-1,-1,-1])
 		clerk.position = Vector3(origin.x+home.CLERK.x,0.05,origin.y+home.CLERK.y)
 		block(clerk.position,0.6,0.6)
+	if home.porter:
+		porter = world.npcs.person(self,home.porter_name(home.town),"a8672f",[-1,-1,-1,-1,-1,-1,-1,-1,-1])
+		bundle = prop(porter,Vector3(0,1.15,0.42),Vector3(0.5,0.4,0.4),COLORS[goods])
 
 # Un taller distinto para cada recurso. Todos ocupan lo mismo y crecen con el nivel.
 func workshop(goods: int, p: Vector3, level: int) -> void:
@@ -403,6 +412,22 @@ func _process(delta: float) -> void:
 	if clerk:
 		clerk.heading = lerp_angle(clerk.heading,0.0,1-exp(-delta*6))
 		clerk.pose(delta,Vector2.ZERO)
+	if porter:
+		# Espera en cada extremo y solo carga a la ida; si está parado, descansa junto al taller.
+		var origin: Vector2 = Trade.POINTS[model.home.town]
+		var length: float = HAUL[0].distance_to(HAUL[1])
+		var t := fposmod(clock,length+4.0)
+		var half := (length+4.0)/2
+		var busy: bool = model.home.hauling
+		var along := clampf((t-1.5)/(half-2.0),0,1) if t<half else 1-clampf((t-half-1.5)/(half-2.0),0,1)
+		if not busy:
+			along = 0
+		var moving := busy and along>0 and along<1
+		var way: Vector2 = HAUL[0].direction_to(HAUL[1])*(1.0 if t<half else -1.0)
+		var at: Vector2 = origin+HAUL[0].lerp(HAUL[1],along)
+		porter.position = Vector3(at.x,0.05,at.y)
+		bundle.visible = busy and t<half
+		porter.pose(delta,way*length/(half-2.0) if moving else Vector2.ZERO)
 	if not model or not model.city.founded():
 		return
 	var middle: Vector2 = model.city.center()
