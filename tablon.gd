@@ -157,7 +157,7 @@ func draw_jobs() -> void:
 	heads[0].show()
 	heads[1].show()
 	if town>=0:
-		heads[0].text = "Tablón   ·   Tu fama: rango %d de %d" % [jobs.rank(town),jobs.RANKS.size()]
+		heads[0].text = "Tablón   ·   Fama aquí: rango %d de %d" % [jobs.rank(town),jobs.RANKS.size()]
 		for i in jobs.SLOTS:
 			var job: Dictionary = jobs.offer(game,town,i)
 			var done: bool = job.key in jobs.taken
@@ -166,7 +166,7 @@ func draw_jobs() -> void:
 			offers[i].act.disabled = not jobs.can_accept(job)
 		var need: int = jobs.RANKS[mini(jobs.rank(town),jobs.RANKS.size()-1)]
 		var favor: int = roundi(jobs.rank(town)*jobs.FAVOR*100)
-		foot.text = "Fama: %d%s.\nMejora tus precios en esta ciudad: %d %% ahora.\n%s\nOfertas nuevas en %d h." % [jobs.fame[town]," de %d para subir de rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,room_text(jobs),jobs.hours_left(now)]
+		foot.text = "Fama en la ciudad: %d%s.\nMejora tus precios aquí: %d %%. Sube también en sucesos.\n%s\nOfertas nuevas en %d h." % [jobs.fame[town]," de %d para el siguiente rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,room_text(jobs),jobs.hours_left(now)]
 	else:
 		heads[0].text = "Tablones"
 		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada día. Acércate a uno para verlos.\n"+room_text(jobs)
@@ -195,10 +195,10 @@ func draw_jobs() -> void:
 
 # Lo que falta para poder llevar otro encargo.
 func room_text(jobs) -> String:
-	var total: int = jobs.renown()
+	var total: int = jobs.renown
 	if jobs.limit()>=jobs.MOST:
-		return "Fama total: %d. Ya llevas el máximo de encargos." % total
-	return "Fama total: %d. Con %d podrás llevar %d encargos." % [total,jobs.RENOWN[jobs.limit()-jobs.LIMIT],jobs.limit()+1]
+		return "Fama global: %d. Ya llevas el máximo de encargos." % total
+	return "Fama global: %d. Con %d podrás llevar %d encargos." % [total,jobs.RENOWN[jobs.limit()-jobs.LIMIT],jobs.limit()+1]
 
 # Encargo del gremio, el de siempre.
 func draw_guild(game, made: Dictionary, town: int) -> void:

@@ -434,7 +434,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":11}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":12}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -1276,7 +1276,7 @@ func board_jobs(w) -> void:
 	w.refresh()
 	check(w.board_panel.mine[0].act.text=="Cobrar","Entrega lista")
 	w.board_panel.mine[0].act.pressed.emit()
-	check(w.game.gold==gold+order.gold and w.game.bag[order.what]==0 and jobs.fame[1]==2 and jobs.active.size()==2,"Cobrar la entrega")
+	check(w.game.gold==gold+order.gold and w.game.bag[order.what]==0 and jobs.fame[1]==2 and jobs.renown==2 and jobs.active.size()==2,"Cobrar la entrega")
 	# Caza.
 	var prey: Dictionary = jobs.active[0]
 	for i in prey.amount:
@@ -1315,6 +1315,30 @@ func board_jobs(w) -> void:
 		jobs.fame[town] = 40
 		for item in 8:
 			check(w.game.cost(town,item)>w.game.value(town,item),"Con fama tampoco se gana comprando y vendiendo en el sitio")
+	# La fama de la ciudad sube al vender en sus sucesos; la global, no.
+	jobs.fame.fill(0)
+	jobs.sales.fill(0)
+	var global: int = jobs.renown
+	w.game.pos = Trade.POINTS[1]
+	w.game.bag.fill(0)
+	for row in [[{},0,0],[{"kind":0,"place":1,"item":0,"slot":1},0,2],[{"kind":0,"place":1,"item":2,"slot":1},0,0],[{"kind":1,"place":1,"item":5,"slot":1},0,2],[{"kind":1,"place":2,"item":5,"slot":1},0,0]]:
+		jobs.fame[1] = 0
+		w.game.trends.event = row[0]
+		w.game.bag[row[1]] = 8
+		for i in 8:
+			check(w.game.trade(row[1],false),"Vender en un suceso")
+		check(jobs.fame[1]==row[2] and jobs.renown==global,"Fama por sucesos %s" % [row])
+	w.game.trends.event = {"kind":0,"place":1,"item":0,"slot":1}
+	w.refresh()
+	w.open_market()
+	w.game.trends.event = {"kind":0,"place":1,"item":0,"slot":1}
+	w.refresh()
+	check(w.note.text.contains("vender da fama"),"Aviso de fama en el mercado")
+	fits(w,w.market)
+	w.close()
+	w.game.trends.event = {}
+	w.game.trends.sold.clear()
+	jobs.fame.fill(40)
 	# Logros.
 	var g = w.game.goals
 	g.reached.clear()
@@ -1344,13 +1368,12 @@ func board_jobs(w) -> void:
 	var sales: int = g.counts.sold
 	w.game.trade(0,false)
 	check(g.counts.sold==sales+1,"Contar ventas")
-	# La fama total sube los encargos que se pueden llevar, de tres a ocho.
+	# La fama global sube los encargos que se pueden llevar, de tres a ocho.
 	jobs.active.clear()
 	jobs.taken.clear()
 	jobs.fame.fill(0)
 	for step in [[0,3],[9,3],[10,4],[25,5],[50,6],[90,7],[149,7],[150,8],[9000,8]]:
-		jobs.fame[2] = step[0]-step[0]/2
-		jobs.fame[7] = step[0]/2
+		jobs.renown = step[0]
 		check(jobs.limit()==step[1],"Con %d de fama, %d encargos" % step)
 	w.goal_check = 9
 	w.job_source = jobs
@@ -1394,7 +1417,17 @@ func board_jobs(w) -> void:
 	jobs = w.game.jobs
 	jobs.active.clear()
 	jobs.taken.clear()
+	# Las partidas anteriores empiezan con la suma como fama global.
+	var older: Dictionary = JSON.parse_string(many)
+	older.jobs.erase("renown")
+	older.jobs.erase("sales")
+	older.jobs.fame.fill(3)
+	check(w.decode_progress(JSON.stringify(older)) and w.game.jobs.renown==45,"Fama global de una partida anterior")
+	jobs = w.game.jobs
 	# Guardado.
+	jobs.active.clear()
+	jobs.taken.clear()
+	jobs.sales[3] = 2
 	jobs.accept(jobs.offer(w.game,5,2))
 	jobs.accept(jobs.offer(w.game,5,1))
 	var wire: String = w.encode_progress()

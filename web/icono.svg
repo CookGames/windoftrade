@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<!-- Icono del juego. Los PNG se sacan de aquí: 180 para iPhone, 192 y 32 para el resto. -->
+<defs>
+<linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17505a"/><stop offset=".45" stop-color="#3f9a98"/><stop offset=".7" stop-color="#f7d79a"/></linearGradient>
+<linearGradient id="vela" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff6de"/><stop offset="1" stop-color="#f1cf8e"/></linearGradient>
+<linearGradient id="mar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2a8588"/><stop offset="1" stop-color="#10393f"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="url(#cielo)"/>
+<g fill="none" stroke="#fff4d8" stroke-width="13" stroke-linecap="round" opacity=".8">
+<path d="M40 150h96c36 0 36-48 4-48"/><path d="M28 196h62"/></g>
+<path d="M0 352q64-30 128 0t128 0 128 0 128 0v160H0z" fill="url(#mar)"/>
+<rect x="248" y="74" width="15" height="300" rx="6" fill="#5b3320"/>
+<path d="M263 74l66 20-66 24z" fill="#d2483a"/>
+<path d="M238 118C232 210 190 282 108 318c44 12 92 12 130 4z" fill="#efb13f"/>
+<path d="M274 128c94 40 132 112 128 190-44 14-88 14-128 4z" fill="url(#vela)"/>
+<circle cx="327" cy="254" r="34" fill="#efb13f" stroke="#a8671d" stroke-width="8"/>
+<path d="M92 340h336c-14 60-48 92-96 92H188c-50 0-84-34-96-92z" fill="#8a4b28"/>
+<path d="M92 340h336l-6 24H98z" fill="#c47a3d"/>
+<path d="M0 420q64-32 128 0t128 0 128 0 128 0v92H0z" fill="#1c6268"/>
+<path d="M0 420q64-32 128 0t128 0 128 0 128 0" fill="none" stroke="#bfe6dc" stroke-width="9" opacity=".75"/>
+</svg>

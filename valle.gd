@@ -271,7 +271,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 8: mozo de carga.
 # Formato 9: encargos y logros.
 # Formato 10: hasta ocho encargos a la vez.
-const FORMAT := 10
+# Formato 11: fama global aparte de la de cada pueblo.
+const FORMAT := 11
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -351,7 +352,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -937,7 +938,7 @@ func run_jobs(delta: float) -> void:
 		job_room = game.jobs.limit()
 	elif game.jobs.limit()>job_room and message.text.is_empty():
 		job_room = game.jobs.limit()
-		notify_player("Tu fama crece: ya puedes llevar %d encargos" % job_room)
+		notify_player("Tu fama global crece: ya puedes llevar %d encargos" % job_room)
 		feedback = 5
 	var fresh: Array = game.goals.check(game)
 	if not fresh.is_empty():
@@ -1133,7 +1134,10 @@ func refresh() -> void:
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
 	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s: vende lo que traigas de otras ciudades." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
 	var rumor := gossip()
-	if not rumor.is_empty():
+	var event: Dictionary = game.trends.event
+	if not event.is_empty() and event.place==last_town:
+		note.text += "\n%s aquí: vender da fama (%d). Quedan %d min." % ["Feria" if event.kind==game.trends.FAIR else "Escasez de "+Trade.GOODS[event.item].to_lower(),game.jobs.fame[last_town],game.trends.minutes_left()]
+	elif not rumor.is_empty():
 		note.text += "\n%s. Quedan %d min." % [rumor,game.trends.minutes_left()]
 	elif game.trends.raining:
 		note.text += "\nLlueve: trigo, sal y pescado se pagan más donde no los producen."

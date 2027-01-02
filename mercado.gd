@@ -63,10 +63,14 @@ func sell(place: int, item: int, drop: float) -> void:
 func ease(place: int, item: int, seconds: float) -> void:
 	sold[Vector2i(place,item)] = maxf(0,fall(place,item)-seconds*RECOVERY)
 
+# Si el suceso en curso sube ese producto en ese pueblo.
+func hot(place: int, item: int, main: Array) -> bool:
+	return not event.is_empty() and event.place==place and main[place]!=item and (event.kind==FAIR or event.item==item)
+
 # Proporción sobre el precio habitual de ese lugar.
 func factor(place: int, item: int, main: Array) -> float:
 	var rise := 1.0
-	if not event.is_empty() and event.place==place and main[place]!=item and (event.kind==FAIR or event.item==item):
+	if hot(place,item,main):
 		rise = RISE[event.kind]
 	# Como los sucesos, nunca afecta a lo que produce el propio pueblo.
 	if raining and place<main.size() and main[place]!=item and item in WET:

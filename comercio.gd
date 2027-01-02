@@ -112,7 +112,7 @@ func deliver() -> int:
 	var payment: int = job[3]+job[2]*PRICES[job[0]][job[1]]
 	gold += payment
 	delivered += 1
-	jobs.fame[job[0]] += 1
+	jobs.earn(job[0],1)
 	return payment
 
 func cell(p: Vector2) -> Vector2i:
@@ -145,6 +145,8 @@ func trade(item: int, buy: bool) -> bool:
 		gold += value(town(),item)
 		trends.sell(town(),item,trends.DROP)
 		goals.count("sold")
+		if trends.hot(town(),item,MAIN):
+			jobs.sold(town())
 	bag[item] += 1 if buy else -1
 	return true
 

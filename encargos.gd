@@ -1,14 +1,18 @@
 extends RefCounted
-# Encargos diarios de los tablones y fama en cada pueblo.
+# Encargos diarios de los tablones, fama global y fama en cada pueblo.
+# La global sube con los encargos y permite llevar más a la vez. La de un pueblo
+# sube con sus encargos y al vender allí durante sus sucesos, y mejora sus precios.
 
 enum { DELIVER, HUNT, EXPRESS }
 const DAY := 86400
 # Ofertas por tablón.
 const SLOTS := 3
-# Encargos a la vez: tres al principio y uno más con cada cantidad de fama total.
+# Encargos a la vez: tres al principio y uno más con cada cantidad de fama global.
 const LIMIT := 3
 const RENOWN := [10,25,50,90,150]
 const MOST := 8
+# Unidades vendidas durante un suceso que dan un punto de fama en el pueblo.
+const EVENT_UNITS := 4
 # Fama necesaria para cada rango. Cada uno mejora un 2 % los precios del pueblo.
 const RANKS := [3,8,15,25,40]
 const FAVOR := 0.02
@@ -28,23 +32,33 @@ var active := []
 var taken: Array[int] = []
 var day := -1
 var fame: Array[int] = []
+var renown := 0
+# Unidades vendidas en sucesos que aún no han dado fama, por pueblo.
+var sales: Array[int] = []
 
 func _init() -> void:
 	fame.resize(15)
 	fame.fill(0)
+	sales.resize(15)
+	sales.fill(0)
 
 func rank(town: int) -> int:
 	return RANKS.filter(func(need): return fame[town]>=need).size()
 
-func renown() -> int:
-	var total := 0
-	for value in fame:
-		total += value
-	return total
+# Un encargo cumplido da las dos famas.
+func earn(town: int, amount: int) -> void:
+	fame[town] += amount
+	renown += amount
+
+# Una venta durante un suceso solo da fama en ese pueblo.
+func sold(town: int) -> void:
+	sales[town] += 1
+	if sales[town]>=EVENT_UNITS:
+		sales[town] = 0
+		fame[town] += 1
 
 func limit() -> int:
-	var total := renown()
-	return LIMIT+RENOWN.filter(func(need): return total>=need).size()
+	return LIMIT+RENOWN.filter(func(need): return renown>=need).size()
 
 func advance(now: float) -> void:
 	if int(now/DAY)!=day:
@@ -113,7 +127,7 @@ func finish(game, index: int) -> Dictionary:
 	if job.kind==DELIVER:
 		game.bag[job.what] -= job.amount
 	game.gold += job.gold
-	fame[job.goal] += job.fame
+	earn(job.goal,job.fame)
 	if job.gear:
 		var id: int = game.rpg.Gear.roll(game.rpg.rng,3,game.rpg.luck(),2)
 		if game.rpg.take(id):
@@ -161,7 +175,7 @@ func data() -> Dictionary:
 		var copy: Dictionary = job.duplicate()
 		copy.left = snappedf(copy.left,0.1)
 		list.append(copy)
-	return {"active":list,"taken":taken.duplicate(),"day":day,"fame":fame.duplicate()}
+	return {"active":list,"taken":taken.duplicate(),"day":day,"fame":fame.duplicate(),"renown":renown,"sales":sales.duplicate()}
 
 static func number(value) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(value) and value>=0
@@ -191,4 +205,12 @@ func restore(saved, game) -> bool:
 		taken.append(int(key))
 	for i in fame.size():
 		fame[i] = int(saved.fame[i])
+		renown += fame[i]
+	# Las partidas anteriores no la guardaban: era la suma de todos los pueblos.
+	if saved.has("renown"):
+		if not number(saved.renown) or not saved.get("sales") is Array or saved.sales.size()!=sales.size() or not saved.sales.all(number):
+			return false
+		renown = int(saved.renown)
+		for i in sales.size():
+			sales[i] = int(saved.sales[i])
 	return true
