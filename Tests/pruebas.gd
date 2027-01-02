@@ -1022,6 +1022,23 @@ func own_house(w) -> void:
 			check(w.game.cell(w.npcs.spot(town,who)+w.npcs.FRONT) in walkable,"Llegar a los personajes de "+Trade.TOWNS[town])
 	w.restart()
 	check(not w.game.home.owned() and w.quarter.clerk==null,"Partida nueva sin casa")
+	# Cada recurso tiene su taller, que cabe en su sitio en cualquier nivel.
+	var looks := {}
+	for town in Trade.POINTS.size():
+		for level in range(1,6):
+			w.game.home.town = town
+			w.game.home.level = level
+			w.quarter.rebuild()
+			var pieces := 0
+			for node in w.quarter.get_children():
+				if node is MultiMeshInstance3D and not node.is_queued_for_deletion():
+					pieces += node.multimesh.instance_count
+			if not looks.has(Trade.MAIN[town]):
+				looks[Trade.MAIN[town]] = {}
+			check(looks[Trade.MAIN[town]].get(level,pieces)==pieces,"Mismo taller para el mismo recurso")
+			looks[Trade.MAIN[town]][level] = pieces
+	check(looks.size()==8 and looks.values().all(func(l): return l[5]>l[1]),"Ocho talleres que crecen")
+	w.restart()
 	# Compra.
 	w.game.milestone = true
 	w.game.pos = Trade.POINTS[0]+w.game.home.DOOR
@@ -1040,30 +1057,33 @@ func own_house(w) -> void:
 	w.home_panel.cards[1].act.pressed.emit()
 	check(h.clerk and w.game.gold==500 and w.quarter.clerk!=null,"Contratar al vendedor")
 	fits(w,w.home_panel)
-	check(h.supplies(w.game)=={1:4,4:2} and h.obstacle(w.game)=="Faltan mercancías","Mejorar pide mercancías de fuera")
+	check(h.supplies(w.game)=={1:4,4:2} and h.obstacle(w.game)=="Falta oro","Mejorar pide oro")
+	w.game.gold = 2000
+	check(h.obstacle(w.game)=="Faltan mercancías","Mejorar pide mercancías de fuera")
+	w.game.gold = 500
 	# Producción, almacén y mostrador.
 	h.stamp = now
-	check(h.advance(now+3600)==0 and h.units()==12,"Producción por hora")
+	check(h.advance(now+3600)==0 and h.units()==26,"Producción por hora")
 	h.advance(now+3600*50)
-	check(h.units()==15,"Almacén lleno")
+	check(h.units()==50,"Almacén lleno")
 	h.advance(now)
-	check(h.units()==15,"Reloj atrasado")
+	check(h.units()==50,"Reloj atrasado")
 	w.home_panel.take_one.pressed.emit()
-	check(w.game.bag[0]==1 and h.units()==14,"Coger del almacén")
+	check(w.game.bag[0]==1 and h.units()==49,"Coger del almacén")
 	w.home_panel.show_one.pressed.emit()
 	w.home_panel.show_all.pressed.emit()
-	check(h.counter==14 and h.units()==0,"Poner en el mostrador")
+	check(h.counter==49 and h.units()==0,"Poner en el mostrador")
 	w.home_panel.remove.pressed.emit()
-	check(h.counter==0 and h.units()==14,"Retirar del mostrador")
+	check(h.counter==0 and h.units()==49,"Retirar del mostrador")
 	w.home_panel.show_all.pressed.emit()
 	await capture("casa")
 	# Clientes con el juego cerrado.
 	var first: int = w.game.value(0,0)
-	check(h.serve(w.game,2)==2 and h.till==first*2 and h.counter==12 and w.game.trends.fall(0,0)>0.03,"Un cliente paga y baja el precio")
+	check(h.serve(w.game,2)==2 and h.till==first*2 and h.counter==47 and w.game.trends.fall(0,0)>0.03,"Un cliente paga y baja el precio")
 	h.stamp = now
 	h.wait = 0
 	check(h.advance(now+450)==10,"Clientes que llegan")
-	check(h.serve_many(w.game,640)==12 and h.counter==0 and h.till>first*6,"Vender con el juego cerrado")
+	check(h.serve_many(w.game,640)==47 and h.counter==0 and h.till>first*6,"Vender con el juego cerrado")
 	check(h.serve_many(w.game,10)==0 and h.advance(now+9000)==0,"Mostrador vacío")
 	var till: int = h.till
 	var gold: int = w.game.gold
@@ -1129,16 +1149,16 @@ func own_house(w) -> void:
 	# Mejoras, guardado y venta.
 	h.clerk = true
 	for level in range(2,6):
-		w.game.gold = 2000
+		w.game.gold = 5000
 		w.game.bag.fill(0)
 		for id in h.supplies(w.game):
 			w.game.bag[id] = h.supplies(w.game)[id]
 		check(w.game.cargo()<=Trade.CAPACITY and h.improve(w.game) and w.game.cargo()==0,"Mejorar el taller")
-	check(h.level==5 and h.room()==80 and not h.improve(w.game),"Taller completo")
+	check(h.level==5 and h.room()==280 and not h.improve(w.game),"Taller completo")
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.game.home.level==5 and w.game.home.clerk and w.encode_progress()==wire,"Recuperar la casa")
-	for change in [["town",15],["level",6],["counter",81],["store",-1],["clerk",3],["till","x"]]:
+	for change in [["town",15],["level",6],["counter",281],["store",-1],["clerk",3],["till","x"]]:
 		var broken: Dictionary = JSON.parse_string(wire)
 		broken.home[change[0]] = change[1]
 		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar casa dañada: "+change[0])

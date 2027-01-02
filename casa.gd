@@ -3,12 +3,15 @@ extends RefCounted
 
 const TOP := 5
 # Unidades por hora y sitio del almacén (y del mostrador) en cada nivel.
-const RATE := [6,10,15,21,28]
-const ROOM := [15,25,40,60,80]
+const RATE := [20,35,55,80,110]
+const ROOM := [50,90,140,200,280]
 # Oro y mercancías de otras ciudades para alcanzar cada nivel. Caben en la mochila inicial.
 const PRICE := 1000
-const GOLD := [1000,200,350,550,800]
+const GOLD := [1000,1500,2200,3000,4000]
 const GOODS := [[0,0],[4,2],[5,3],[6,4],[7,5]]
+# Nombre del taller según el producto y cómo se presenta al comprar la casa.
+const KINDS := ["Molino","Serrería","Telar","Salina","Fragua","Colmenar","Bodega","Pesquería"]
+const OFFERS := ["un molino","una serrería","un telar","una salina","una fragua","un colmenar","una bodega","una pesquería"]
 const SUPPLIES := [1,4,2]
 # Primera remesa, para estrenar el taller sin esperar.
 const START := 6.0

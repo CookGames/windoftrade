@@ -118,24 +118,7 @@ func homes() -> void:
 	if home.level==0:
 		return
 	var goods: int = Trade.MAIN[home.town]
-	# Taller: crece con cada nivel.
-	var shed := p+Vector3(-10.2,0,11)
-	var high: float = 1.9+home.level*0.22
-	for s in [-1,1]:
-		for t in [-1,1]:
-			box(shed+Vector3(s*1.05,high/2,t*1.4),Vector3(0.2,high,0.2),WOOD)
-	box(shed+Vector3(0,high/2,-1.4),Vector3(2.1,high,0.12),TIMBER)
-	box(shed+Vector3(0,high+0.2,0),Vector3(2.9,0.18,3.6),ROOFS[goods],Vector3(0,0,0.16))
-	box(shed+Vector3(0,0.45,-0.4),Vector3(1.7,0.9,0.8),TIMBER)
-	for i in home.level:
-		box(shed+Vector3(-0.6+i%3*0.55,1.05+int(i/3)*0.32,-0.4),Vector3(0.45,0.3,0.45),COLORS[goods])
-	block(shed,2.4,3)
-	if home.level>=3:
-		box(shed+Vector3(-0.7,high+0.9,-0.9),Vector3(0.5,1.5,0.5),"a87558")
-		vents.append(shed+Vector3(-0.7,high+1.8,-0.9))
-	if home.level>=5:
-		box(shed+Vector3(1.05,high+1.2,1.4),Vector3(0.09,1.9,0.09),WOOD)
-		box(shed+Vector3(1.5,high+1.8,1.4),Vector3(0.9,0.55,0.05),"ffd35a")
+	workshop(goods,p+Vector3(-10.2,0,11),home.level)
 	# Mostrador con toldo.
 	var desk: Vector3 = p+Vector3(home.COUNTER.x,0,home.COUNTER.y)
 	box(desk+Vector3.UP*0.45,Vector3(2.6,0.9,0.8),TIMBER)
@@ -152,6 +135,110 @@ func homes() -> void:
 		clerk = world.npcs.person(self,home.CLERKS[home.town],"4f8f5b",[-1,-1,45,-1,-1,-1,-1,-1,-1])
 		clerk.position = Vector3(origin.x+home.CLERK.x,0.05,origin.y+home.CLERK.y)
 		block(clerk.position,0.6,0.6)
+
+# Un taller distinto para cada recurso. Todos ocupan lo mismo y crecen con el nivel.
+func workshop(goods: int, p: Vector3, level: int) -> void:
+	var high: float = 1.9+level*0.22
+	block(p,2.4,3)
+	match goods:
+		0: # Molino de trigo.
+			var tall: float = 2.6+level*0.35
+			drum(p+Vector3.UP*tall/2,2.2,tall,"e8d2a3")
+			cone(p+Vector3.UP*(tall+0.6),2.8,1.3,"8c382a")
+			box(p+Vector3(0,0.75,1.05),Vector3(0.8,1.5,0.2),WOOD)
+			var rotor := Node3D.new()
+			add_child(rotor)
+			rotor.position = p+Vector3(0,tall-0.25,1.35)
+			rotor.scale = Vector3.ONE*(0.36+level*0.035)
+			blades.append(rotor)
+			for i in 4:
+				var arm := Node3D.new()
+				rotor.add_child(arm)
+				arm.rotation.z = PI*i/2
+				prop(arm,Vector3(0,1.98,0),Vector3(0.15,4,0.18),WOOD)
+				prop(arm,Vector3(0.42,2.5,0),Vector3(0.74,2.5,0.11),"fff4ce")
+			for i in level:
+				oval(p+Vector3(-1.0+i*0.48,0.28,1.5),0.46,0.6,0.42,"e3cf9c")
+		1: # Serrería: cobertizo, sierra y troncos.
+			shelter(p,high,ROOFS[1],false)
+			box(p+Vector3(0,0.7,0),Vector3(1.9,0.24,0.8),TIMBER)
+			put(2,p+Vector3(0.25,0.95,0),Vector3(1.0,0.06,1.0),"c9d2d6",Vector3(PI/2,0,0))
+			put(2,p+Vector3(-0.55,0.98,0),Vector3(0.34,0.9,0.34),WOOD,Vector3(0,0,PI/2))
+			for i in level+1:
+				put(2,p+Vector3(0,0.2+int(i/3)*0.34,0.75+i%3*0.36),Vector3(0.34,2.0,0.34),WOOD if i%2 else TIMBER,Vector3(0,0,PI/2))
+		2: # Telar: bastidor y telas de colores.
+			shelter(p,high,ROOFS[2],true)
+			for s in [-1,1]:
+				box(p+Vector3(s*0.7,0.8,-0.3),Vector3(0.12,1.6,0.12),WOOD)
+			for y in [0.45,1.55]:
+				box(p+Vector3(0,y,-0.3),Vector3(1.6,0.1,0.14),TIMBER)
+			box(p+Vector3(0,1.0,-0.28),Vector3(1.25,1.0,0.05),"fff4ce")
+			for i in level:
+				put(0,p+Vector3(-0.9+i*0.45,high-0.65,1.42),Vector3(0.4,1.1,0.05),["c8413f","2f7f9e","e8b23a","7a4a93","4f8f5b"][i],Vector3.ZERO,CLOTH)
+		3: # Salina: balsas y montones de sal.
+			box(p+Vector3(0,0.1,0.35),Vector3(2.4,0.2,2.3),"e9dcc0")
+			for s in [-1,1]:
+				box(p+Vector3(s*0.58,0.18,0.35),Vector3(1.0,0.1,2.0),"a9dbe0" if s<0 else "d9f0ee")
+			for i in level+1:
+				var size: float = 0.75+level*0.06
+				cone(p+Vector3(-0.85+i%3*0.85,size/2+0.05,-1.15+int(i/3)*0.5),size,size,"fffdf6")
+			box(p+Vector3(1.05,0.8,1.2),Vector3(0.07,1.6,0.07),WOOD)
+			box(p+Vector3(1.05,0.3,1.2),Vector3(0.5,0.08,0.12),TIMBER)
+		4: # Fragua: horno encendido, chimenea y yunque.
+			shelter(p,high,ROOFS[4],true)
+			box(p+Vector3(-0.35,0.7,-0.75),Vector3(1.5,1.4,1.0),"6b5f5c")
+			glow(p+Vector3(-0.35,0.65,-0.22),Vector3(0.7,0.6,0.1))
+			box(p+Vector3(-0.35,(high+1.4)/2,-0.95),Vector3(0.6,high+1.4,0.6),"7b6f6a")
+			vents.append(p+Vector3(-0.35,high+1.5,-0.95))
+			drum(p+Vector3(0.55,0.28,0.6),0.5,0.56,WOOD)
+			box(p+Vector3(0.55,0.7,0.6),Vector3(0.85,0.26,0.34),"3c4249")
+			for i in level:
+				box(p+Vector3(-0.95+i%3*0.3,0.08+int(i/3)*0.14,1.1),Vector3(0.24,0.13,0.6),"6b7178")
+		5: # Colmenar: una colmena más por nivel, entre flores.
+			for i in level+1:
+				var hive := p+Vector3(-0.75+i%3*0.75,0,-0.8+int(i/3)*1.3)
+				box(hive+Vector3.UP*0.15,Vector3(0.68,0.3,0.68),WOOD)
+				for y in 3:
+					drum(hive+Vector3.UP*(0.46+y*0.3),0.7-y*0.11,0.3,"efb041" if y%2==0 else "dc962f")
+				cone(hive+Vector3.UP*1.38,0.56,0.34,"b97738")
+			for i in 12:
+				var flower := p+Vector3(-1.1+i*0.2,0,1.25+0.2*sin(i*2.4))
+				cone(flower+Vector3.UP*0.14,0.12,0.28,"568434")
+				oval(flower+Vector3.UP*0.32,0.22,0.14,0.22,["d9567c","fff7ce","8f6fd0","ffb63d"][i%4])
+		6: # Bodega: toneles apilados y prensa.
+			shelter(p,high,ROOFS[6],true)
+			for i in level+1:
+				var barrel := p+Vector3(-0.72+i%3*0.72,0.38+int(i/3)*0.68,-0.75)
+				put(2,barrel,Vector3(0.66,0.95,0.66),TIMBER,Vector3(PI/2,0,0))
+				for z in [-0.3,0.3]:
+					put(2,barrel+Vector3(0,0,z),Vector3(0.7,0.07,0.7),"473633",Vector3(PI/2,0,0))
+			drum(p+Vector3(0.4,0.35,0.75),0.95,0.7,WOOD)
+			drum(p+Vector3(0.4,0.71,0.75),0.8,0.05,"7b3048")
+			box(p+Vector3(0.4,1.1,0.75),Vector3(0.1,0.9,0.1),"473633")
+		7: # Pesquería: secadero, barca y cestas.
+			for s in [-1,1]:
+				box(p+Vector3(s*1.1,1.1,-0.7),Vector3(0.14,2.2,0.14),WOOD)
+			for row in 1+int(level/3):
+				box(p+Vector3(0,2.1-row*0.95,-0.7),Vector3(2.3,0.09,0.09),WOOD)
+				for i in 5:
+					oval(p+Vector3(-0.85+i*0.42,1.72-row*0.95,-0.7),0.2,0.66,0.12,"9fb6bf" if i%2 else "7b98a8")
+			box(p+Vector3(0,0.32,0.45),Vector3(1.7,0.42,0.75),"2f7f9e")
+			box(p+Vector3(0,0.56,0.45),Vector3(1.85,0.1,0.88),WOOD)
+			for i in level:
+				drum(p+Vector3(-0.95+i*0.47,0.18,1.25),0.42,0.36,TIMBER)
+				oval(p+Vector3(-0.95+i*0.47,0.38,1.25),0.34,0.14,0.34,"8fb7c9")
+	if level>=5:
+		box(p+Vector3(1.15,1.7,1.4),Vector3(0.09,3.4,0.09),WOOD)
+		box(p+Vector3(1.55,3.1,1.4),Vector3(0.8,0.5,0.05),"ffd35a")
+
+# Cobertizo de cuatro postes, con pared trasera si se pide.
+func shelter(p: Vector3, high: float, roof: String, wall: bool) -> void:
+	for s in [-1,1]:
+		for t in [-1,1]:
+			box(p+Vector3(s*1.05,high/2,t*1.4),Vector3(0.18,high,0.18),WOOD)
+	if wall:
+		box(p+Vector3(0,high/2,-1.4),Vector3(2.1,high,0.12),TIMBER)
+	box(p+Vector3(0,high+0.2,-0.1),Vector3(2.8,0.18,3.3),roof,Vector3(0.14,0,0))
 
 func sign_board(town: int, text: String, tint: String) -> void:
 	var at: Vector2 = Trade.POINTS[town]+model.home.HOUSE
@@ -311,6 +398,8 @@ func rampart(p: Vector3, level: int) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	for rotor in blades:
+		rotor.rotation.z = clock*0.63
 	if clerk:
 		clerk.heading = lerp_angle(clerk.heading,0.0,1-exp(-delta*6))
 		clerk.pose(delta,Vector2.ZERO)

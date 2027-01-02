@@ -1,4 +1,10 @@
 [
+ {"version":"0.20.0","fecha":"2027-01-02","titulo":"Un taller para cada recurso","puntos":[
+  "Ocho talleres distintos según la ciudad: molino, serrería, telar, salina, fragua, colmenar, bodega y pesquería.",
+  "Cada uno tiene su propio aspecto y crece con el nivel.",
+  "Producen mucho más: de 20 a 110 unidades por hora.",
+  "Almacén y mostrador más grandes, de 50 a 280 unidades.",
+  "Las mejoras cuestan ahora 1500, 2200, 3000 y 4000 de oro, además de las mercancías."]},
  {"version":"0.19.1","fecha":"2027-01-02","titulo":"Precios de la casa","puntos":[
   "La casa cuesta ahora 1000 de oro en cualquier ciudad.",
   "Montar el taller cuesta 1000 de oro y contratar al vendedor, 500."]},

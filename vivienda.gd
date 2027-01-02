@@ -114,7 +114,7 @@ func update() -> void:
 	if not h.owned():
 		var made: String = Trade.GOODS[Trade.MAIN[town]].to_lower()
 		title.text = "Casa en venta · %s" % Trade.TOWNS[town]
-		offer.text = "Monta aquí un taller de %s, contrata a un vendedor\ny pon tu mostrador. Trabaja también con el juego cerrado.\n\nTienes %d de oro. Solo puedes tener una casa." % [made,game.gold]
+		offer.text = "Monta aquí %s para producir %s\ny vende en tu propio mostrador.\nTodo sigue con el juego cerrado.\n\nTienes %d de oro. Solo puedes tener una casa." % [h.OFFERS[Trade.MAIN[town]],made,game.gold]
 		purchase.text = "Comprar   ·   %d oro" % h.PRICE
 		purchase.disabled = not h.can_buy(game,town)
 		offer.show()
@@ -129,7 +129,7 @@ func update() -> void:
 	var clerk: Dictionary = cards[1]
 	clerk.name.text = "Vendedor: %s" % h.CLERKS[h.town] if h.clerk else "Vendedor"
 	clerk.info.text = "Atiende el mostrador y te guarda el oro" if h.clerk else "Sin vendedor no se vende en el mostrador"
-	clerk.cost.text = "Contratado" if h.clerk else "Monta antes el taller" if h.level==0 else "%d oro" % h.WAGE
+	clerk.cost.text = "Contratado" if h.clerk else "Antes necesitas el taller" if h.level==0 else "%d oro" % h.WAGE
 	clerk.act.text = "Contratar"
 	clerk.act.visible = not h.clerk
 	clerk.act.disabled = not h.can_hire(game)
@@ -153,7 +153,7 @@ func update() -> void:
 
 func draw_workshop(h, game, goods: String) -> void:
 	var card: Dictionary = cards[0]
-	card.name.text = "Taller de %s   %d/%d" % [goods,h.level,h.TOP]
+	card.name.text = "%s de %s   %d/%d" % [h.KINDS[h.item(game)],goods,h.level,h.TOP]
 	var next: int = mini(h.level,h.TOP-1)
 	card.info.text = "%d por hora · Almacén %d" % [h.RATE[next],h.ROOM[next]] if h.level in [0,h.TOP] else "%d por hora → %d · Almacén %d → %d" % [h.RATE[next-1],h.RATE[next],h.ROOM[next-1],h.ROOM[next]]
 	if h.level>=h.TOP:
