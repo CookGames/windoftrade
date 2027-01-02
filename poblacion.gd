@@ -7,11 +7,11 @@ const NEEDS := [200,400,800,1600,3000]
 const START := 200.0
 const MOST := 9999.0
 # Habitantes que atrae cada unidad comprada o vendida por el jugador y cada encargo.
-const TRADE := 2.0
-const JOB := 15.0
+const TRADE := 1.0
+const JOB := 8.0
 # Por unidad: mercaderes del mundo y clientes del mostrador.
-const TRADER := 0.05
-const COUNTER := 0.2
+const TRADER := 0.02
+const COUNTER := 0.1
 # Por etapa: bajan menos los precios al vender y llegan más clientes al mostrador.
 const STEADY := 0.1
 const BUSTLE := 0.15

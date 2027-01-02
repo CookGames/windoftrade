@@ -171,14 +171,14 @@ func draw_jobs() -> void:
 			var job: Dictionary = jobs.offer(game,town,listed[i])
 			var done: bool = job.key in jobs.taken
 			reveal(offers[i],jobs.describe(game,job),"%d oro · Fama +%d%s" % [job.gold,job.fame," · Equipo" if job.gear else ""],
-				"Ya lo has aceptado hoy" if done else "Tiempo: %s" % jobs.clock(job.left) if job.kind==jobs.EXPRESS else "Se cobra aquí","Aceptar")
+				"Ya lo has aceptado" if done else "Tiempo: %s" % jobs.clock(job.left) if job.kind==jobs.EXPRESS else "Se cobra aquí","Aceptar")
 			offers[i].act.disabled = not jobs.can_accept(job)
 		var need: int = jobs.RANKS[mini(jobs.rank(town),jobs.RANKS.size()-1)]
 		var favor: int = roundi(jobs.rank(town)*jobs.FAVOR*100)
-		foot.text = "Fama en la ciudad: %d%s.\nPrecios aquí: %d %% mejores. Ofertas nuevas en %d h.\n%s\n%s" % [jobs.fame[town]," de %d para el siguiente rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,jobs.hours_left(now),room_text(jobs),game.towns.goal(game.towns.people[town])]
+		foot.text = "Fama en la ciudad: %d%s.\nPrecios aquí: %d %% mejores. Ofertas nuevas en %s.\n%s\n%s" % [jobs.fame[town]," de %d para el siguiente rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,jobs.time_left(now),room_text(jobs),game.towns.goal(game.towns.people[town])]
 	else:
 		heads[0].text = "Tablones"
-		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada día. Acércate a uno para verlos.\n"+room_text(jobs)
+		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada 4 horas. Acércate a uno para verlos.\n"+room_text(jobs)
 	heads[1].text = "En curso: %d de %d" % [jobs.active.size(),jobs.limit()]
 	# Primero los que ya se pueden cobrar; el del gremio, al final.
 	var order := range(jobs.active.size())

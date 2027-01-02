@@ -1,4 +1,9 @@
 [
+ {"version":"0.31.0","fecha":"2027-01-02","titulo":"El mercado de tu ciudad","puntos":[
+  "El mercado de tu ciudad propia vende ya los ocho productos. Lo que fabrica la ciudad sale más barato, y mejorar el mercado abarata lo de fuera.",
+  "Los tablones tienen encargos nuevos cada 4 horas, en vez de una vez al día.",
+  "También puedes vender allí lo que llevas en la mochila.",
+  "Las ciudades crecen más despacio: la mitad de habitantes por cada compra, venta o encargo."]},
  {"version":"0.30.0","fecha":"2027-01-02","titulo":"Ciudades que se ven crecer","puntos":[
   "Al crecer, cada ciudad gana casas nuevas, hasta ocho, y más vecinos por la calle.",
   "Las murallas dejan fuera a los monstruos.",

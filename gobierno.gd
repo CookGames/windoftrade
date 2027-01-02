@@ -3,7 +3,7 @@ extends Panel
 
 const City = preload("res://ciudad.gd")
 const Trade = preload("res://comercio.gd")
-enum { FOUND, BUILD, MANAGE }
+enum { FOUND, BUILD, MANAGE, SHOP }
 var world
 var tab := BUILD
 var plot := -1
@@ -12,6 +12,8 @@ var tabs := []
 var cards := []
 var crews := []
 var goods := []
+# Mercado de la ciudad: un hueco por producto.
+var wares := []
 var summary: Label
 var stock: Label
 var details: Label
@@ -27,8 +29,9 @@ func setup(scene) -> void:
 	world = scene
 	add_theme_stylebox_override("panel",world.box(world.INK,8))
 	title = world.label(self,Rect2(0,6,400,34),"",20,world.GOLD)
-	for i in 2:
-		tabs.append(world.button(self,Rect2(0,0,126,40),["Edificios","Gestión"][i],open.bind(i+1)))
+	for i in 3:
+		tabs.append(world.button(self,Rect2(0,0,92,40),["Edificios","Gestión","Mercado"][i],open.bind(i+1)))
+		tabs[i].add_theme_font_size_override("font_size",15)
 	for i in City.BUILDINGS.size():
 		var card := {
 			"frame":world.panel(self,Rect2(0,0,0,0),Color("20353a"),6),
@@ -36,6 +39,15 @@ func setup(scene) -> void:
 			"act":world.button(self,Rect2(0,0,92,42),"",construct.bind(i))}
 		card.act.add_theme_font_size_override("font_size",14)
 		cards.append(card)
+	for i in Trade.GOODS.size():
+		var ware := {
+			"frame":world.panel(self,Rect2(0,0,0,0),Color("20353a"),6),
+			"name":left(16,world.PAPER),"info":left(12,world.MUTED),
+			"buy":world.button(self,Rect2(0,0,0,0),"",deal.bind(i,true)),
+			"sell":world.button(self,Rect2(0,0,0,0),"",deal.bind(i,false))}
+		for b in [ware.buy,ware.sell]:
+			b.add_theme_font_size_override("font_size",13)
+		wares.append(ware)
 	summary = world.label(self,Rect2(0,0,0,26),"",15)
 	stock = world.label(self,Rect2(0,0,0,26),"",15)
 	for i in 3:
@@ -114,15 +126,15 @@ func arrange() -> void:
 		place(back,Rect2(w-180,size.y-68,160,52))
 		return
 	if wide:
-		place(title,Rect2(14,6,w-460,38))
-		for i in 2:
-			place(tabs[i],Rect2(w-436+i*132,6,126,40))
+		place(title,Rect2(10,6,w-474,38))
+		for i in 3:
+			place(tabs[i],Rect2(w-460+i*96,6,92,40))
 		place(back,Rect2(w-168,6,158,40))
 	else:
 		place(title,Rect2(0,6,w,34))
-		for i in 2:
-			place(tabs[i],Rect2(8+i*112,44,108,40))
-		place(back,Rect2(w-226,44,218,40))
+		for i in 3:
+			place(tabs[i],Rect2(8+i*98,44,94,40))
+		place(back,Rect2(w-156,44,148,40))
 	for i in cards.size():
 		var at := Vector2(10+i%2*384,56+int(i/2)*90) if wide else Vector2(8,92+i*83)
 		var span := 376.0 if wide else w-16
@@ -132,6 +144,11 @@ func arrange() -> void:
 		place(cards[i].info,Rect2(at+Vector2(10,28),Vector2(span-122,20)))
 		place(cards[i].cost,Rect2(at+Vector2(10,50),Vector2(span-122,20)))
 		place(cards[i].act,Rect2(at+Vector2(span-106,(tall-44)/2),Vector2(98,44)))
+		place(wares[i].frame,Rect2(at,Vector2(span,tall)))
+		place(wares[i].name,Rect2(at+Vector2(10,14),Vector2(span-220,24)))
+		place(wares[i].info,Rect2(at+Vector2(10,42),Vector2(span-220,20)))
+		for j in 2:
+			place([wares[i].buy,wares[i].sell][j],Rect2(at+Vector2(span-208+j*102,(tall-48)/2),Vector2(98,48)))
 	var half := 376.0 if wide else w-16
 	place(summary,Rect2(10,56 if wide else 94,half,28))
 	for i in 3:
@@ -160,14 +177,16 @@ func update() -> void:
 	var c = city()
 	c.advance(Time.get_unix_time_from_system())
 	title.text = "%s   ·   %d oro" % [c.title,world.game.gold]
-	for i in 2:
+	for i in 3:
 		tabs[i].show()
 		for state in ["normal","hover"]:
 			tabs[i].add_theme_stylebox_override(state,world.box(Color("c07a2c") if i+1==tab else Color("30655b")))
 	if tab==BUILD:
 		draw_buildings(c)
-	else:
+	elif tab==MANAGE:
 		draw_work(c)
+	else:
+		draw_shop(c)
 
 func draw_plot() -> void:
 	var row: Array = City.PLOTS[plot]
@@ -185,7 +204,7 @@ func effect(c, i: int) -> String:
 		City.HALL: return "Almacén de %d. Limita los demás" % (60*n)
 		City.HOUSES: return "Hasta %d habitantes y +3 trabajadores" % c.ROOMS[n]
 		City.FARM,City.SAWMILL,City.MINE: return "%d puestos. Produce %s" % [n*2,Trade.GOODS[City.PRODUCTS[City.WORKSHOPS.find(i)]].to_lower()]
-		City.MARKET: return "Vende el almacén al %d %%" % (50+8*n) if n>0 else "Permite vender sin viajar"
+		City.MARKET: return "Vende de todo y te paga el %d %%" % (50+8*n) if n>0 else "Compra y vende sin viajar"
 		City.TAVERN: return "+%d %% de producción" % (8*n) if n>0 else "+8 % de producción por nivel"
 		_: return "Zona segura de %d m. +3 por nivel" % c.refuge()
 
@@ -237,6 +256,23 @@ func draw_work(c) -> void:
 	details.text = "Toca una mercancía para pasarla a la mochila.\nLa ciudad trabaja también con el juego cerrado,\nhasta 8 horas o hasta llenar el almacén.\nProducir, vender y construir atrae habitantes: cada %d, otro trabajador." % c.HANDS
 	details.add_theme_font_size_override("font_size",13)
 	details.show()
+
+func draw_shop(c) -> void:
+	var open_shop: bool = c.levels[City.MARKET]>0
+	for i in wares.size():
+		for part in wares[i].values():
+			part.show()
+		wares[i].name.text = Trade.GOODS[i]
+		wares[i].info.text = "Mochila %d · Almacén %d" % [world.game.bag[i],c.units(i)]
+		wares[i].buy.text = "Comprar\n%d oro" % c.cost(world.game,i) if open_shop else "Construye\nel mercado"
+		wares[i].sell.text = "Vender\n%d oro" % c.value(world.game,i) if open_shop else "—"
+		wares[i].buy.disabled = not c.can_trade(world.game,i,true)
+		wares[i].sell.disabled = not c.can_trade(world.game,i,false)
+
+func deal(i: int, buy: bool) -> void:
+	city().advance(Time.get_unix_time_from_system())
+	if city().trade(world.game,i,buy):
+		changed()
 
 func changed(rebuild := false) -> void:
 	world.urgent = true

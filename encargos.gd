@@ -1,10 +1,11 @@
 extends RefCounted
-# Encargos diarios de los tablones, fama global y fama en cada pueblo.
+# Encargos de los tablones, que se renuevan cada cuatro horas, fama global y fama en cada pueblo.
 # La global sube con los encargos y permite llevar más a la vez. La de un pueblo
 # sube con sus encargos y al vender allí durante sus sucesos, y mejora sus precios.
 
 enum { DELIVER, HUNT, EXPRESS }
-const DAY := 86400
+# Segundos entre una tanda de ofertas y la siguiente. "day" es el número de la tanda.
+const DAY := 4*3600
 # Ofertas por tablón.
 const SLOTS := 3
 # Encargos a la vez: tres al principio y uno más con cada cantidad de fama global.
@@ -28,7 +29,7 @@ const BOARD := Vector2(6.5,4)
 const FRONT := Vector2(6.5,5.3)
 
 var active := []
-# Ofertas aceptadas hoy: pueblo*SLOTS+hueco, o 100+pueblo*2+hueco extra.
+# Ofertas aceptadas de esta tanda: pueblo*SLOTS+hueco, o 100+pueblo*2+hueco extra.
 var taken: Array[int] = []
 var day := -1
 var fame: Array[int] = []
@@ -70,10 +71,11 @@ func advance(now: float) -> void:
 		day = int(now/DAY)
 		taken.clear()
 
-func hours_left(now: float) -> int:
-	return maxi(1,ceili((DAY-fmod(now,DAY))/3600.0))
+func time_left(now: float) -> String:
+	var minutes := maxi(1,ceili((DAY-fmod(now,DAY))/60.0))
+	return "%d h %d min" % [int(minutes/60.0),minutes%60] if minutes>=60 else "%d min" % minutes
 
-# La misma oferta para todo el día, aunque se cierre el juego.
+# La misma oferta para toda la tanda, aunque se cierre el juego.
 func offer(game, town: int, slot: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("encargo%d-%d-%d" % [day,town,slot])

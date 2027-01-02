@@ -45,7 +45,9 @@ func run() -> void:
 		await weather(world)
 	if all or "urbes" in part:
 		await growing_towns(world)
+		city_market(world)
 	if all or "encargos" in part:
+		job_shifts()
 		await board_jobs(world)
 	if all or "ciudad" in part:
 		await own_city(world)
@@ -853,7 +855,7 @@ func own_city(w) -> void:
 				check_streets(w)
 	w.quarter.rebuild()
 	check_streets(w)
-	check(c.people()==17+int(c.folk/c.HANDS) and c.folk>1000 and c.folk<=c.ROOMS[5] and c.room()==300 and c.gold_cost(0)<0 and not c.construct(w.game,0),"Nivel máximo")
+	check(c.people()==17+int(c.folk/c.HANDS) and c.folk>700 and c.folk<=c.ROOMS[5] and c.room()==300 and c.gold_cost(0)<0 and not c.construct(w.game,0),"Nivel máximo")
 	w.game.bag.fill(0)
 	for i in 3:
 		while c.assign(i,1):
@@ -1232,7 +1234,7 @@ func own_house(w) -> void:
 	check(h.leave(w.game)==back+7 and w.game.gold==gold+back+7 and not h.owned(),"Vender la casa")
 	w.restart()
 
-# Tablones, encargos diarios, fama, logros y títulos.
+# Tablones, encargos, fama, logros y títulos.
 func board_jobs(w) -> void:
 	w.restart()
 	var jobs = w.game.jobs
@@ -1677,18 +1679,18 @@ func population(w) -> void:
 	game.gold = 100000
 	game.bag.fill(0)
 	game.pos = Trade.POINTS[1]
-	check(game.trade(1,true) and towns.people[1]==202,"Comprar atrae habitantes")
+	check(game.trade(1,true) and towns.people[1]==201,"Comprar atrae habitantes")
 	for i in 20:
 		game.trade(1,false)
 		game.trade(1,true)
-	check(towns.people[1]==202,"Comprar y revender lo propio no atrae a nadie")
+	check(towns.people[1]==201,"Comprar y revender lo propio no atrae a nadie")
 	game.bag.fill(0)
 	game.bag[0] = 2
 	game.trade(0,false)
-	check(towns.people[1]==204,"Vender atrae habitantes")
+	check(towns.people[1]==202,"Vender atrae habitantes")
 	game.trends.event = {"kind":0,"place":1,"item":0,"slot":1}
 	game.trade(0,false)
-	check(towns.people[1]==208,"El doble en un suceso")
+	check(towns.people[1]==204,"El doble en un suceso")
 	game.trends.event = {}
 	# Etapas, con una oferta más en villa y otra en gran ciudad.
 	for row in [[200,0,3],[399,0,3],[400,1,3],[800,2,4],[1600,3,4],[3000,4,5],[9000,4,5]]:
@@ -1759,6 +1761,76 @@ func population(w) -> void:
 	game.pos = before.pos
 	game.trends.sold.clear()
 	w.refresh()
+
+# Mercado de la ciudad propia: los ocho productos, sin ganar comprando y vendiendo allí.
+func city_market(w) -> void:
+	w.restart()
+	var game = w.game
+	game.trends.event = {}
+	game.trends.raining = false
+	game.gold = 99999
+	game.rpg.level = 20
+	game.city.found(game,0,"Prueba",Time.get_unix_time_from_system())
+	w.settle()
+	var c = game.city
+	game.milestone = true
+	check(not c.trade(game,3,true),"Sin mercado no se compra")
+	for level in range(1,6):
+		c.levels[c.MARKET] = level
+		for item in 8:
+			check(c.cost(game,item)>c.value(game,item),"Sin ganancia en el sitio")
+			var best := 0
+			for town in 15:
+				best = maxi(best,game.PRICES[town][item])
+			check(c.cost(game,item)>best*1.1,"Lo de fuera no deja ganancia: %s" % game.GOODS[item])
+	c.levels[c.MARKET] = 1
+	c.levels[c.HALL] = 1
+	var dear: int = c.cost(game,0)
+	c.levels[c.FARM] = 1
+	check(c.cost(game,0)<dear,"Lo propio sale más barato")
+	var folk: float = c.folk
+	var gold: int = game.gold
+	check(c.trade(game,3,true) and game.bag[3]==1 and game.gold==gold-c.cost(game,3) and c.folk==folk+c.TRADE,"Comprar en la ciudad propia")
+	gold = game.gold
+	var pay: int = c.value(game,3)
+	check(c.trade(game,3,false) and game.bag[3]==0 and game.gold==gold+pay and c.value(game,3)<=pay,"Vender en la ciudad propia")
+	game.bag[1] = game.capacity()
+	check(c.trade(game,7,true) and c.units(7)==1 and game.bag[7]==0,"Con la mochila llena va al almacén")
+	c.store[1] = c.room()-1.0
+	check(not c.can_trade(game,7,true),"Sin sitio no se compra")
+	c.store[1] = 0.0
+	game.gold = 0
+	check(not c.can_trade(game,7,true),"Sin oro no se compra")
+	game.gold = 500
+	game.pos = c.center()
+	w.open_city()
+	w.town_panel.open(w.town_panel.SHOP)
+	check(w.town_panel.wares.all(func(r): return r.buy.visible and r.sell.visible),"Ocho productos a la venta")
+	fits(w,w.town_panel)
+	w.town_panel.wares[5].buy.pressed.emit()
+	check(c.units(5)==1,"Comprar desde el panel")
+	w.town_panel.wares[1].sell.pressed.emit()
+	check(game.bag[1]==game.capacity()-1,"Vender desde el panel")
+	w.close()
+	w.restart()
+
+# Las ofertas cambian cada cuatro horas y lo aceptado deja de contar.
+func job_shifts() -> void:
+	var game := Trade.new()
+	var jobs = game.jobs
+	var now := 1800000000.0
+	now -= fmod(now,4*3600)
+	jobs.advance(now)
+	var first: Dictionary = jobs.offer(game,1,0)
+	check(jobs.accept(first) and jobs.time_left(now)=="4 h 0 min" and jobs.time_left(now+4*3600-90)=="2 min","Tiempo hasta la tanda siguiente")
+	jobs.advance(now+4*3600-1)
+	check(jobs.offer(game,1,0)==first and not jobs.can_accept(first),"La tanda dura cuatro horas")
+	var changed := 0
+	var before := range(15).map(func(t): return jobs.offer(game,t,0))
+	jobs.advance(now+4*3600)
+	for town in 15:
+		changed += int(jobs.offer(game,town,0)!=before[town])
+	check(changed>=13 and jobs.taken.is_empty() and jobs.active.size()==1,"Ofertas nuevas a las cuatro horas")
 
 # Crecimiento a la vista: casas, muralla y guardias sin cortar el paso.
 func growing_towns(w) -> void:

@@ -41,8 +41,8 @@ const Census = preload("res://poblacion.gd")
 const ROOMS := [150,400,900,1600,2400,3600]
 const FIRST := 60.0
 # Habitantes que atraen una obra y cada unidad producida o vendida.
-const WORK := 40.0
-const TRADE := 0.5
+const WORK := 20.0
+const TRADE := 0.25
 # Habitantes por cada trabajador de más.
 const HANDS := 400
 var folk := FIRST
@@ -217,14 +217,54 @@ func price(game) -> int:
 		return 0
 	var total := 0.0
 	for item in store.size():
-		var average := 0.0
-		for row in game.PRICES:
-			average += row[item]
 		var fall: float = game.trends.fall(game.trends.OWN,item)
 		for n in units(item):
-			total += average/game.PRICES.size()*(1-fall)
+			total += average(game,item)*(1-fall)
 			fall = minf(game.trends.DEEPEST,fall+drop(game))
 	return int(total*(0.5+0.08*levels[MARKET]))
+
+# Precio medio de un producto en los quince pueblos.
+static func average(game, item: int) -> float:
+	var total := 0.0
+	for row in game.PRICES:
+		total += row[item]
+	return total/game.PRICES.size()
+
+# Lo que fabrica la ciudad sale más barato; lo demás viene de lejos, y un mercado mayor lo abarata.
+func made_here(item: int) -> bool:
+	var shop := PRODUCTS.find(item)
+	return shop>=0 and levels[WORKSHOPS[shop]]>0
+
+func cost(game, item: int) -> int:
+	return ceili(average(game,item)*(game.MARKUP if made_here(item) else game.IMPORT-0.1*(levels[MARKET]-1)))
+
+# Lo que paga el mercado propio por la siguiente unidad de la mochila.
+func value(game, item: int) -> int:
+	return maxi(1,int(average(game,item)*(1-game.trends.fall(game.trends.OWN,item))*(0.5+0.08*levels[MARKET])))
+
+# Lo comprado va a la mochila y, si está llena, al almacén.
+func can_trade(game, item: int, buy: bool) -> bool:
+	if plot<0 or levels[MARKET]==0:
+		return false
+	if not buy:
+		return game.bag[item]>0
+	return game.gold>=cost(game,item) and (game.cargo()<game.capacity() or stored()+1<=room()+0.0001)
+
+func trade(game, item: int, buy: bool) -> bool:
+	if not can_trade(game,item,buy):
+		return false
+	if buy:
+		game.gold -= cost(game,item)
+		if game.cargo()<game.capacity():
+			game.bag[item] += 1
+		else:
+			store[item] += 1
+	else:
+		game.gold += value(game,item)
+		game.bag[item] -= 1
+		game.trends.sell(game.trends.OWN,item,drop(game))
+	grow(TRADE)
+	return true
 
 func sell(game) -> int:
 	var payment := price(game)
@@ -276,7 +316,7 @@ func restore(saved) -> bool:
 		works += level
 	if saved.has("folk") and not number(saved.folk):
 		return false
-	folk = clampf(saved.get("folk",FIRST+WORK*works),0,ROOMS[levels[HOUSES]])
+	folk = clampf(saved.get("folk",FIRST+40.0*works),0,ROOMS[levels[HOUSES]])
 	for i in 3:
 		if workers[i]>places(i):
 			return false
