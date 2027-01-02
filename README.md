@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.17.2 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.18.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -36,7 +36,8 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Puedes fundar **una ciudad propia** en una de las cinco parcelas del mapa (banderas blancas), desde el nivel 3 y 600 de oro. El **alcalde** abre su panel. En **Edificios** se construye con oro y mercancías de la mochila o del almacén; ningún edificio puede superar al ayuntamiento. En **Gestión** se reparten los vecinos y se mueve el almacén. Produce 2 unidades por vecino y hora, más lo que sumen la parcela y la taberna, también con el juego cerrado (8 horas como máximo). Las reglas están en `ciudad.gd`.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
-- Pulsa **Más** en el mercado para comerciar con hierro, miel, vino y pescado. Fragua, Colmenar, Viñedos y Caleta ofrecen los mejores precios de compra de esos productos.
+- Cada mercado vende solo lo que produce su ciudad y compra lo que lleves en la mochila. Si llevas muchos productos, pulsa **Más** para ver el resto.
+- El precio de venta baja un 2 % por unidad vendida, hasta la mitad, y se recupera en unos 6 minutos. El mercado indica si está alto, normal o bajo. A veces hay escasez de un producto (+60 %) o una feria (+25 % en todo lo de fuera) en una ciudad durante un máximo de 10 minutos. Las reglas están en `mercado.gd`.
 
 ![Compraventa en Trigales](Docs/mercado.png)
 
@@ -48,7 +49,7 @@ Los materiales PBR del terreno, la madera, las tejas y el yeso proceden de [Poly
 
 ![Partida en un móvil en horizontal](Docs/movil.png)
 
-Los precios son fijos. Comprar cuesta un 50 % más que el precio de venta en el mismo mercado. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
+El precio de compra es fijo: un 50 % más que el precio de venta habitual en el mismo mercado. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
 
 El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje de `mercader.gd` usa una malla con pesos de deformación y 15 huesos. La animación depende de la velocidad. Los viajeros siguen caminos y el jugador puede explorar libremente.
 

@@ -57,6 +57,8 @@ func economy() -> void:
 			check(t.trade(0,true),"Compra de trigo")
 		check(not t.trade(0,true),"Capacidad")
 		visit(1)
+		# Con una pausa entre viajes, los precios se recuperan.
+		t.trends.advance(t.trends.stamp+300,[])
 		for i in 12:
 			check(t.trade(0,false),"Venta de trigo")
 		for i in 12:
@@ -67,6 +69,7 @@ func economy() -> void:
 				break
 			check(t.trade(1,false),"Venta de madera")
 	check(t.gold >= Trade.GOAL,"Victoria terrestre")
+	changing_prices()
 	t = Trade.new()
 	visit(2)
 	visit(3)
@@ -80,6 +83,49 @@ func economy() -> void:
 	check(t.sail() and t.town()==4,"Ida")
 	check(t.trade(3,true) and not t.trade(3,true),"Reserva de vuelta")
 	check(t.sail() and t.trade(3,false) and t.gold==10,"Vuelta")
+
+func changing_prices() -> void:
+	t = Trade.new()
+	t.pos = Trade.POINTS[1]
+	t.bag[0] = 5
+	check(t.stall(1)==[1,0] and not t.allowed(0,true) and t.allowed(1,true),"Cada ciudad vende solo lo que produce")
+	t.bag[0] = 30
+	var first := t.value(1,0)
+	check(first==Trade.PRICES[1][0],"Precio habitual")
+	for i in 12:
+		t.trade(0,false)
+	check(t.value(1,0)<first and t.value(0,0)==Trade.PRICES[0][0],"Vender baja el precio solo en ese pueblo")
+	for i in 18:
+		t.trade(0,false)
+	check(t.value(1,0)==first/2,"Bajada máxima")
+	var copy := Trade.new()
+	copy.trends.restore(JSON.parse_string(JSON.stringify(t.trends.data())))
+	check(copy.value(1,0)==t.value(1,0),"Guardar los precios")
+	for broken in [null,[],{"sold":3,"stamp":1},{"sold":[[99,0,1],[0,-1,1],["a",1,1],[0,0]],"stamp":1}]:
+		copy.trends.restore(broken)
+		check(copy.trends.sold.is_empty(),"Ignorar precios dañados")
+	t.trends.advance(120,[])
+	check(t.value(1,0)>first/2 and t.value(1,0)<first,"Recuperación gradual")
+	t.trends.advance(60,[])
+	check(t.trends.fall(1,0)>0,"Reloj atrasado")
+	t.trends.advance(600,[])
+	check(t.value(1,0)==first,"Recuperación completa")
+	# Sucesos.
+	var kinds := [0,0,0]
+	for slot in 2000:
+		var event: Dictionary = t.trends.happening(slot,Trade.MAIN)
+		check(event==t.trends.happening(slot,Trade.MAIN),"Suceso repetible")
+		if event.is_empty():
+			kinds[2] += 1
+			continue
+		kinds[event.kind] += 1
+		check(event.item!=Trade.MAIN[event.place] and event.item<8 and event.place<15,"Suceso válido")
+	check(kinds.min()>200,"Variedad de sucesos")
+	t.trends.event = {"kind":t.trends.SCARCITY,"place":1,"item":0,"slot":1}
+	check(t.value(1,0)==16 and t.value(1,2)==Trade.PRICES[1][2],"Escasez")
+	t.trends.event.kind = t.trends.FAIR
+	check(t.value(1,2)>Trade.PRICES[1][2] and t.value(1,1)==Trade.PRICES[1][1],"Feria")
+	t = Trade.new()
 
 func valley(world) -> void:
 	check(world.hero.rig.get_bone_count()==15 and world.hero.body.skin.get_bind_count()==15,"Esqueleto y piel")
@@ -251,10 +297,19 @@ func adventure(w) -> void:
 			check(not w.path.is_empty(),"Alijo accesible")
 			w.stop()
 	w.open_market()
+	check(w.rows[0].buy.visible and not w.rows[1].name.visible and not w.next_page.visible,"Mercado con un solo producto")
+	w.close()
+	w.game.bag = [0,1,1,1,1,0,0,0] as Array[int]
+	w.open_market()
+	check(w.rows[1].sell.visible and not w.rows[1].buy.visible and w.next_page.visible,"Lo de fuera solo se vende")
+	w.rows[1].sell.pressed.emit()
+	w.rows[1].sell.pressed.emit()
+	check(w.game.bag==([0,0,1,1,1,0,0,0] as Array[int]) and w.rows[1].name.text=="Madera","Las filas no se mueven al vender")
 	w.flip_page()
-	w.rows[0].buy.pressed.emit()
-	check(w.game.bag[4]==1 and w.game.gold==73,"Compra de hierro")
 	w.rows[0].sell.pressed.emit()
+	check(w.game.bag[4]==0 and not w.rows[1].name.visible,"Segunda página")
+	w.flip_page()
+	check(w.page==0,"Volver a la primera página")
 	w.close()
 	var a = w.game.rpg
 	var battle = w.combat
@@ -357,7 +412,7 @@ func adventure(w) -> void:
 	w.game.gold = 501
 	w.refresh()
 	w.continue_game()
-	check(not w.paused() and w.game.allowed(0,true),"Seguir tras 500 de oro")
+	check(not w.paused() and w.game.allowed(5,true),"Seguir tras 500 de oro")
 	var saved = bytes_to_var(var_to_bytes(w.snapshot()))
 	var before: String = w.encode_progress()
 	w.restart()
@@ -792,8 +847,13 @@ func own_city(w) -> void:
 	w.town_panel.open(w.town_panel.BUILD)
 	await capture("edificios")
 	w.town_panel.open(w.town_panel.MANAGE)
+	var full: Array[float] = c.store.duplicate()
 	w.town_panel.sell.pressed.emit()
 	check(payment>0 and w.game.gold==10+payment and c.stored()<1,"Vender el almacén")
+	var left: Array[float] = c.store
+	c.store = full
+	check(c.price(w.game)<payment,"Vender otra vez paga menos")
+	c.store = left
 	w.close()
 	w.zoom = 20
 	w.refresh()

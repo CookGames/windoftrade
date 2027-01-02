@@ -17,7 +17,7 @@ const PRICES := [
 	[7,11,15,11,15,4,14,16],[9,16,18,13,19,11,5,17],[11,17,13,17,9,19,13,19],
 	[12,15,16,10,22,13,18,3],
 	[12,6,15,15,17,13,18,19],[8,12,8,17,20,12,14,18],[14,16,17,14,7,18,20,21],[10,14,15,19,18,10,7,16],[13,13,18,21,21,17,16,5]]
-# Producto propio de cada pueblo: allí es donde más barato está.
+# Producto propio de cada pueblo: es lo único que vende su mercado.
 const MAIN := [0,1,2,7,3,4,5,6,4,7,1,2,4,6,7]
 # Los mercados venden más caro de lo que compran.
 const MARKUP := 1.5
@@ -30,6 +30,7 @@ var gold := 100
 var bag: Array[int] = [0,0,0,0,0,0,0,0]
 var rpg := preload("res://aventura.gd").new()
 var city := preload("res://ciudad.gd").new()
+var trends := preload("res://mercado.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]
 var island := false
@@ -74,6 +75,18 @@ static func coast(margin := 0.0) -> PackedVector2Array:
 func cost(place: int, item: int) -> int:
 	return ceili(PRICES[place][item]*MARKUP)
 
+# Lo que paga ahora un pueblo por la siguiente unidad.
+func value(place: int, item: int) -> int:
+	return maxi(1,roundi(PRICES[place][item]*trends.factor(place,item,MAIN)))
+
+# Productos del mercado: el que produce el pueblo y los que llevas para vender.
+func stall(place: int) -> Array[int]:
+	var list: Array[int] = [MAIN[place]]
+	for item in bag.size():
+		if bag[item]>0 and item!=MAIN[place]:
+			list.append(item)
+	return list
+
 func on_land(p: Vector2) -> bool:
 	if island:
 		return p.distance_to(POINTS[4]) < ISLE
@@ -116,7 +129,7 @@ func allowed(item: int, buy: bool) -> bool:
 		return false
 	if not buy:
 		return bag[item] > 0
-	return cargo() < capacity() and affords(cost(place,item))
+	return item==MAIN[place] and cargo() < capacity() and affords(cost(place,item))
 
 func trade(item: int, buy: bool) -> bool:
 	if not allowed(item,buy):
@@ -124,7 +137,8 @@ func trade(item: int, buy: bool) -> bool:
 	if buy:
 		gold -= cost(town(),item)
 	else:
-		gold += PRICES[town()][item]
+		gold += value(town(),item)
+		trends.sell(town(),item,trends.DROP)
 	bag[item] += 1 if buy else -1
 	return true
 

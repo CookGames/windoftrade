@@ -43,6 +43,10 @@ var host := -1
 var view_size := Vector2(960,540)
 var next_page: Button
 var page := 0
+# Productos del mercado abierto. No cambia al vender, para que los botones no se muevan.
+var stall: Array[int] = []
+# Último suceso anunciado.
+var announced := -1
 var checkpoint := 0
 var autosave := true
 var save_interval := 0.0
@@ -251,6 +255,7 @@ func snapshot() -> Dictionary:
 	for enemy in combat.camps:
 		data.camps.append(enemy.sleep)
 	data.city = game.city.data()
+	data.market = game.trends.data()
 	return data.duplicate(true)
 
 func save_progress() -> void:
@@ -402,6 +407,7 @@ func restore(source: Dictionary) -> bool:
 	if not city.restore(data.get("city",{})):
 		return false
 	game.city = city
+	game.trends.restore(data.get("market"))
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
 	for field in HERO_FIELDS:
@@ -502,8 +508,11 @@ func open_profile(tab := 0) -> void:
 	refresh()
 
 func flip_page() -> void:
-	page = 1-page
+	page = (page+1)%pages()
 	refresh()
+
+func pages() -> int:
+	return maxi(1,ceili(stall.size()/4.0))
 
 func continue_game() -> void:
 	game.milestone = true
@@ -592,7 +601,7 @@ func resize() -> void:
 		row.name.position = Vector2(0,y) if portrait else Vector2(12,95+48*i)
 		row.price.position = Vector2(100,y) if portrait else Vector2(124,95+48*i)
 		row.qty.position = Vector2(174,y) if portrait else Vector2(206,95+48*i)
-		row.best.position = Vector2(246,y) if portrait else Vector2(502,95+48*i)
+		row.trend.position = Vector2(246,y) if portrait else Vector2(502,95+48*i)
 		for j in 2:
 			var b: Button = row.sell if j else row.buy
 			b.position = Vector2(13+j*227,y+37) if portrait else Vector2(288+110*j,95+48*i)
@@ -745,6 +754,8 @@ func open_market() -> void:
 	if game.town()>=0 and not paused():
 		stop()
 		page = 0
+		game.trends.advance(Time.get_unix_time_from_system(),Trade.MAIN)
+		stall = game.stall(game.town())
 		market.show()
 		refresh()
 
@@ -839,19 +850,19 @@ func build_market() -> void:
 	heading = label(market,Rect2(0,10,730,41),"",23,GOLD)
 	for i in 4:
 		label(market,Rect2([12,124,206,502][i],55,[112,82,82,220][i],30),
-			["Producto","Comp./Vend.","Carga","Mejor venta"][i],14,MUTED)
+			["Producto","Comp./Vend.","Carga","Precio de venta"][i],14,MUTED)
 	for i in 4:
 		var y := 95+i*48
 		var item := label(market,Rect2(12,y,112,36),Trade.GOODS[i])
-		var sale := label(market,Rect2(502,y,220,36),"",16,GOLD)
+		var trend := label(market,Rect2(502,y,220,36),"",16,GOLD)
 		rows.append({
-			"name": item, "best": sale,
+			"name": item, "trend": trend,
 			"price": label(market,Rect2(124,y,82,36),""),
 			"qty": label(market,Rect2(206,y,82,36),""),
 			"buy": button(market,Rect2(288,y,100,36),"Comprar",exchange.bind(i,true)),
 			"sell": button(market,Rect2(398,y,100,36),"Vender",exchange.bind(i,false))
 		})
-	next_page = button(market,Rect2(0,8,117,46),"Más  1/2",flip_page)
+	next_page = button(market,Rect2(0,8,117,46),"",flip_page)
 	note = label(market,Rect2(0,289,300,42),"",14,MUTED)
 	passage = button(market,Rect2(40,345,322,42),"",sail)
 	button(market,Rect2(477,345,211,42),"Continuar a pie",close)
@@ -904,23 +915,52 @@ func refresh() -> void:
 	if not market.visible:
 		return
 	heading.text = "%s   ·   %d oro   ·   %d/%d" % [Trade.TOWNS[last_town],game.gold,game.cargo(),game.capacity()]
-	next_page.text = "Más   %d/2" % (page+1)
+	next_page.visible = pages()>1
+	next_page.text = "Más   %d/%d" % [page+1,pages()]
 	for i in rows.size():
-		var index := page*4+i
-		var best := 0
-		for town in Trade.TOWNS.size():
-			if Trade.PRICES[town][index] > Trade.PRICES[best][index]:
-				best = town
+		var used := page*4+i<stall.size()
+		for part in rows[i].values():
+			part.visible = used
+		if not used:
+			continue
+		var index := stall[page*4+i]
+		var own: bool = index==Trade.MAIN[last_town]
+		var change: float = game.trends.factor(last_town,index,Trade.MAIN)
 		rows[i].name.text = Trade.GOODS[index]
-		rows[i].best.text = "%s  ·  %d" % [Trade.TOWNS[best],Trade.PRICES[best][index]]
-		rows[i].price.text = "%d / %d" % [game.cost(last_town,index),Trade.PRICES[last_town][index]]
+		rows[i].trend.text = "Alto" if change>1.05 else "Muy bajo" if change<0.7 else "Bajo" if change<0.95 else "Normal"
+		rows[i].trend.add_theme_color_override("font_color",SAFE if change>1.05 else DANGER if change<0.95 else MUTED)
+		rows[i].price.text = "%s / %d" % [str(game.cost(last_town,index)) if own else "—",game.value(last_town,index)]
+		rows[i].buy.visible = own
 		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[index])
 		rows[i].buy.disabled = not game.allowed(index,true)
 		rows[i].sell.disabled = not game.allowed(index,false)
 	passage.visible = last_town in [3,4]
 	passage.disabled = not game.can_sail()
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
-	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s: aquí es más barato." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
+	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s: vende lo que traigas de otras ciudades." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
+	var rumor := gossip()
+	if not rumor.is_empty():
+		note.text += "\n%s. Quedan %d min." % [rumor,game.trends.minutes_left()]
+
+# Suceso que sube los precios en algún pueblo, o vacío.
+func gossip() -> String:
+	var event: Dictionary = game.trends.event
+	if event.is_empty():
+		return ""
+	if event.kind==game.trends.FAIR:
+		return "Feria en %s: pagan más por lo de fuera" % Trade.TOWNS[event.place]
+	return "Escasez de %s en %s" % [Trade.GOODS[event.item].to_lower(),Trade.TOWNS[event.place]]
+
+# Los precios no se mueven mientras el mercado está abierto.
+func update_prices() -> void:
+	if market.visible:
+		return
+	game.trends.advance(Time.get_unix_time_from_system(),Trade.MAIN)
+	var event: Dictionary = game.trends.event
+	if not paused() and not event.is_empty() and event.slot!=announced and message.text.is_empty():
+		announced = event.slot
+		notify_player(gossip())
+		feedback = 5
 
 
 # Consulta a la página si el juego debe esperar y si hay una versión nueva.
@@ -986,7 +1026,7 @@ func close() -> void:
 	refresh()
 
 func exchange(item: int, buy: bool) -> void:
-	game.trade(item+page*4,buy)
+	game.trade(stall[item+page*4],buy)
 	urgent = true
 	refresh()
 
@@ -1034,6 +1074,7 @@ func _physics_process(delta: float) -> void:
 	if city_check>=5:
 		city_check = 0
 		game.city.advance(Time.get_unix_time_from_system())
+		update_prices()
 		if town_panel.visible and town_panel.tab==town_panel.MANAGE:
 			town_panel.update()
 	if must_turn:

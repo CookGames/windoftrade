@@ -188,7 +188,11 @@ func withdraw(game, item: int) -> int:
 	game.bag[item] += amount
 	return amount
 
-# El mercado propio paga menos que viajar: del 58 al 90 % del precio medio.
+# Cada unidad vendida baja el precio; un mercado mayor admite más ventas.
+func drop(game) -> float:
+	return game.trends.DROP/(2*levels[MARKET])
+
+# El mercado propio paga menos que viajar: del 58 al 90 % del precio medio, antes de las bajadas.
 func price(game) -> int:
 	if levels[MARKET]==0:
 		return 0
@@ -197,7 +201,10 @@ func price(game) -> int:
 		var average := 0.0
 		for row in game.PRICES:
 			average += row[item]
-		total += units(item)*average/game.PRICES.size()
+		var fall: float = game.trends.fall(game.trends.OWN,item)
+		for n in units(item):
+			total += average/game.PRICES.size()*(1-fall)
+			fall = minf(game.trends.DEEPEST,fall+drop(game))
 	return int(total*(0.5+0.08*levels[MARKET]))
 
 func sell(game) -> int:
@@ -205,6 +212,8 @@ func sell(game) -> int:
 	if payment<=0:
 		return 0
 	for item in store.size():
+		if units(item)>0:
+			game.trends.sell(game.trends.OWN,item,units(item)*drop(game))
 		store[item] = maxf(0,store[item]-units(item))
 	game.gold += payment
 	return payment
