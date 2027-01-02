@@ -99,7 +99,13 @@ func changing_prices() -> void:
 	t = Trade.new()
 	t.pos = Trade.POINTS[1]
 	t.bag[0] = 5
-	check(t.stall(1)==[1,0] and not t.allowed(0,true) and t.allowed(1,true),"Cada ciudad vende solo lo que produce")
+	check(t.stall(1)==[1,0,2,3,4,5,6,7] and t.cost(1,1)==8 and t.cost(1,0)==25,"Cada ciudad vende de todo: barato lo suyo, caro lo de fuera")
+	var purse := t.gold
+	t.gold = 60
+	check(t.allowed(0,true) and t.allowed(1,true),"Comprar lo de fuera")
+	t.gold = 24
+	check(not t.allowed(0,true) and t.allowed(1,true),"Lo de fuera cuesta más")
+	t.gold = purse
 	t.bag[0] = 30
 	var first := t.value(1,0)
 	check(first==Trade.PRICES[1][0],"Precio habitual")
@@ -308,17 +314,18 @@ func adventure(w) -> void:
 			check(not w.path.is_empty(),"Alijo accesible")
 			w.stop()
 	w.open_market()
-	check(w.rows[0].buy.visible and not w.rows[1].name.visible and not w.next_page.visible,"Mercado con un solo producto")
+	check(w.rows.all(func(r): return r.buy.visible and r.sell.disabled) and w.next_page.visible and w.pages()==2,"Mercado con los ocho productos")
+	fits(w,w.market)
 	w.close()
 	w.game.bag = [0,1,1,1,1,0,0,0] as Array[int]
 	w.open_market()
-	check(w.rows[1].sell.visible and not w.rows[1].buy.visible and w.next_page.visible,"Lo de fuera solo se vende")
+	check(w.rows[1].sell.visible and w.rows[1].name.text=="Madera" and not w.rows[1].sell.disabled,"Lo que se lleva sale antes")
 	w.rows[1].sell.pressed.emit()
 	w.rows[1].sell.pressed.emit()
 	check(w.game.bag==([0,0,1,1,1,0,0,0] as Array[int]) and w.rows[1].name.text=="Madera","Las filas no se mueven al vender")
 	w.flip_page()
 	w.rows[0].sell.pressed.emit()
-	check(w.game.bag[4]==0 and not w.rows[1].name.visible,"Segunda página")
+	check(w.game.bag[4]==0 and w.rows[3].name.visible,"Segunda página")
 	w.flip_page()
 	check(w.page==0,"Volver a la primera página")
 	w.close()
@@ -1315,6 +1322,14 @@ func board_jobs(w) -> void:
 		jobs.fame[town] = 40
 		for item in 8:
 			check(w.game.cost(town,item)>w.game.value(town,item),"Con fama tampoco se gana comprando y vendiendo en el sitio")
+	# Ni con escasez, lluvia y fama máxima a la vez.
+	w.game.trends.raining = true
+	for town in 15:
+		for item in 8:
+			w.game.trends.event = {"kind":0,"place":town,"item":item,"slot":1}
+			check(w.game.cost(town,item)>w.game.value(town,item),"Sin ganancia en el sitio: %d en %d" % [item,town])
+	w.game.trends.raining = false
+	w.game.trends.event = {}
 	# La fama de la ciudad sube al vender en sus sucesos; la global, no.
 	jobs.fame.fill(0)
 	jobs.sales.fill(0)

@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.27.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.28.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -42,7 +42,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Por los caminos viajan 36 **mercaderes** que compran y venden con los mismos precios que tú y los hacen bajar. Ellos y los vecinos compran en tu mostrador. Están en `gente.gd`. No cruzan a Isla Sal ni comercian con el juego cerrado.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
-- Cada mercado vende solo lo que produce su ciudad y compra lo que lleves en la mochila. Si llevas muchos productos, pulsa **Más** para ver el resto.
+- Cada mercado compra y vende los ocho productos. El que produce la ciudad sale barato; los demás son importados y cuestan 2,5 veces su precio. Pulsa **Más** para ver el resto.
 - El precio de venta baja un 2 % por unidad vendida, hasta la mitad, y se recupera en unos 6 minutos. El mercado indica si está alto, normal o bajo. A veces hay escasez de un producto (+60 %) o una feria (+25 % en todo lo de fuera) en una ciudad durante un máximo de 10 minutos. Las reglas están en `mercado.gd`.
 
 ![Casa con taller, mostrador y clientes en Fragua](Docs/mostrador.png)
@@ -63,7 +63,7 @@ Los materiales PBR del terreno, la madera, las tejas y el yeso proceden de [Poly
 
 ![Partida en un móvil en horizontal](Docs/movil.png)
 
-El precio de compra es fijo: un 50 % más que el precio de venta habitual en el mismo mercado. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
+El precio de compra es fijo: un 50 % más que el precio de venta habitual en el mismo mercado, o un 150 % más si la ciudad no produce ese producto. En la web, la partida se guarda en tu cuenta; en escritorio, en el equipo. Los edificios, las vallas y los troncos ocupan espacio. La costa delimita el terreno transitable.
 
 El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje de `mercader.gd` usa una malla con pesos de deformación y 15 huesos. La animación depende de la velocidad. Los viajeros siguen caminos y el jugador puede explorar libremente.
 

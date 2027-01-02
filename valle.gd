@@ -1119,20 +1119,18 @@ func refresh() -> void:
 		if not used:
 			continue
 		var index := stall[page*4+i]
-		var own: bool = index==Trade.MAIN[last_town]
 		var change: float = game.trends.factor(last_town,index,Trade.MAIN)
 		rows[i].name.text = Trade.GOODS[index]
 		rows[i].trend.text = "Alto" if change>1.05 else "Muy bajo" if change<0.7 else "Bajo" if change<0.95 else "Normal"
 		rows[i].trend.add_theme_color_override("font_color",SAFE if change>1.05 else DANGER if change<0.95 else MUTED)
-		rows[i].price.text = "%s / %d" % [str(game.cost(last_town,index)) if own else "—",game.value(last_town,index)]
-		rows[i].buy.visible = own
+		rows[i].price.text = "%s / %d" % [str(game.cost(last_town,index)),game.value(last_town,index)]
 		rows[i].qty.text = ("x " if portrait else "") + str(game.bag[index])
 		rows[i].buy.disabled = not game.allowed(index,true)
 		rows[i].sell.disabled = not game.allowed(index,false)
 	passage.visible = last_town in [3,4]
 	passage.disabled = not game.can_sail()
 	passage.text = "Barco a %s   ·   %d de oro" % [Trade.TOWNS[3 if game.island else 4],Trade.FARE]
-	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s: vende lo que traigas de otras ciudades." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
+	note.text = "Reserva %d de oro para volver." % Trade.FARE if passage.visible else "%s produce %s. Lo demás viene de lejos y sale caro." % [Trade.TOWNS[last_town],Trade.GOODS[Trade.MAIN[last_town]].to_lower()]
 	var rumor := gossip()
 	var event: Dictionary = game.trends.event
 	if not event.is_empty() and event.place==last_town:

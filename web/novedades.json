@@ -1,4 +1,8 @@
 [
+ {"version":"0.28.0","fecha":"2027-01-02","titulo":"Mercados con de todo","puntos":[
+  "Todas las ciudades venden ya los ocho productos.",
+  "Lo que produce la ciudad sigue saliendo barato. Lo de fuera cuesta 2,5 veces su precio.",
+  "Comprar caro sirve para completar un encargo o una obra, o para aprovechar una feria o una escasez en otra ciudad."]},
  {"version":"0.27.0","fecha":"2027-01-02","titulo":"Fama global y fama de cada ciudad","puntos":[
   "La fama global sube con los encargos y te deja llevar más a la vez.",
   "La fama de cada ciudad mejora tus precios en esa ciudad.",

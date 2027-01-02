@@ -17,10 +17,13 @@ const PRICES := [
 	[7,11,15,11,15,4,14,16],[9,16,18,13,19,11,5,17],[11,17,13,17,9,19,13,19],
 	[12,15,16,10,22,13,18,3],
 	[12,6,15,15,17,13,18,19],[8,12,8,17,20,12,14,18],[14,16,17,14,7,18,20,21],[10,14,15,19,18,10,7,16],[13,13,18,21,21,17,16,5]]
-# Producto propio de cada pueblo: es lo único que vende su mercado.
+# Producto propio de cada pueblo: es lo que vende barato.
 const MAIN := [0,1,2,7,3,4,5,6,4,7,1,2,4,6,7]
 # Los mercados venden más caro de lo que compran.
 const MARKUP := 1.5
+# Lo que no produce el pueblo viene de lejos. Con menos de 2,3 se podría ganar
+# comprando y vendiendo en el mismo sitio durante una escasez con lluvia.
+const IMPORT := 2.5
 const CAPACITY := 12
 const POUCH := 4
 const GOAL := 500
@@ -77,17 +80,20 @@ static func coast(margin := 0.0) -> PackedVector2Array:
 
 # La fama del jugador mejora sus precios; los mercaderes pagan los normales.
 func cost(place: int, item: int, known := true) -> int:
-	return ceili(PRICES[place][item]*MARKUP*(1-(jobs.rank(place)*jobs.FAVOR if known else 0.0)))
+	return ceili(PRICES[place][item]*(MARKUP if item==MAIN[place] else IMPORT)*(1-(jobs.rank(place)*jobs.FAVOR if known else 0.0)))
 
 # Lo que paga ahora un pueblo por la siguiente unidad.
 func value(place: int, item: int, known := true) -> int:
 	return maxi(1,roundi(PRICES[place][item]*trends.factor(place,item,MAIN)*(1+(jobs.rank(place)*jobs.FAVOR if known else 0.0))))
 
-# Productos del mercado: el que produce el pueblo y los que llevas para vender.
+# Todos los productos: primero el del pueblo, luego los que llevas y al final el resto.
 func stall(place: int) -> Array[int]:
 	var list: Array[int] = [MAIN[place]]
 	for item in bag.size():
 		if bag[item]>0 and item!=MAIN[place]:
+			list.append(item)
+	for item in bag.size():
+		if not item in list:
 			list.append(item)
 	return list
 
@@ -134,7 +140,7 @@ func allowed(item: int, buy: bool) -> bool:
 		return false
 	if not buy:
 		return bag[item] > 0
-	return item==MAIN[place] and cargo() < capacity() and affords(cost(place,item))
+	return cargo() < capacity() and affords(cost(place,item))
 
 func trade(item: int, buy: bool) -> bool:
 	if not allowed(item,buy):
