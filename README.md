@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.18.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.19.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -34,10 +34,16 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Para completar el primer encargo, compra cuatro unidades de trigo en Trigales y pulsa el encargo para ir a Pinar. Al llegar, pulsa **Entregar** para cobrar la venta y la prima. La mochila admite 12 unidades, ampliables en la taberna.
 - Busca seis alijos escondidos fuera de los caminos. Acércate a cada uno para recoger 25 de oro.
 - Puedes fundar **una ciudad propia** en una de las cinco parcelas del mapa (banderas blancas), desde el nivel 3 y 600 de oro. El **alcalde** abre su panel. En **Edificios** se construye con oro y mercancías de la mochila o del almacén; ningún edificio puede superar al ayuntamiento. En **Gestión** se reparten los vecinos y se mueve el almacén. Produce 2 unidades por vecino y hora, más lo que sumen la parcela y la taberna, también con el juego cerrado (8 horas como máximo). Las reglas están en `ciudad.gd`.
+- Puedes comprar **una casa** en cualquier pueblo (cartel «Se vende», de 200 a 440 de oro) y montar un **taller** de cinco niveles que fabrica su producto. Desde el almacén, **Coger** lo pasa a la mochila y **Vender** lo pone en el mostrador. Un **vendedor** contratado atiende a los clientes y guarda el oro. Todo sigue con el juego cerrado, 8 horas como máximo. Las reglas están en `casa.gd`.
+- Por los caminos viajan 36 **mercaderes** que compran y venden con los mismos precios que tú y los hacen bajar. Ellos y los vecinos compran en tu mostrador. Están en `gente.gd`. No cruzan a Isla Sal ni comercian con el juego cerrado.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
 - Cada mercado vende solo lo que produce su ciudad y compra lo que lleves en la mochila. Si llevas muchos productos, pulsa **Más** para ver el resto.
 - El precio de venta baja un 2 % por unidad vendida, hasta la mitad, y se recupera en unos 6 minutos. El mercado indica si está alto, normal o bajo. A veces hay escasez de un producto (+60 %) o una feria (+25 % en todo lo de fuera) en una ciudad durante un máximo de 10 minutos. Las reglas están en `mercado.gd`.
+
+![Casa con taller, mostrador y clientes en Fragua](Docs/mostrador.png)
+
+![Panel de la casa](Docs/casa.png)
 
 ![Compraventa en Trigales](Docs/mercado.png)
 
@@ -55,7 +61,7 @@ El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje d
 
 ## Pruebas
 
-Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio` o `-- aventura` para ejecutar solo ese bloque; los dos pueden ejecutarse a la vez.
+Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio`, `-- aventura`, `-- ciudad` o `-- casa` para ejecutar solo ese bloque; los cuatro pueden ejecutarse a la vez.
 
 ## Gráficos
 

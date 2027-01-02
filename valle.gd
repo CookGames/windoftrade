@@ -33,9 +33,12 @@ var profile: Panel
 var npcs := preload("res://ciudadanos.gd").new()
 const City = preload("res://ciudad.gd")
 # Además de los personajes de los pueblos, el alcalde y las parcelas libres.
-enum { MAYOR = 3, LAND }
+enum { MAYOR = 3, LAND, HOUSE }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
+var home_panel := preload("res://vivienda.gd").new()
+var people := preload("res://gente.gd").new()
+var home_check := 0.0
 var city_check := 0.0
 var ambience := preload("res://ambiente.gd").new()
 # Con quién se puede hablar ahora, o -1.
@@ -171,11 +174,15 @@ func _ready() -> void:
 	add_child(quarter)
 	hud.add_child(town_panel)
 	town_panel.setup(self)
+	hud.add_child(home_panel)
+	home_panel.setup(self)
 	add_child(combat)
 	combat.setup(self)
 	if autosave:
 		load_progress()
 	settle()
+	add_child(people)
+	people.setup(self)
 	build_rpg()
 	build_map()
 	build_market()
@@ -242,7 +249,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 4: pueblos recolocados. Las posiciones anteriores ya no sirven.
 # Formato 5: nueve huecos de equipo.
 # Formato 6: ciudad propia.
-const FORMAT := 6
+# Formato 7: casa con taller.
+const FORMAT := 7
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -255,6 +263,7 @@ func snapshot() -> Dictionary:
 	for enemy in combat.camps:
 		data.camps.append(enemy.sleep)
 	data.city = game.city.data()
+	data.home = game.home.data()
 	data.market = game.trends.data()
 	return data.duplicate(true)
 
@@ -319,7 +328,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -406,7 +415,11 @@ func restore(source: Dictionary) -> bool:
 	var city := City.new()
 	if not city.restore(data.get("city",{})):
 		return false
+	var home := preload("res://casa.gd").new()
+	if not home.restore(data.get("home",{}),Trade.POINTS.size()):
+		return false
 	game.city = city
+	game.home = home
 	game.trends.restore(data.get("market"))
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
@@ -502,6 +515,7 @@ func open_profile(tab := 0) -> void:
 	route_map.hide()
 	market.hide()
 	town_panel.hide()
+	home_panel.hide()
 	profile.tab = tab
 	profile.page = 0
 	profile.visible = not profile.visible
@@ -575,6 +589,7 @@ func resize() -> void:
 	toggle.position.x = size.x-128-inset
 	update_button.position = Vector2(toggle.position.x-28,65)
 	town_panel.update()
+	home_panel.update()
 	action.size = Vector2(203,56) if portrait else Vector2(236,55)
 	action.position = size-Vector2(219,192) if portrait else size-Vector2(367,99)
 	attack_button.position = size-Vector2(119,123)
@@ -628,7 +643,7 @@ func camera() -> void:
 	hero.rig.get_node("Silueta").visible = behind
 
 func paused() -> bool:
-	return market.visible or victory.visible or route_map.visible or profile.visible or town_panel.visible or sailing>0 or must_turn
+	return market.visible or victory.visible or route_map.visible or profile.visible or town_panel.visible or home_panel.visible or sailing>0 or must_turn
 
 func stop() -> void:
 	combat.cancel()
@@ -655,6 +670,7 @@ func show_map() -> void:
 	profile.hide()
 	market.hide()
 	town_panel.hide()
+	home_panel.hide()
 	route_map.visible = not route_map.visible
 	refresh()
 
@@ -701,6 +717,8 @@ func nearby() -> int:
 	var who: int = npcs.near(game.pos)
 	if who>=0:
 		return who
+	if game.town()>=0 and game.home.town in [-1,game.town()] and game.pos.distance_to(Trade.POINTS[game.town()]+game.home.DOOR)<npcs.NEAR:
+		return HOUSE
 	if game.city.founded():
 		return MAYOR if game.pos.distance_to(game.city.center()+quarter.MAYOR)<npcs.NEAR else -1
 	return LAND if City.plot_at(game.pos,4.5)>=0 else -1
@@ -714,6 +732,12 @@ func talk() -> void:
 		npcs.SHOPKEEPER: open_profile(2)
 		MAYOR: open_city()
 		LAND: open_city()
+		HOUSE: open_home()
+
+func open_home() -> void:
+	stop()
+	home_panel.open(game.town())
+	refresh()
 
 func open_city() -> void:
 	stop()
@@ -737,6 +761,14 @@ func approach(screen: Vector2) -> bool:
 				talk()
 			else:
 				go(p+npcs.FRONT)
+			return true
+	if game.home.town in [-1,place]:
+		var door: Vector2 = Trade.POINTS[place]+game.home.DOOR
+		if cam.unproject_position(Vector3(door.x,1.1,door.y-1)).distance_to(screen)<40:
+			if nearby()==HOUSE:
+				talk()
+			else:
+				go(door+Vector2(0,0.6))
 			return true
 	return false
 
@@ -870,7 +902,7 @@ func build_market() -> void:
 
 func refresh() -> void:
 	dirty = true
-	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible
+	money.get_parent().visible = not route_map.visible and not profile.visible and not market.visible and not town_panel.visible and not home_panel.visible
 	hero.position = Vector3(game.pos.x,0.06,game.pos.y)
 	camera()
 	money.text = "%d oro" % game.gold
@@ -880,6 +912,7 @@ func refresh() -> void:
 		profile.hide()
 		market.hide()
 		town_panel.hide()
+		home_panel.hide()
 		stop()
 	last_town = game.town()
 	if last_town>=0:
@@ -892,10 +925,12 @@ func refresh() -> void:
 		profile.update()
 	if town_panel.visible:
 		town_panel.update()
+	if home_panel.visible:
+		home_panel.update()
 	host = nearby()
 	action.visible = not paused() and host>=0
 	if host>=0:
-		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else npcs.CALLS[host]
+		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else ("Entrar en tu casa" if game.home.owned() else "Ver casa en venta") if host==HOUSE else npcs.CALLS[host]
 	region.visible = not paused()
 	show_region()
 	toggle.visible = not paused()
@@ -963,6 +998,37 @@ func update_prices() -> void:
 		feedback = 5
 
 
+# Producción del taller y clientes del mostrador.
+func update_home() -> void:
+	# Con el mercado abierto los precios no se mueven: los clientes esperan.
+	if not game.home.owned() or market.visible:
+		return
+	var arrivals: int = game.home.advance(Time.get_unix_time_from_system())
+	if arrivals==1 and not paused() and people.send_customer():
+		return
+	if arrivals>0:
+		var before: int = game.home.till
+		var amount: int = game.home.serve_many(game,arrivals)
+		quarter.show_wares()
+		dirty = true
+		if arrivals>3 and amount>0:
+			notify_player("Tu mostrador ha vendido %d por %d de oro" % [amount,game.home.till-before])
+			feedback = 5
+	if home_panel.visible:
+		home_panel.update()
+
+# Un vecino ha llegado al mostrador.
+func serve_customer(at: Vector2) -> void:
+	var before: int = game.home.till
+	sold(game.home.serve(game),game.home.till-before,at)
+
+func sold(amount: int, payment: int, at: Vector2) -> void:
+	if amount<=0:
+		return
+	dirty = true
+	quarter.show_wares()
+	people.say(at,"+%d oro" % payment)
+
 # Consulta a la página si el juego debe esperar y si hay una versión nueva.
 func check_page(delta: float) -> void:
 	page_check += delta
@@ -1009,6 +1075,7 @@ func restart() -> void:
 	$Mapa.model = game
 	checkpoint = 0
 	settle()
+	people.reset()
 	combat.reset()
 	message.text = ""
 	urgent = true
@@ -1022,6 +1089,7 @@ func close() -> void:
 	profile.hide()
 	market.hide()
 	town_panel.hide()
+	home_panel.hide()
 	route_map.hide()
 	refresh()
 
@@ -1061,7 +1129,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_SPACE:
 			if not paused(): combat.attack()
 		KEY_E:
-			if market.visible or town_panel.visible: close()
+			if market.visible or town_panel.visible or home_panel.visible: close()
 			else: talk()
 
 func _physics_process(delta: float) -> void:
@@ -1070,11 +1138,15 @@ func _physics_process(delta: float) -> void:
 		if dirty and (urgent or save_interval>=2.0):
 			save_progress()
 	check_page(delta)
+	home_check += delta
+	if home_check>=1:
+		home_check = 0
+		update_prices()
+		update_home()
 	city_check += delta
 	if city_check>=5:
 		city_check = 0
 		game.city.advance(Time.get_unix_time_from_system())
-		update_prices()
 		if town_panel.visible and town_panel.tab==town_panel.MANAGE:
 			town_panel.update()
 	if must_turn:

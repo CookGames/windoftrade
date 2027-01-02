@@ -30,6 +30,7 @@ var gold := 100
 var bag: Array[int] = [0,0,0,0,0,0,0,0]
 var rpg := preload("res://aventura.gd").new()
 var city := preload("res://ciudad.gd").new()
+var home := preload("res://casa.gd").new()
 var trends := preload("res://mercado.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]

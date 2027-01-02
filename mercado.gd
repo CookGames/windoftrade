@@ -54,6 +54,10 @@ func fall(place: int, item: int) -> float:
 func sell(place: int, item: int, drop: float) -> void:
 	sold[Vector2i(place,item)] = minf(DEEPEST,fall(place,item)+drop)
 
+# Recuperación de un solo producto durante unos segundos.
+func ease(place: int, item: int, seconds: float) -> void:
+	sold[Vector2i(place,item)] = maxf(0,fall(place,item)-seconds*RECOVERY)
+
 # Proporción sobre el precio habitual de ese lugar.
 func factor(place: int, item: int, main: Array) -> float:
 	var rise := 1.0

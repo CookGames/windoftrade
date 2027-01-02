@@ -83,7 +83,6 @@ var lush := true
 var ship: Node3D
 var clock := 0.0
 var thickness := FastNoiseLite.new()
-var travelers := []
 var discoveries := []
 const CACHE := [Vector2(-50,45),Vector2(-141,-129),Vector2(55,86),Vector2(30,-60),Vector2(-90,-172),Vector2(325,-63)]
 
@@ -637,7 +636,8 @@ func town(i: int) -> void:
 	# Barrio de viviendas: cada pueblo ocupa unos solares distintos.
 	var lots := [Vector3(-7,0,6),Vector3(-6,0,-13),Vector3(6,0,-14),Vector3(-14,0,-11),Vector3(14,0,-14),Vector3(-14,0,7),Vector3(-7,0,13),Vector3(-14,0,14)]
 	for j in lots.size():
-		if (j>0 and (i+j)%4==0) or (i==3 and j==4):
+		# El solar 6 queda libre para el mostrador de la casa en venta.
+		if j==6 or (j>0 and (i+j)%4==0) or (i==3 and j==4):
 			continue
 		cottage(p+lots[j],roof if j%3 else ROOFS[(main+3)%8],wall if j%2==0 else "ffdfa1")
 	stall(p+Vector3(-3.65,0,1.7),roof)
@@ -748,12 +748,6 @@ func build(state) -> void:
 		var gem := prop(chest,Vector3.UP*1.6,Vector3.ONE*0.32,"ffdb49")
 		gem.rotation.z = PI/4
 		discoveries.append(chest)
-	for line in Roads.lines:
-		var walker := preload("res://mercader.gd").new()
-		walker.traveler = true
-		walker.scale = Vector3.ONE*0.89
-		add_child(walker)
-		travelers.append(walker)
 	flush()
 
 # Espacio libre hasta los caminos y los pueblos.
@@ -926,19 +920,6 @@ func _process(delta: float) -> void:
 	if surfaces.has("hierba"):
 		surfaces["hierba"].set_shader_parameter("hero",Vector3(model.pos.x,0,model.pos.y))
 	clock += delta
-	for i in travelers.size():
-		var line: PackedVector2Array = Roads.lines[i]
-		var length := (line.size()-2)*Roads.STEP
-		var t := fposmod(clock*2.1+5+i*29,length*2)
-		var along := pingpong(t,length)/Roads.STEP
-		var at := mini(int(along),line.size()-2)
-		var direction := line[at].direction_to(line[at+1])
-		var location := line[at].lerp(line[at+1],along-at)+direction.orthogonal()*0.55
-		var actor = travelers[i]
-		actor.position = Vector3(location.x,0.05,location.y)
-		actor.visible = location.distance_squared_to(model.pos)<1600
-		if actor.visible:
-			actor.pose(delta,direction*(2.1 if t<length else -2.1))
 	grow_wild()
 	for chest in discoveries:
 		chest.get_child(-1).rotation.y = clock*2

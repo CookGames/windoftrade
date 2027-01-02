@@ -213,11 +213,11 @@ func draw_pins() -> void:
 		var p := chart(Trade.POINTS[i])
 		var width := label_width(i)
 		pins.draw_circle(p,11,INK)
-		pins.draw_circle(p,9,Color("fff1bf"))
+		pins.draw_circle(p,9,Color("ffcf5a") if world.game.home.town==i else Color("fff1bf"))
 		pins.draw_rect(Rect2(p-Vector2(4,1),Vector2(8,6)),Color("9d5032"))
 		pins.draw_colored_polygon(PackedVector2Array([p+Vector2(-7,0),p+Vector2(0,-7),p+Vector2(7,0)]),Color("9d5032"))
 		pins.draw_rect(Rect2(p+Vector2(-width/2,label_top(i)),Vector2(width,24)),INK)
-		pins.draw_string(font,p+Vector2(-width/2,label_top(i)+17),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,width,15,PAPER)
+		pins.draw_string(font,p+Vector2(-width/2,label_top(i)+17),Trade.TOWNS[i],HORIZONTAL_ALIGNMENT_CENTER,width,15,Color("ffd584") if world.game.home.town==i else PAPER)
 	var city = world.game.city
 	for i in City.PLOTS.size():
 		var p := chart(City.PLOTS[i][1])

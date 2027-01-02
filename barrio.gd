@@ -12,6 +12,10 @@ var world
 var own := []
 var folk := []
 var mayor
+# Vendedor del mostrador y mercancía a la vista.
+var clerk
+var wares := []
+const COLORS := ["e0b24a","aa6535","c8413f","fffdf6","6b7178","efb041","7b3048","8fb7c9"]
 var tag: Label3D
 var ground: Node3D
 
@@ -42,6 +46,8 @@ func rebuild() -> void:
 	flames.clear()
 	folk.clear()
 	mayor = null
+	clerk = null
+	wares.clear()
 	tag = null
 	rng.seed = 99
 	for i in City.PLOTS.size():
@@ -49,6 +55,7 @@ func rebuild() -> void:
 			lot(i)
 	if model.city.founded():
 		settle()
+	homes()
 	flush()
 	for spot in own:
 		if world.grid.is_in_boundsv(spot):
@@ -94,6 +101,71 @@ func lot(i: int) -> void:
 	write(City.PLOTS[i][0],p+Vector3(0,1.62,-0.86),44)
 	write("Parcela libre" if not model.city.founded() else "Terreno libre",p+Vector3(0,1.28,-0.86),30)
 	timber(p+Vector3(5,0,-3),3)
+
+# Cartel de las casas en venta o, si ya hay una, el taller y el mostrador del jugador.
+func homes() -> void:
+	var home = model.home
+	if not home.owned():
+		for town in Trade.POINTS.size():
+			sign_board(town,"SE VENDE","d8432f")
+		return
+	var origin: Vector2 = Trade.POINTS[home.town]
+	var p := Vector3(origin.x,0,origin.y)
+	var who := ""
+	if OS.has_feature("web"):
+		who = str(JavaScriptBridge.eval("window.windSave?.name?.()||''",true))
+	sign_board(home.town,who.left(16) if not who.is_empty() else "MI CASA","3f6f8f")
+	if home.level==0:
+		return
+	var goods: int = Trade.MAIN[home.town]
+	# Taller: crece con cada nivel.
+	var shed := p+Vector3(-10.2,0,11)
+	var high: float = 1.9+home.level*0.22
+	for s in [-1,1]:
+		for t in [-1,1]:
+			box(shed+Vector3(s*1.05,high/2,t*1.4),Vector3(0.2,high,0.2),WOOD)
+	box(shed+Vector3(0,high/2,-1.4),Vector3(2.1,high,0.12),TIMBER)
+	box(shed+Vector3(0,high+0.2,0),Vector3(2.9,0.18,3.6),ROOFS[goods],Vector3(0,0,0.16))
+	box(shed+Vector3(0,0.45,-0.4),Vector3(1.7,0.9,0.8),TIMBER)
+	for i in home.level:
+		box(shed+Vector3(-0.6+i%3*0.55,1.05+int(i/3)*0.32,-0.4),Vector3(0.45,0.3,0.45),COLORS[goods])
+	block(shed,2.4,3)
+	if home.level>=3:
+		box(shed+Vector3(-0.7,high+0.9,-0.9),Vector3(0.5,1.5,0.5),"a87558")
+		vents.append(shed+Vector3(-0.7,high+1.8,-0.9))
+	if home.level>=5:
+		box(shed+Vector3(1.05,high+1.2,1.4),Vector3(0.09,1.9,0.09),WOOD)
+		box(shed+Vector3(1.5,high+1.8,1.4),Vector3(0.9,0.55,0.05),"ffd35a")
+	# Mostrador con toldo.
+	var desk: Vector3 = p+Vector3(home.COUNTER.x,0,home.COUNTER.y)
+	box(desk+Vector3.UP*0.45,Vector3(2.6,0.9,0.8),TIMBER)
+	box(desk+Vector3.UP*0.94,Vector3(2.8,0.1,0.95),WOOD)
+	for s in [-1,1]:
+		box(desk+Vector3(s*1.3,1.25,-0.3),Vector3(0.12,2.5,0.12),WOOD)
+	for i in 7:
+		put(0,desk+Vector3(-1.2+0.4*i,2.5,0),Vector3(0.409,0.1,1.7),ROOFS[goods] if i%2==0 else "ffedbe",Vector3(0.22,0,0),CLOTH)
+	block(desk,2.8,0.9)
+	for i in 8:
+		wares.append(prop(self,desk+Vector3(-1.0+i%4*0.65,1.14,-0.2+int(i/4)*0.42),Vector3(0.42,0.3,0.34),COLORS[goods]))
+	show_wares()
+	if home.clerk:
+		clerk = world.npcs.person(self,home.CLERKS[home.town],"4f8f5b",[-1,-1,45,-1,-1,-1,-1,-1,-1])
+		clerk.position = Vector3(origin.x+home.CLERK.x,0.05,origin.y+home.CLERK.y)
+		block(clerk.position,0.6,0.6)
+
+func sign_board(town: int, text: String, tint: String) -> void:
+	var at: Vector2 = Trade.POINTS[town]+model.home.HOUSE
+	var p := Vector3(at.x,2.75,at.y+2.5)
+	box(p,Vector3(2.6,0.66,0.12),WOOD)
+	box(p+Vector3(0,0,0.07),Vector3(2.4,0.5,0.04),"f4e4bd")
+	box(p+Vector3(0,-0.36,0.07),Vector3(2.4,0.08,0.05),tint)
+	write(text,p+Vector3(0,0,0.11),48 if text.length()<10 else 34)
+
+# El mostrador se ve más lleno cuanto más hay a la venta.
+func show_wares() -> void:
+	var home = model.home
+	for i in wares.size():
+		wares[i].visible = home.counter*wares.size()>i*home.room()
 
 func write(text: String, p: Vector3, size: int) -> void:
 	var line := Label3D.new()
@@ -239,6 +311,9 @@ func rampart(p: Vector3, level: int) -> void:
 
 func _process(delta: float) -> void:
 	clock += delta
+	if clerk:
+		clerk.heading = lerp_angle(clerk.heading,0.0,1-exp(-delta*6))
+		clerk.pose(delta,Vector2.ZERO)
 	if not model or not model.city.founded():
 		return
 	var middle: Vector2 = model.city.center()

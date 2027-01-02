@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura" o "-- ciudad", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad" o "-- casa", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -34,6 +34,8 @@ func run() -> void:
 		await valley(world)
 	if all or "aventura" in part:
 		await adventure(world)
+	if all or "casa" in part:
+		await own_house(world)
 	if all or "ciudad" in part:
 		await own_city(world)
 	print("Pruebas completadas. Fallos: ",failures)
@@ -423,7 +425,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":7}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":8}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -999,3 +1001,159 @@ func capture(name: String) -> void:
 	await RenderingServer.frame_post_draw
 	check(root.get_texture().get_image().save_png("res://Docs/"+name+".png")==OK,"Captura")
 
+
+# Casa con taller, mostrador, vendedor y personajes que comercian.
+func own_house(w) -> void:
+	w.restart()
+	var now := floorf(Time.get_unix_time_from_system())
+	# En todos los pueblos se llega a la puerta, a la cola, al puesto y al vendedor.
+	for town in Trade.POINTS.size():
+		w.game.island = town==4
+		w.game.home.town = town
+		w.game.home.level = 5
+		w.game.home.clerk = true
+		w.quarter.rebuild()
+		var walkable: Array = w.people.reachable(town)
+		var origin: Vector2 = Trade.POINTS[town]
+		check(walkable.size()>250,"Sitio para pasear en "+Trade.TOWNS[town])
+		for spot in [w.game.home.DOOR,w.game.home.DOOR+Vector2(0,0.6),w.people.STALL]+w.game.home.QUEUE:
+			check(w.game.cell(origin+spot) in walkable,"Llegar a %s en %s" % [spot,Trade.TOWNS[town]])
+		for who in 3:
+			check(w.game.cell(w.npcs.spot(town,who)+w.npcs.FRONT) in walkable,"Llegar a los personajes de "+Trade.TOWNS[town])
+	w.restart()
+	check(not w.game.home.owned() and w.quarter.clerk==null,"Partida nueva sin casa")
+	# Compra.
+	w.game.milestone = true
+	w.game.pos = Trade.POINTS[0]+w.game.home.DOOR
+	w.refresh()
+	check(w.action.visible and w.action.text=="Ver casa en venta","Cartel de la casa")
+	w.action.pressed.emit()
+	check(w.home_panel.visible and w.paused() and w.home_panel.purchase.disabled,"Casa sin oro suficiente")
+	fits(w,w.home_panel)
+	w.game.gold = 1000
+	w.refresh()
+	w.home_panel.purchase.pressed.emit()
+	var h = w.game.home
+	check(h.town==0 and w.game.gold==760 and not h.can_hire(w.game),"Comprar la casa")
+	w.home_panel.cards[0].act.pressed.emit()
+	check(h.level==1 and h.units()==6 and w.game.gold==660,"Montar el taller")
+	w.home_panel.cards[1].act.pressed.emit()
+	check(h.clerk and w.game.gold==580 and w.quarter.clerk!=null,"Contratar al vendedor")
+	fits(w,w.home_panel)
+	check(h.supplies(w.game)=={1:4,4:2} and h.obstacle(w.game)=="Faltan mercancías","Mejorar pide mercancías de fuera")
+	# Producción, almacén y mostrador.
+	h.stamp = now
+	check(h.advance(now+3600)==0 and h.units()==12,"Producción por hora")
+	h.advance(now+3600*50)
+	check(h.units()==15,"Almacén lleno")
+	h.advance(now)
+	check(h.units()==15,"Reloj atrasado")
+	w.home_panel.take_one.pressed.emit()
+	check(w.game.bag[0]==1 and h.units()==14,"Coger del almacén")
+	w.home_panel.show_one.pressed.emit()
+	w.home_panel.show_all.pressed.emit()
+	check(h.counter==14 and h.units()==0,"Poner en el mostrador")
+	w.home_panel.remove.pressed.emit()
+	check(h.counter==0 and h.units()==14,"Retirar del mostrador")
+	w.home_panel.show_all.pressed.emit()
+	await capture("casa")
+	# Clientes con el juego cerrado.
+	var first: int = w.game.value(0,0)
+	check(h.serve(w.game,2)==2 and h.till==first*2 and h.counter==12 and w.game.trends.fall(0,0)>0.03,"Un cliente paga y baja el precio")
+	h.stamp = now
+	h.wait = 0
+	check(h.advance(now+450)==10,"Clientes que llegan")
+	check(h.serve_many(w.game,640)==12 and h.counter==0 and h.till>first*6,"Vender con el juego cerrado")
+	check(h.serve_many(w.game,10)==0 and h.advance(now+9000)==0,"Mostrador vacío")
+	var till: int = h.till
+	var gold: int = w.game.gold
+	w.refresh()
+	w.home_panel.collect.pressed.emit()
+	check(h.till==0 and w.game.gold==gold+till,"Recoger el oro")
+	# Un vecino acude andando al mostrador.
+	w.close()
+	h.counter = 10
+	h.stamp = Time.get_unix_time_from_system()
+	h.wait = 0
+	w.people.reset()
+	w.people._process(0.05)
+	check(w.people.folk.size()>=5 and w.people.send_customer(),"Un vecino sale hacia el mostrador")
+	for i in 900:
+		w.people._process(0.05)
+		if h.till>0:
+			break
+	check(h.till>0 and h.counter<10,"El vecino compra")
+	w.zoom = 9
+	for i in 8:
+		w.people._process(0.05)
+		w.quarter._process(0.05)
+	w.refresh()
+	await capture("mostrador")
+	w.zoom = 11.5
+	# Un mercader vende su carga en el pueblo y se surte en el mostrador.
+	var who: Dictionary = w.people.traders[0]
+	w.game.trends.sold.clear()
+	h.counter = 15
+	h.till = 0
+	who.merge({"town":0,"load":5,"item":2,"gold":50,"state":w.people.ROAD,"pos":Trade.POINTS[0],"route":PackedVector2Array(),"step":0},true)
+	for i in 900:
+		w.people._process(0.05)
+		if who.state==w.people.RETURN:
+			break
+	check(absf(w.game.trends.fall(0,2)-0.1)<0.045 and h.till>0 and who.load>=4 and who.item==0,"El mercader comercia")
+	# Una hora de comercio sin el jugador: los precios se mueven sin hundirse.
+	h.clerk = false
+	w.game.pos = Vector2(-18,61)
+	w.game.trends.sold.clear()
+	var deepest := 0.0
+	var total := 0.0
+	var samples := 0
+	w.game.trends.stamp = now
+	for second in 1800:
+		for who_else in w.people.traders:
+			w.people.move(who_else,1.0)
+			if who_else.route.size()<=who_else.step:
+				w.people.trade(who_else,1.0)
+		w.game.trends.advance(now+second,Trade.MAIN)
+		if second%30==0:
+			for town in 15:
+				for item in 8:
+					if item!=Trade.MAIN[town]:
+						var low: float = w.game.trends.fall(town,item)
+						deepest = maxf(deepest,low)
+						total += low
+						samples += 1
+	print("Bajada media por los mercaderes: %.3f, máxima: %.2f" % [total/samples,deepest])
+	check(deepest>0.08 and total/samples<0.15,"Efecto de los mercaderes en los precios")
+	check(w.people.traders.all(func(t): return t.gold>=0 and t.load<=8),"Cuentas de los mercaderes")
+	# Mejoras, guardado y venta.
+	h.clerk = true
+	for level in range(2,6):
+		w.game.gold = 2000
+		w.game.bag.fill(0)
+		for id in h.supplies(w.game):
+			w.game.bag[id] = h.supplies(w.game)[id]
+		check(w.game.cargo()<=Trade.CAPACITY and h.improve(w.game) and w.game.cargo()==0,"Mejorar el taller")
+	check(h.level==5 and h.room()==80 and not h.improve(w.game),"Taller completo")
+	var wire: String = w.encode_progress()
+	w.restart()
+	check(w.decode_progress(wire) and w.game.home.level==5 and w.game.home.clerk and w.encode_progress()==wire,"Recuperar la casa")
+	for change in [["town",15],["level",6],["counter",81],["store",-1],["clerk",3],["till","x"]]:
+		var broken: Dictionary = JSON.parse_string(wire)
+		broken.home[change[0]] = change[1]
+		check(not w.decode_progress(JSON.stringify(broken)),"Rechazar casa dañada: "+change[0])
+	var old: Dictionary = JSON.parse_string(wire)
+	old.format = 6
+	old.erase("home")
+	check(w.decode_progress(JSON.stringify(old)) and not w.game.home.owned(),"Partida anterior sin casa")
+	check(w.decode_progress(wire),"Volver a cargar")
+	h = w.game.home
+	h.store = 3
+	check(h.leave(w.game)==0,"No se vende con género dentro")
+	h.store = 0
+	h.counter = 0
+	h.till = 7
+	gold = w.game.gold
+	var back: int = h.refund()
+	check(h.leave(w.game)==back+7 and w.game.gold==gold+back+7 and not h.owned(),"Vender la casa")
+	w.restart()
