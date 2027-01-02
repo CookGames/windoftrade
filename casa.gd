@@ -22,6 +22,8 @@ const PORTER := 1000
 const REST := 8*3600.0
 # Segundos entre clientes y unidades que compra cada uno, como máximo.
 const PACE := 45.0
+# Más clientes cuanto mayor es el pueblo. No se guarda: sale de su población.
+var bustle := 1.0
 const BASKET := 3
 # Sitios respecto al centro del pueblo.
 const HOUSE := Vector2(-7,6)
@@ -177,7 +179,7 @@ func advance(now: float) -> int:
 	if not open_for_sale():
 		wait = 0
 		return 0
-	wait += passed
+	wait += passed*bustle
 	var arrived := int(wait/PACE)
 	wait -= arrived*PACE
 	return arrived
@@ -189,14 +191,19 @@ func serve(game, amount := 0) -> int:
 	amount = mini(counter,amount if amount>0 else rng.randi_range(1,BASKET))
 	for n in amount:
 		till += game.value(town,item(game))
-		game.trends.sell(town,item(game),game.trends.DROP)
+		game.trends.sell(town,item(game),game.drop(town))
 	counter -= amount
+	game.towns.grow(town,amount*game.towns.COUNTER)
 	return amount
+
+func liven(game) -> void:
+	bustle = 1.0+game.towns.BUSTLE*game.towns.stage(town)
 
 # Pone al día el taller tras una ausencia: produce, repone y vende a la vez, por tramos.
 # Devuelve las unidades vendidas.
 func catch_up(game, now: float) -> int:
 	now = floorf(now)
+	liven(game)
 	stamp = clampf(stamp,now-REST,now)
 	var total := 0
 	while stamp<now:

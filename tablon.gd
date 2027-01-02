@@ -10,6 +10,9 @@ var page := 0
 # Página de los encargos en curso y qué encargo ocupa cada hueco (GUILD, el del gremio).
 const GUILD := -1
 var mine_page := 0
+# Oferta que ocupa cada hueco: primero las que no has aceptado.
+var listed := []
+var listed_at := Vector2i(-1,-1)
 var shown := []
 var more: Button
 var title: Label
@@ -61,6 +64,7 @@ func open(which: int) -> void:
 	tab = which
 	page = 0
 	mine_page = 0
+	listed_at = Vector2i(-1,-1)
 	show()
 	world.refresh()
 
@@ -157,16 +161,21 @@ func draw_jobs() -> void:
 	heads[0].show()
 	heads[1].show()
 	if town>=0:
-		heads[0].text = "Tablón   ·   Fama aquí: rango %d de %d" % [jobs.rank(town),jobs.RANKS.size()]
-		for i in jobs.SLOTS:
-			var job: Dictionary = jobs.offer(game,town,i)
+		heads[0].text = "Tablón: %d ofertas   ·   Fama aquí: %d de %d" % [jobs.slots(game,town),jobs.rank(town),jobs.RANKS.size()]
+		# El orden solo se decide al abrir: nada se mueve mientras se elige.
+		if listed_at!=Vector2i(town,jobs.day):
+			listed_at = Vector2i(town,jobs.day)
+			var fresh := untaken(town)
+			listed = (fresh+range(jobs.slots(game,town)).filter(func(i): return not i in fresh)).slice(0,offers.size())
+		for i in listed.size():
+			var job: Dictionary = jobs.offer(game,town,listed[i])
 			var done: bool = job.key in jobs.taken
 			reveal(offers[i],jobs.describe(game,job),"%d oro · Fama +%d%s" % [job.gold,job.fame," · Equipo" if job.gear else ""],
 				"Ya lo has aceptado hoy" if done else "Tiempo: %s" % jobs.clock(job.left) if job.kind==jobs.EXPRESS else "Se cobra aquí","Aceptar")
 			offers[i].act.disabled = not jobs.can_accept(job)
 		var need: int = jobs.RANKS[mini(jobs.rank(town),jobs.RANKS.size()-1)]
 		var favor: int = roundi(jobs.rank(town)*jobs.FAVOR*100)
-		foot.text = "Fama en la ciudad: %d%s.\nMejora tus precios aquí: %d %%. Sube también en sucesos.\n%s\nOfertas nuevas en %d h." % [jobs.fame[town]," de %d para el siguiente rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,room_text(jobs),jobs.hours_left(now)]
+		foot.text = "Fama en la ciudad: %d%s.\nPrecios aquí: %d %% mejores. Ofertas nuevas en %d h.\n%s\n%s" % [jobs.fame[town]," de %d para el siguiente rango" % need if jobs.rank(town)<jobs.RANKS.size() else "",favor,jobs.hours_left(now),room_text(jobs),game.towns.goal(game.towns.people[town])]
 	else:
 		heads[0].text = "Tablones"
 		foot.text = "En cada ciudad hay un tablón con tres encargos\nnuevos cada día. Acércate a uno para verlos.\n"+room_text(jobs)
@@ -221,9 +230,17 @@ func draw_goals() -> void:
 	next.text = "Más   %d/%d" % [page+1,ceili(g.LIST.size()/float(PAGE))]
 	next.show()
 
+func untaken(town: int) -> Array:
+	var jobs = world.game.jobs
+	return range(jobs.slots(world.game,town)).filter(func(i): return not jobs.offer(world.game,town,i).key in jobs.taken)
+
 func accept(slot: int) -> void:
 	var game = world.game
-	if board()>=0 and game.jobs.accept(game.jobs.offer(game,board(),slot)):
+	if board()>=0 and game.jobs.accept(game.jobs.offer(game,board(),listed[slot])):
+		# Si quedan ofertas sin enseñar, una ocupa el hueco de la aceptada.
+		var hidden := untaken(board()).filter(func(i): return not i in listed)
+		if not hidden.is_empty():
+			listed[slot] = hidden[0]
 		world.urgent = true
 		world.refresh()
 

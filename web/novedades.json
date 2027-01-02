@@ -1,4 +1,10 @@
 [
+ {"version":"0.29.0","fecha":"2027-01-02","titulo":"Las ciudades crecen","puntos":[
+  "Cada ciudad tiene población, desde 200 habitantes. Crece cuando compras, vendes o cumples encargos allí, y nunca baja.",
+  "Cinco etapas: aldea, pueblo, villa, ciudad y gran ciudad.",
+  "En las ciudades grandes los precios bajan menos al vender, el tablón tiene hasta cinco ofertas y llegan más clientes a tu mostrador.",
+  "Tu ciudad propia también tiene habitantes: las casas marcan el máximo, y cada 400 dan otro trabajador.",
+  "Tres logros nuevos."]},
  {"version":"0.28.0","fecha":"2027-01-02","titulo":"Mercados con de todo","puntos":[
   "Todas las ciudades venden ya los ocho productos.",
   "Lo que produce la ciudad sigue saliendo barato. Lo de fuera cuesta 2,5 veces su precio.",

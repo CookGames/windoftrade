@@ -29,7 +29,10 @@ const LIST := [
 	["Famoso en el valle","Fama máxima en 5 ciudades","fame",5,4000],
 	["Bolsa llena","Reúne 5000 de oro","gold",5000,300],
 	["Fortuna","Reúne 50000 de oro","gold",50000,3000],
-	["Pieza de leyenda","Ponte una pieza legendaria","legendary",1,1000]]
+	["Pieza de leyenda","Ponte una pieza legendaria","legendary",1,1000],
+	["Impulso local","Haz que una ciudad llegue a villa","villas",1,500],
+	["Valle próspero","Haz que 5 ciudades lleguen a villa","villas",5,3000],
+	["Gran urbanista","Haz que una llegue a gran ciudad","capitals",1,4000]]
 # Logros necesarios para cada título.
 const TITLES := [[0,"Buhonero"],[3,"Vendedor ambulante"],[7,"Mercader"],[12,"Mercader respetado"],[18,"Maestre del gremio"],[24,"Gran Mercader"]]
 
@@ -57,8 +60,14 @@ func progress(game, what: String) -> int:
 		"hall": return game.city.levels[0]
 		"fame": return range(15).filter(func(i): return game.jobs.rank(i)>=5).size()
 		"gold": return game.gold
+		"villas": return grown(game,2)
+		"capitals": return grown(game,4)
 		"legendary": return game.rpg.equipped.filter(func(id): return id>=0 and game.rpg.Gear.rarity(id)==4).size()
 	return counts[what]
+
+# Ciudades que han llegado a una etapa, con la propia.
+func grown(game, stage: int) -> int:
+	return range(15).filter(func(i): return game.towns.stage(i)>=stage).size()+int(game.city.founded() and game.city.stage()>=stage)
 
 # Apunta los logros recién alcanzados y los devuelve. Una vez alcanzado, no se pierde.
 func check(game) -> Array[int]:

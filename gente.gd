@@ -177,9 +177,10 @@ func deal(who: Dictionary) -> void:
 	var game = world.game
 	var town: int = who.town
 	if who.load>0:
+		game.towns.grow(town,who.load*game.towns.TRADER)
 		for n in who.load:
 			who.gold += game.value(town,who.item,false)
-			game.trends.sell(town,who.item,game.trends.DROP)
+			game.trends.sell(town,who.item,game.drop(town))
 		say(who.pos,"Vende %d de %s" % [who.load,Trade.GOODS[who.item].to_lower()])
 		who.load = 0
 	var item: int = Trade.MAIN[town]

@@ -441,7 +441,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":12}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":13}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -851,7 +851,7 @@ func own_city(w) -> void:
 				check_streets(w)
 	w.quarter.rebuild()
 	check_streets(w)
-	check(c.people()==17 and c.room()==300 and c.gold_cost(0)<0 and not c.construct(w.game,0),"Nivel máximo")
+	check(c.people()==17+int(c.folk/c.HANDS) and c.folk>1000 and c.folk<=c.ROOMS[5] and c.room()==300 and c.gold_cost(0)<0 and not c.construct(w.game,0),"Nivel máximo")
 	w.game.bag.fill(0)
 	for i in 3:
 		while c.assign(i,1):
@@ -1322,6 +1322,7 @@ func board_jobs(w) -> void:
 		jobs.fame[town] = 40
 		for item in 8:
 			check(w.game.cost(town,item)>w.game.value(town,item),"Con fama tampoco se gana comprando y vendiendo en el sitio")
+	population(w)
 	# Ni con escasez, lluvia y fama máxima a la vez.
 	w.game.trends.raining = true
 	for town in 15:
@@ -1660,3 +1661,99 @@ func weather(w) -> void:
 	w.pack.opener.pressed.emit()
 	check(not w.pack.visible,"Plegar la carga")
 	w.restart()
+
+# Habitantes, etapas y sus ventajas.
+func population(w) -> void:
+	var game = w.game
+	var towns = game.towns
+	var before: Dictionary = {"people":towns.people.duplicate(),"gold":game.gold,"bag":game.bag.duplicate(),"pos":game.pos}
+	towns.people.fill(200.0)
+	towns.returned.fill(0)
+	towns.news.clear()
+	game.trends.event = {}
+	game.trends.sold.clear()
+	game.gold = 100000
+	game.bag.fill(0)
+	game.pos = Trade.POINTS[1]
+	check(game.trade(1,true) and towns.people[1]==202,"Comprar atrae habitantes")
+	for i in 20:
+		game.trade(1,false)
+		game.trade(1,true)
+	check(towns.people[1]==202,"Comprar y revender lo propio no atrae a nadie")
+	game.bag.fill(0)
+	game.bag[0] = 2
+	game.trade(0,false)
+	check(towns.people[1]==204,"Vender atrae habitantes")
+	game.trends.event = {"kind":0,"place":1,"item":0,"slot":1}
+	game.trade(0,false)
+	check(towns.people[1]==208,"El doble en un suceso")
+	game.trends.event = {}
+	# Etapas, con una oferta más en villa y otra en gran ciudad.
+	for row in [[200,0,3],[399,0,3],[400,1,3],[800,2,4],[1600,3,4],[3000,4,5],[9000,4,5]]:
+		towns.people[2] = row[0]
+		check(towns.stage(2)==row[1] and game.jobs.slots(game,2)==row[2],"Etapa con %d habitantes" % row[0])
+	check(is_equal_approx(game.drop(2),0.012) and game.drop(1)==0.02,"En una gran ciudad el precio baja menos")
+	var keys := {}
+	for town in 15:
+		for slot in 5:
+			var job: Dictionary = game.jobs.offer(game,town,slot)
+			check(not keys.has(job.key) and job.gold>=40,"Oferta extra distinta")
+			keys[job.key] = true
+	towns.people[1] = 399
+	towns.grow(1,5)
+	towns.grow(1,5)
+	check(towns.news==([1] as Array[int]),"Aviso de una etapa nueva")
+	w.message.text = ""
+	w.goal_check = 9
+	w.job_source = null
+	w.run_jobs(0.016)
+	check(w.message.text.contains("un pueblo") and towns.news.is_empty(),"Mensaje de crecimiento")
+	w.refresh()
+	w.show_region()
+	check(w.census.text=="Pueblo  ·  409 habitantes","Habitantes en pantalla")
+	# Tablón con cinco ofertas: al aceptar una aparece la siguiente.
+	towns.people[1] = 3000
+	var active: Array = game.jobs.active.duplicate()
+	var taken: Array[int] = game.jobs.taken.duplicate()
+	game.jobs.active.clear()
+	game.jobs.taken.clear()
+	w.open_board()
+	fits(w,w.board_panel)
+	check(w.board_panel.listed==[0,1,2],"Primeras ofertas")
+	w.board_panel.offers[0].act.pressed.emit()
+	check(w.board_panel.listed==[3,1,2] and game.jobs.active.size()==1,"La siguiente oferta ocupa el hueco")
+	w.board_panel.offers[0].act.pressed.emit()
+	check(w.board_panel.listed==[4,1,2] and game.jobs.active[1].key==102,"Aceptar una oferta extra")
+	w.close()
+	game.jobs.active = active
+	game.jobs.taken = taken
+	# Guardado, y partidas de antes.
+	towns.people[1] = 1234.5
+	towns.returned[1] = 3
+	var copy = preload("res://poblacion.gd").new()
+	check(copy.restore(JSON.parse_string(JSON.stringify(towns.data()))) and copy.people==towns.people and copy.returned==towns.returned,"Guardar la población")
+	check(copy.restore({}) and not copy.restore({"people":[1],"returned":[]}) and not copy.restore("x"),"Población dañada")
+	# Ciudad propia: las casas marcan el máximo y cada obra atrae a más gente.
+	var c = preload("res://ciudad.gd").new()
+	c.plot = 0
+	c.title = "Prueba"
+	c.levels[0] = 2
+	c.grow(5000)
+	check(c.folk==150 and c.stage()==0,"Sin casas caben pocos")
+	c.levels[1] = 2
+	c.grow(5000)
+	check(c.folk==900 and c.stage()==2 and c.people()==10,"Las casas dan sitio y trabajadores")
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(c.data()))
+	var other = preload("res://ciudad.gd").new()
+	check(other.restore(saved) and other.folk==900,"Guardar los habitantes")
+	saved.erase("folk")
+	check(other.restore(saved) and other.folk==220,"Ciudad de una partida anterior")
+	for i in 15:
+		towns.people[i] = before.people[i]
+	towns.returned.fill(0)
+	towns.news.clear()
+	game.gold = before.gold
+	game.bag = before.bag
+	game.pos = before.pos
+	game.trends.sold.clear()
+	w.refresh()

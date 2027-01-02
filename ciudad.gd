@@ -36,6 +36,22 @@ var levels: Array[int] = [0,0,0,0,0,0,0,0]
 var workers: Array[int] = [0,0,0]
 var store: Array[float] = [0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]
 var stamp := 0.0
+# Habitantes. Las casas marcan el máximo; nunca bajan.
+const Census = preload("res://poblacion.gd")
+const ROOMS := [150,400,900,1600,2400,3600]
+const FIRST := 60.0
+# Habitantes que atraen una obra y cada unidad producida o vendida.
+const WORK := 40.0
+const TRADE := 0.5
+# Habitantes por cada trabajador de más.
+const HANDS := 400
+var folk := FIRST
+
+func stage() -> int:
+	return Census.stage_for(folk)
+
+func grow(amount: float) -> void:
+	folk = maxf(folk,minf(ROOMS[levels[HOUSES]],folk+amount))
 
 func founded() -> bool:
 	return plot>=0
@@ -76,11 +92,12 @@ func found(game, which: int, called: String, now: float) -> bool:
 	if title.is_empty():
 		title = NAMES[which]
 	levels[HALL] = 1
+	folk = FIRST
 	stamp = floorf(now)
 	return true
 
 func people() -> int:
-	return 2+levels[HOUSES]*3
+	return 2+levels[HOUSES]*3+int(folk/HANDS)
 
 func idle() -> int:
 	return people()-workers[0]-workers[1]-workers[2]
@@ -131,6 +148,7 @@ func advance(now: float) -> float:
 	var share := clampf((room()-stored())/made,0,1)
 	for shop in 3:
 		store[PRODUCTS[shop]] += output(shop)*hours*share
+	grow(made*share*TRADE)
 	return made*share
 
 func gold_cost(building: int) -> int:
@@ -167,6 +185,7 @@ func construct(game, building: int) -> bool:
 		store[item] = maxf(0,store[item]-used)
 		game.bag[item] -= list[item]-used
 	levels[building] += 1
+	grow(WORK)
 	return true
 
 # Pasa al almacén todo lo que quepa de la mochila.
@@ -212,6 +231,7 @@ func sell(game) -> int:
 	if payment<=0:
 		return 0
 	for item in store.size():
+		grow(units(item)*TRADE)
 		if units(item)>0:
 			game.trends.sell(game.trends.OWN,item,units(item)*drop(game))
 		store[item] = maxf(0,store[item]-units(item))
@@ -219,7 +239,7 @@ func sell(game) -> int:
 	return payment
 
 func data() -> Dictionary:
-	return {} if plot<0 else {"plot":plot,"title":title,"levels":levels.duplicate(),"workers":workers.duplicate(),"store":store.map(func(v): return snappedf(v,0.0001)),"stamp":stamp}
+	return {} if plot<0 else {"plot":plot,"title":title,"levels":levels.duplicate(),"workers":workers.duplicate(),"store":store.map(func(v): return snappedf(v,0.0001)),"stamp":stamp,"folk":snappedf(folk,0.01)}
 
 static func number(value) -> bool:
 	return typeof(value) in [TYPE_INT,TYPE_FLOAT] and is_finite(value) and value>=0
@@ -250,6 +270,13 @@ func restore(saved) -> bool:
 	plot = int(saved.plot)
 	title = clean(saved.title)
 	stamp = float(saved.stamp)
+	# Una ciudad anterior empieza con los habitantes que le tocan por sus obras.
+	var works := 0
+	for level in levels:
+		works += level
+	if saved.has("folk") and not number(saved.folk):
+		return false
+	folk = clampf(saved.get("folk",FIRST+WORK*works),0,ROOMS[levels[HOUSES]])
 	for i in 3:
 		if workers[i]>places(i):
 			return false

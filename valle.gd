@@ -85,6 +85,7 @@ var route_map: Panel
 var mission: Button
 var toggle: Button
 var region: Label
+var census: Label
 var marker: MeshInstance3D
 var grid := AStarGrid2D.new()
 var path := PackedVector2Array()
@@ -171,6 +172,9 @@ func _ready() -> void:
 	region = label(hud,Rect2(0,14,244,34),"",21,PAPER)
 	region.add_theme_color_override("font_outline_color",INK)
 	region.add_theme_constant_override("outline_size",6)
+	census = label(hud,Rect2(0,44,244,20),"",13,PAPER)
+	census.add_theme_color_override("font_outline_color",INK)
+	census.add_theme_constant_override("outline_size",5)
 	var purse := panel(hud,Rect2(13,13,257,44),Color("16282ce8"),11)
 	money = label(purse,Rect2(0,0,122,44),"",17,GOLD)
 	cargo = label(purse,Rect2(119,0,120,44),"",15)
@@ -272,7 +276,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 9: encargos y logros.
 # Formato 10: hasta ocho encargos a la vez.
 # Formato 11: fama global aparte de la de cada pueblo.
-const FORMAT := 11
+# Formato 12: población.
+const FORMAT := 12
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -288,6 +293,7 @@ func snapshot() -> Dictionary:
 	data.home = game.home.data()
 	data.jobs = game.jobs.data()
 	data.goals = game.goals.data()
+	data.towns = game.towns.data()
 	data.market = game.trends.data()
 	return data.duplicate(true)
 
@@ -352,7 +358,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -444,12 +450,14 @@ func restore(source: Dictionary) -> bool:
 		return false
 	var jobs := preload("res://encargos.gd").new()
 	var goals := preload("res://metas.gd").new()
-	if not jobs.restore(data.get("jobs",{}),game) or not goals.restore(data.get("goals",{})):
+	var towns := preload("res://poblacion.gd").new()
+	if not jobs.restore(data.get("jobs",{}),game) or not goals.restore(data.get("goals",{})) or not towns.restore(data.get("towns",{})):
 		return false
 	game.city = city
 	game.home = home
 	game.jobs = jobs
 	game.goals = goals
+	game.towns = towns
 	game.trends.restore(data.get("market"))
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
@@ -632,6 +640,7 @@ func resize() -> void:
 	view_size = size
 	profile.arrange(not portrait)
 	region.position = Vector2((size.x-244)/2,173 if portrait else 14)
+	census.position = region.position+Vector2(0,30)
 	hint.position = Vector2((size.x-430)/2,size.y-252 if portrait else size.y-165)
 	message.position = Vector2((size.x-438)/2,size.y-252 if portrait else size.y-165)
 	fit_map(size)
@@ -940,6 +949,14 @@ func run_jobs(delta: float) -> void:
 		job_room = game.jobs.limit()
 		notify_player("Tu fama global crece: ya puedes llevar %d encargos" % job_room)
 		feedback = 5
+	if not game.towns.news.is_empty() and message.text.is_empty():
+		var place: int = game.towns.news.pop_front()
+		urgent = true
+		audio.play("logro")
+		notify_player("%s crece: ya es %s" % [Trade.TOWNS[place],["una aldea","un pueblo","una villa","una ciudad","una gran ciudad"][game.towns.stage(place)]])
+		feedback = 5
+		show_mission()
+		return
 	var fresh: Array = game.goals.check(game)
 	if not fresh.is_empty():
 		dirty = true
@@ -1095,6 +1112,7 @@ func refresh() -> void:
 	if host>=0:
 		action.text = "Hablar con el alcalde" if host==MAYOR else "Ver parcela" if host==LAND else ("Entrar en tu casa" if game.home.owned() else "Ver casa en venta") if host==HOUSE else "Ver los encargos" if host==BOARD else npcs.CALLS[host]
 	region.visible = not paused()
+	census.visible = region.visible
 	show_region()
 	toggle.visible = not paused()
 	update_button.visible = not paused() and not new_version.is_empty()
@@ -1175,6 +1193,7 @@ func update_home() -> void:
 			notify_player("Tu mostrador ha vendido %d por %d de oro" % [amount,game.home.till-before])
 			feedback = 5
 	else:
+		game.home.liven(game)
 		var arrivals: int = game.home.advance(now)
 		if arrivals>0 and (paused() or not people.send_customer()):
 			game.home.serve(game)
@@ -1229,6 +1248,7 @@ func show_region() -> void:
 	var home: bool = game.city.holds(game.pos)
 	region.text = Trade.TOWNS[place] if place>=0 else game.city.title if home else "Peligro · Nivel %d" % combat.tier(game.pos) if danger else "Camino seguro"
 	region.add_theme_color_override("font_color",PAPER if place>=0 or home else DANGER if danger else SAFE)
+	census.text = game.towns.describe(game.towns.people[place]) if place>=0 else game.city.Census.describe(game.city.folk) if home else ""
 	if danger and not in_danger and warning_wait<=0 and not paused():
 		warning_wait = 30
 		notify_player("Has salido del camino. ¡Cuidado con los monstruos!")

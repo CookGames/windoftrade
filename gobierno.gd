@@ -183,7 +183,7 @@ func effect(c, i: int) -> String:
 	var n: int = c.levels[i]
 	match i:
 		City.HALL: return "Almacén de %d. Limita los demás" % (60*n)
-		City.HOUSES: return "%d vecinos. +3 por nivel" % c.people()
+		City.HOUSES: return "Hasta %d habitantes y +3 trabajadores" % c.ROOMS[n]
 		City.FARM,City.SAWMILL,City.MINE: return "%d puestos. Produce %s" % [n*2,Trade.GOODS[City.PRODUCTS[City.WORKSHOPS.find(i)]].to_lower()]
 		City.MARKET: return "Vende el almacén al %d %%" % (50+8*n) if n>0 else "Permite vender sin viajar"
 		City.TAVERN: return "+%d %% de producción" % (8*n) if n>0 else "+8 % de producción por nivel"
@@ -212,7 +212,7 @@ func draw_buildings(c) -> void:
 		card.act.text = "Construir" if c.levels[i]==0 else "Mejorar"
 
 func draw_work(c) -> void:
-	summary.text = "Vecinos: %d   ·   Sin trabajo: %d" % [c.people(),c.idle()]
+	summary.text = "%d/%d habitantes  ·  %d trabajadores, %d libres" % [int(c.folk),c.ROOMS[c.levels[City.HOUSES]],c.people(),c.idle()]
 	summary.show()
 	for i in 3:
 		for part in crews[i].values():
@@ -234,7 +234,7 @@ func draw_work(c) -> void:
 	sell.text = "Vender todo  +%d" % c.price(world.game) if c.levels[City.MARKET]>0 else "Sin mercado"
 	sell.disabled = c.price(world.game)==0
 	sell.show()
-	details.text = "Toca una mercancía para pasarla a la mochila.\nLa ciudad trabaja también con el juego cerrado,\nhasta 8 horas o hasta llenar el almacén."
+	details.text = "Toca una mercancía para pasarla a la mochila.\nLa ciudad trabaja también con el juego cerrado,\nhasta 8 horas o hasta llenar el almacén.\nProducir, vender y construir atrae habitantes: cada %d, otro trabajador." % c.HANDS
 	details.add_theme_font_size_override("font_size",13)
 	details.show()
 

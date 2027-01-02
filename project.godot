@@ -2,7 +2,7 @@ config_version=5
 
 [application]
 config/name="Wind of Trade"
-config/version="0.28.0"
+config/version="0.29.0"
 boot_splash/image="res://art/title.png"
 boot_splash/bg_color=Color(0.06275,0.16078,0.18039,1)
 boot_splash/fullsize=true

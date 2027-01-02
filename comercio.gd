@@ -36,6 +36,7 @@ var city := preload("res://ciudad.gd").new()
 var home := preload("res://casa.gd").new()
 var jobs := preload("res://encargos.gd").new()
 var goals := preload("res://metas.gd").new()
+var towns := preload("res://poblacion.gd").new()
 var trends := preload("res://mercado.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]
@@ -86,6 +87,10 @@ func cost(place: int, item: int, known := true) -> int:
 func value(place: int, item: int, known := true) -> int:
 	return maxi(1,roundi(PRICES[place][item]*trends.factor(place,item,MAIN)*(1+(jobs.rank(place)*jobs.FAVOR if known else 0.0))))
 
+# Lo que baja el precio con cada unidad: menos cuanto mayor es el pueblo.
+func drop(place: int) -> float:
+	return trends.DROP*towns.steadiness(place)
+
 # Todos los productos: primero el del pueblo, luego los que llevas y al final el resto.
 func stall(place: int) -> Array[int]:
 	var list: Array[int] = [MAIN[place]]
@@ -119,6 +124,7 @@ func deliver() -> int:
 	gold += payment
 	delivered += 1
 	jobs.earn(job[0],1)
+	towns.grow(job[0],towns.JOB)
 	return payment
 
 func cell(p: Vector2) -> Vector2i:
@@ -149,10 +155,11 @@ func trade(item: int, buy: bool) -> bool:
 		gold -= cost(town(),item)
 	else:
 		gold += value(town(),item)
-		trends.sell(town(),item,trends.DROP)
+		trends.sell(town(),item,drop(town()))
 		goals.count("sold")
 		if trends.hot(town(),item,MAIN):
 			jobs.sold(town())
+	towns.traded(town(),item==MAIN[town()],buy,trends.hot(town(),item,MAIN))
 	bag[item] += 1 if buy else -1
 	return true
 

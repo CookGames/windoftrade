@@ -28,7 +28,7 @@ const BOARD := Vector2(6.5,4)
 const FRONT := Vector2(6.5,5.3)
 
 var active := []
-# Ofertas aceptadas hoy: pueblo*SLOTS+hueco.
+# Ofertas aceptadas hoy: pueblo*SLOTS+hueco, o 100+pueblo*2+hueco extra.
 var taken: Array[int] = []
 var day := -1
 var fame: Array[int] = []
@@ -60,6 +60,11 @@ func sold(town: int) -> void:
 func limit() -> int:
 	return LIMIT+RENOWN.filter(func(need): return renown>=need).size()
 
+# Un pueblo grande tiene más ofertas: cuatro desde villa y cinco en la gran ciudad.
+func slots(game, town: int) -> int:
+	var stage: int = game.towns.stage(town)
+	return SLOTS+int(stage>=2)+int(stage>=4)
+
 func advance(now: float) -> void:
 	if int(now/DAY)!=day:
 		day = int(now/DAY)
@@ -72,9 +77,9 @@ func hours_left(now: float) -> int:
 func offer(game, town: int, slot: int) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("encargo%d-%d-%d" % [day,town,slot])
-	var job := {"kind":slot,"town":town,"goal":town,"what":0,"amount":1,"done":0,"gold":0,"fame":2,"gear":false,"left":0.0,"key":town*SLOTS+slot}
+	var job := {"kind":[DELIVER,HUNT,EXPRESS,DELIVER,HUNT][slot],"town":town,"goal":town,"what":0,"amount":1,"done":0,"gold":0,"fame":2,"gear":false,"left":0.0,"key":town*SLOTS+slot if slot<SLOTS else 100+town*2+slot-SLOTS}
 	# Desde la isla no se llega a tiempo a ningún otro pueblo.
-	if slot==EXPRESS and town==4:
+	if job.kind==EXPRESS and town==4:
 		job.kind = DELIVER
 	match job.kind:
 		DELIVER:
@@ -128,6 +133,7 @@ func finish(game, index: int) -> Dictionary:
 		game.bag[job.what] -= job.amount
 	game.gold += job.gold
 	earn(job.goal,job.fame)
+	game.towns.grow(job.goal,game.towns.JOB)
 	if job.gear:
 		var id: int = game.rpg.Gear.roll(game.rpg.rng,3,game.rpg.luck(),2)
 		if game.rpg.take(id):
