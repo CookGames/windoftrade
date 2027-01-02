@@ -83,6 +83,15 @@ func _process(_delta: float) -> void:
 
 func draw_player() -> void:
 	var pulse := sin(Time.get_ticks_msec()*0.005)
+	var caravan = world.game.caravan
+	if caravan.going():
+		# Carro de la caravana, debajo del jugador.
+		var c: Vector2 = (caravan.whereabouts(Time.get_unix_time_from_system())[0]-world.game.pos)*zoom
+		dot.draw_circle(c,11,INK)
+		dot.draw_circle(c,9,Color("7fc4d8"))
+		dot.draw_rect(Rect2(c-Vector2(5,3),Vector2(10,4)),Color("7a4a2c"))
+		for s in [-1,1]:
+			dot.draw_circle(c+Vector2(s*3,3),2.2,INK)
 	dot.draw_circle(Vector2.ZERO,11+2*pulse,Color(1,1,1,0.42))
 	dot.draw_circle(Vector2.ZERO,8,INK)
 	dot.draw_circle(Vector2.ZERO,6.6,Color.WHITE)

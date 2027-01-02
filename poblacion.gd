@@ -9,9 +9,11 @@ const MOST := 9999.0
 # Habitantes que atrae cada unidad comprada o vendida por el jugador y cada encargo.
 const TRADE := 1.0
 const JOB := 8.0
-# Por unidad: mercaderes del mundo y clientes del mostrador.
+# Por unidad: mercaderes del mundo, clientes del mostrador.
 const TRADER := 0.02
 const COUNTER := 0.1
+# Por unidad que vende la caravana del jugador.
+const CARAVAN := 0.2
 # Por etapa: bajan menos los precios al vender y llegan más clientes al mostrador.
 const STEADY := 0.1
 const BUSTLE := 0.15

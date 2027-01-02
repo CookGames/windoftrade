@@ -42,6 +42,7 @@ var pack := preload("res://alforja.gd").new()
 var audio := preload("res://sonido.gd").new()
 var board_panel := preload("res://tablon.gd").new()
 var goal_check := 0.0
+var wagon := preload("res://carreta.gd").new()
 # Encargos que se podían llevar en la última comprobación, y de qué partida.
 var job_room := 0
 var job_source = null
@@ -191,6 +192,8 @@ func _ready() -> void:
 	npcs.setup(self)
 	add_child(quarter)
 	add_child(urban)
+	add_child(wagon)
+	wagon.setup(self)
 	hud.add_child(town_panel)
 	town_panel.setup(self)
 	hud.add_child(home_panel)
@@ -281,7 +284,8 @@ const HERO_FIELDS := ["level","xp","hp","stats","equipped","gear","tavern","loot
 # Formato 10: hasta ocho encargos a la vez.
 # Formato 11: fama global aparte de la de cada pueblo.
 # Formato 12: población.
-const FORMAT := 12
+# Formato 13: caravana.
+const FORMAT := 13
 
 func snapshot() -> Dictionary:
 	var data := {"format":FORMAT,"checkpoint":checkpoint,"chests":[],"camps":[]}
@@ -298,6 +302,7 @@ func snapshot() -> Dictionary:
 	data.jobs = game.jobs.data()
 	data.goals = game.goals.data()
 	data.towns = game.towns.data()
+	data.caravan = game.caravan.data()
 	data.market = game.trends.data()
 	return data.duplicate(true)
 
@@ -362,7 +367,7 @@ func encode_progress() -> String:
 
 func decode_progress(raw: String) -> bool:
 	var data = JSON.parse_string(raw)
-	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0] or not data.get("pos") is Array:
+	if not data is Dictionary or data.get("format") not in [1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0,11.0,12.0,13.0] or not data.get("pos") is Array:
 		return false
 	if data.pos.size()!=2 or not data.pos.all(number):
 		return false
@@ -455,6 +460,9 @@ func restore(source: Dictionary) -> bool:
 	var jobs := preload("res://encargos.gd").new()
 	var goals := preload("res://metas.gd").new()
 	var towns := preload("res://poblacion.gd").new()
+	var caravan := preload("res://caravana.gd").new()
+	if not caravan.restore(data.get("caravan",{})):
+		return false
 	if not jobs.restore(data.get("jobs",{}),game) or not goals.restore(data.get("goals",{})) or not towns.restore(data.get("towns",{})):
 		return false
 	game.city = city
@@ -462,6 +470,7 @@ func restore(source: Dictionary) -> bool:
 	game.jobs = jobs
 	game.goals = goals
 	game.towns = towns
+	game.caravan = caravan
 	game.trends.restore(data.get("market"))
 	for field in TRADE_FIELDS:
 		game.set(field,data[field])
@@ -1222,6 +1231,21 @@ func update_home() -> void:
 	if home_panel.visible:
 		home_panel.update()
 
+# Viajes de la caravana. Con el mercado abierto espera, para no mover los precios.
+func run_caravan() -> void:
+	if not game.caravan.going() or market.visible:
+		return
+	var done: Dictionary = game.caravan.advance(game,Time.get_unix_time_from_system())
+	if done.trips>0:
+		dirty = true
+		if done.trips==1:
+			people.say(wagon.place(),"Vende %d de %s" % [done.units,Trade.GOODS[done.item].to_lower()])
+		if message.text.is_empty():
+			notify_player("Tu caravana llega a %s   %+d oro" % [Trade.TOWNS[done.place],done.gain] if done.trips==1 else "Tu caravana ha hecho %d viajes   %+d oro" % [done.trips,done.gain])
+			feedback = 5
+	if board_panel.visible and board_panel.tab==board_panel.CARAVAN:
+		board_panel.update()
+
 # Un vecino ha llegado al mostrador.
 func serve_customer(at: Vector2) -> void:
 	var before: int = game.home.till
@@ -1352,6 +1376,7 @@ func _physics_process(delta: float) -> void:
 		home_check = 0
 		update_prices()
 		update_home()
+		run_caravan()
 	city_check += delta
 	if city_check>=5:
 		city_check = 0

@@ -1,4 +1,9 @@
 [
+ {"version":"0.32.0","fecha":"2027-01-02","titulo":"Tu propia caravana","puntos":[
+  "Compra una caravana por 3000 de oro y elige su ruta: dos ciudades unidas por camino.",
+  "En cada ciudad vende lo que trae y compra lo que se produce allí. Sigue trabajando con el juego cerrado, hasta 8 horas.",
+  "La verás por los caminos y en el mapa. Está en la pestaña Caravana, junto a los encargos.",
+  "Cinco niveles, de 12 a 32 unidades por viaje, y dos logros nuevos."]},
  {"version":"0.31.0","fecha":"2027-01-02","titulo":"El mercado de tu ciudad","puntos":[
   "El mercado de tu ciudad propia vende ya los ocho productos. Lo que fabrica la ciudad sale más barato, y mejorar el mercado abarata lo de fuera.",
   "Los tablones tienen encargos nuevos cada 4 horas, en vez de una vez al día.",

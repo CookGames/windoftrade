@@ -37,6 +37,7 @@ var home := preload("res://casa.gd").new()
 var jobs := preload("res://encargos.gd").new()
 var goals := preload("res://metas.gd").new()
 var towns := preload("res://poblacion.gd").new()
+var caravan := preload("res://caravana.gd").new()
 var trends := preload("res://mercado.gd").new()
 var milestone := false
 var pos: Vector2 = POINTS[0]

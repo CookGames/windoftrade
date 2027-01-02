@@ -32,7 +32,9 @@ const LIST := [
 	["Pieza de leyenda","Ponte una pieza legendaria","legendary",1,1000],
 	["Impulso local","Haz que una ciudad llegue a villa","villas",1,500],
 	["Valle próspero","Haz que 5 ciudades lleguen a villa","villas",5,3000],
-	["Gran urbanista","Haz que una llegue a gran ciudad","capitals",1,4000]]
+	["Gran urbanista","Haz que una llegue a gran ciudad","capitals",1,4000],
+	["En ruta","Compra tu propia caravana","caravan",1,500],
+	["Ruta de oro","Gana 10000 de oro con tu caravana","hauled",10000,3000]]
 # Logros necesarios para cada título.
 const TITLES := [[0,"Buhonero"],[3,"Vendedor ambulante"],[7,"Mercader"],[12,"Mercader respetado"],[18,"Maestre del gremio"],[24,"Gran Mercader"]]
 
@@ -60,6 +62,8 @@ func progress(game, what: String) -> int:
 		"hall": return game.city.levels[0]
 		"fame": return range(15).filter(func(i): return game.jobs.rank(i)>=5).size()
 		"gold": return game.gold
+		"caravan": return int(game.caravan.owned())
+		"hauled": return maxi(0,game.caravan.earned)
 		"villas": return grown(game,2)
 		"capitals": return grown(game,4)
 		"legendary": return game.rpg.equipped.filter(func(id): return id>=0 and game.rpg.Gear.rarity(id)==4).size()

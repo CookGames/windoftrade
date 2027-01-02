@@ -1,8 +1,8 @@
 extends Panel
-# Panel de encargos (tablón del pueblo y encargos en curso) y de logros.
+# Panel de encargos (tablón del pueblo y encargos en curso), de logros y de la caravana.
 
 const Trade = preload("res://comercio.gd")
-enum { JOBS, GOALS }
+enum { JOBS, GOALS, CARAVAN }
 const PAGE := 8
 var world
 var tab := JOBS
@@ -24,13 +24,22 @@ var mine := []
 var goals := []
 var foot: Label
 var next: Button
+# Caravana: ruta elegida en el panel, que no sale hasta confirmarla.
+var draft := [0,1]
+var ends := []
+var lines := []
+var cards := []
+var sendoff: Button
+var purse: Button
+var upgrade: Button
 
 func setup(scene) -> void:
 	world = scene
 	add_theme_stylebox_override("panel",world.box(world.INK,8))
 	title = world.label(self,Rect2(),"",19,world.GOLD)
-	for i in 2:
-		tabs.append(world.button(self,Rect2(),["Encargos","Logros"][i],open.bind(i)))
+	for i in 3:
+		tabs.append(world.button(self,Rect2(),["Encargos","Logros","Caravana"][i],open.bind(i)))
+		tabs[i].add_theme_font_size_override("font_size",15)
 	back = world.button(self,Rect2(),"Volver al valle",world.close)
 	for i in 2:
 		heads.append(world.label(self,Rect2(),"",15))
@@ -43,6 +52,17 @@ func setup(scene) -> void:
 	more = world.button(self,Rect2(),"",flip_mine)
 	foot = world.label(self,Rect2(),"",13,world.MUTED)
 	next = world.button(self,Rect2(),"",flip)
+	for i in 2:
+		cards.append(world.panel(self,Rect2(),Color("20353a"),6))
+	for i in 2:
+		ends.append({"less":world.button(self,Rect2(),"«",turn.bind(i,-1)),"name":left(17,world.PAPER),"info":left(13,world.MUTED),"more":world.button(self,Rect2(),"»",turn.bind(i,1))})
+		for key in ["name","info"]:
+			ends[i][key].horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	for i in 7:
+		lines.append(left(14,world.GOLD if i in [3,4] else world.PAPER))
+	sendoff = world.button(self,Rect2(),"",dispatch)
+	purse = world.button(self,Rect2(),"",collect)
+	upgrade = world.button(self,Rect2(),"",improve)
 	hide()
 
 func card(action: Callable, second := Callable()) -> Dictionary:
@@ -65,6 +85,8 @@ func open(which: int) -> void:
 	page = 0
 	mine_page = 0
 	listed_at = Vector2i(-1,-1)
+	if which==CARAVAN:
+		start_draft()
 	show()
 	world.refresh()
 
@@ -96,15 +118,15 @@ func arrange() -> void:
 	position = (world.view_size-size)/2
 	var w := size.x
 	if wide:
-		place(title,Rect2(10,6,w-456,38))
-		for i in 2:
-			place(tabs[i],Rect2(w-436+i*132,6,126,40))
+		place(title,Rect2(10,6,w-474,38))
+		for i in 3:
+			place(tabs[i],Rect2(w-460+i*96,6,92,40))
 		place(back,Rect2(w-168,6,158,40))
 	else:
 		place(title,Rect2(0,6,w,34))
-		for i in 2:
-			place(tabs[i],Rect2(8+i*112,44,108,40))
-		place(back,Rect2(w-226,44,218,40))
+		for i in 3:
+			place(tabs[i],Rect2(8+i*98,44,94,40))
+		place(back,Rect2(w-156,44,148,40))
 	var half := 378.0 if wide else w-16
 	var right := Vector2(394,52) if wide else Vector2(8,350)
 	place(heads[0],Rect2(8,52 if wide else 90,half,24))
@@ -116,7 +138,27 @@ func arrange() -> void:
 	place(more,Rect2(right+Vector2(0,266),Vector2(half,46)))
 	for i in PAGE:
 		put(goals[i],Vector2(8+i%2*386,54+int(i/2)*78) if wide else Vector2(8,92+i*78),Vector2(half,72))
-	if tab==JOBS:
+	# Caravana: ruta a un lado, cuentas al otro.
+	var low := Vector2(394,56) if wide else Vector2(8,392)
+	var top := Vector2(8,56 if wide else 92)
+	place(cards[0],Rect2(top,Vector2(half,290)))
+	place(cards[1],Rect2(low,Vector2(half,290)))
+	for i in 2:
+		var y := top.y+12+i*68
+		place(ends[i].less,Rect2(top.x+10,y,56,56))
+		place(ends[i].more,Rect2(top.x+half-66,y,56,56))
+		place(ends[i].name,Rect2(top.x+70,y+4,half-140,26))
+		place(ends[i].info,Rect2(top.x+70,y+30,half-140,22))
+	for i in 2:
+		place(lines[i],Rect2(top.x+14,top.y+152+i*25,half-28,24))
+	place(sendoff,Rect2(top.x+10,top.y+222,half-20,56))
+	for i in range(2,7):
+		place(lines[i],Rect2(low.x+14,low.y+10+(i-2)*26,half-28,24))
+	place(purse,Rect2(low.x+10,low.y+158,half-20,56))
+	place(upgrade,Rect2(low.x+10,low.y+222,half-20,56))
+	if tab==CARAVAN:
+		place(foot,Rect2(8,352,w-16,62) if wide else Rect2(8,688,w-16,78))
+	elif tab==JOBS:
 		place(foot,Rect2(8,318,half,92) if wide else Rect2(8,688,half,80))
 	else:
 		place(foot,Rect2(8,370 if wide else 720,w-160,44))
@@ -133,13 +175,102 @@ func update() -> void:
 		node.show()
 	var waiting: int = world.game.goals.pending()
 	tabs[1].text = "Logros (%d)" % waiting if waiting>0 else "Logros"
-	for i in 2:
+	for i in 3:
 		for state in ["normal","hover"]:
 			tabs[i].add_theme_stylebox_override(state,world.box(Color("c07a2c") if i==tab else Color("30655b")))
 	if tab==JOBS:
 		draw_jobs()
-	else:
+	elif tab==GOALS:
 		draw_goals()
+	else:
+		draw_caravan()
+
+func start_draft() -> void:
+	var c = world.game.caravan
+	if c.going():
+		draft = c.stops.duplicate()
+		return
+	var here: int = world.checkpoint if world.checkpoint!=c.ISLE else 3
+	draft = [here,1 if here!=1 else 0]
+
+# Cambia una parada de la ruta. Se salta la isla y la otra parada.
+func turn(which: int, step: int) -> void:
+	var c = world.game.caravan
+	draft[which] = posmod(draft[which]+step,15)
+	while not c.valid(draft[0],draft[1]):
+		draft[which] = posmod(draft[which]+step,15)
+	update()
+
+func draw_caravan() -> void:
+	var game = world.game
+	var c = game.caravan
+	var now := Time.get_unix_time_from_system()
+	title.text = "Caravana   ·   %d oro" % game.gold
+	foot.text = "La caravana va y viene sola: en cada ciudad vende lo que trae y compra lo que se produce allí.\nSigue con el juego cerrado, hasta 8 horas. Tú eliges la ruta: los precios de cada ciudad mandan."
+	upgrade.show()
+	cards[1].show()
+	for i in range(2,7):
+		lines[i].show()
+		lines[i].text = ""
+	upgrade.disabled = not c.can_improve(game)
+	if not c.owned():
+		lines[2].text = "Una mula, un carro y un arriero a tu servicio."
+		lines[3].text = "Lleva %d unidades en cada viaje." % c.ROOM[0]
+		lines[4].text = "Empieza con %d de oro en la caja." % c.FUND
+		lines[5].text = "Se puede mejorar hasta llevar %d unidades." % c.ROOM[-1]
+		upgrade.text = "Comprar caravana   ·   %d oro" % c.GOLD[0]
+		return
+	cards[0].show()
+	for i in 2:
+		for part in ends[i].values():
+			part.show()
+		lines[i].show()
+		ends[i].name.text = Trade.TOWNS[draft[i]]
+		ends[i].info.text = "Produce "+Trade.GOODS[Trade.MAIN[draft[i]]].to_lower()
+	# Distancia y gastos de la ruta elegida, sin decir si conviene.
+	var plan := preload("res://caravana.gd").new()
+	plan.level = c.level
+	plan.stops = [draft[0],draft[1]] as Array[int]
+	plan.trace()
+	lines[0].text = "%d m  ·  %d min por viaje" % [plan.length(),ceili(plan.duration()/60)]
+	lines[1].text = "Las dos producen lo mismo." if Trade.MAIN[draft[0]]==Trade.MAIN[draft[1]] else "Gastos: %d de oro por viaje" % plan.toll()
+	var same: bool = c.going() and draft[0]==c.stops[0] and draft[1]==c.stops[1]
+	sendoff.show()
+	sendoff.text = "En ruta" if same else "Cambiar la ruta" if c.going() else "Enviar la caravana"
+	sendoff.disabled = same
+	purse.show()
+	lines[2].text = "Sin ruta" if not c.going() else "%s en %s" % ["Cargando",Trade.TOWNS[c.stops[c.at]]] if c.loading(now) else "De camino a %s" % Trade.TOWNS[c.goal()]
+	if c.going():
+		lines[2].text += "  ·  llega en %s" % game.jobs.clock(c.left(now))
+		lines[3].text = "Lleva %d de %d: %s" % [c.cargo,c.room(),Trade.GOODS[c.item(game)].to_lower()]
+	lines[4].text = "Caja: %d de oro" % c.till
+	if c.trips>0:
+		lines[5].text = "Último viaje: %+d de oro" % c.last
+		lines[6].text = "En total: %+d de oro en %d viajes" % [c.earned,c.trips]
+	var spare: int = c.spare(game)
+	purse.text = "Recoger   +%d oro" % spare if spare>0 else "Poner %d de oro en la caja" % -spare if spare<0 else "Nada que recoger"
+	purse.disabled = spare==0 or (spare<0 and game.gold<1)
+	upgrade.text = "Caravana al máximo" if c.level>=c.TOP else "Mejorar: %d unidades   ·   %d oro" % [c.ROOM[c.level],c.GOLD[c.level]]
+
+func changed() -> void:
+	world.urgent = true
+	world.refresh()
+
+func dispatch() -> void:
+	var game = world.game
+	var now := Time.get_unix_time_from_system()
+	game.caravan.advance(game,now)
+	if game.caravan.send(game,draft[0],draft[1],now):
+		changed()
+
+func collect() -> void:
+	if world.game.caravan.settle_till(world.game)!=0:
+		changed()
+
+func improve() -> void:
+	if world.game.caravan.improve(world.game):
+		start_draft()
+		changed()
 
 func reveal(made: Dictionary, title_text: String, info: String, state: String, act_text: String) -> void:
 	for part in made.values():

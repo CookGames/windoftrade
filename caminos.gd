@@ -72,6 +72,42 @@ static func trace(index: int) -> PackedVector2Array:
 	even.append(finish)
 	return even
 
+# Camino más corto entre dos pueblos, de centro a centro. Vacío si no hay.
+static func route(from: int, to: int) -> PackedVector2Array:
+	setup()
+	var far := {from:0.0}
+	var came := {}
+	var open := [from]
+	while not open.is_empty():
+		open.sort_custom(func(a,b): return far[a]<far[b])
+		var town: int = open.pop_front()
+		if town==to:
+			break
+		for i in LINKS.size():
+			if not town in [LINKS[i][0],LINKS[i][1]]:
+				continue
+			var next: int = LINKS[i][1] if LINKS[i][0]==town else LINKS[i][0]
+			var length: float = far[town]+lines[i].size()*STEP
+			if length<far.get(next,INF):
+				far[next] = length
+				came[next] = [town,i]
+				if not next in open:
+					open.append(next)
+	var path := PackedVector2Array()
+	if not came.has(to):
+		return path
+	var town := to
+	while town!=from:
+		var piece: PackedVector2Array = lines[came[town][1]].duplicate()
+		if LINKS[came[town][1]][0]==town:
+			piece.reverse()
+		if not path.is_empty():
+			piece.remove_at(piece.size()-1)
+		piece.append_array(path)
+		path = piece
+		town = came[town][0]
+	return path
+
 # Anota en una cuadrícula el tramo más cercano a cada casilla.
 static func spread() -> void:
 	columns = ceili(Trade.LAND.size.x/FAR)+1

@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos", "-- sonido", "-- clima" o "-- urbes", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos", "-- sonido", "-- clima", "-- urbes" o "-- caravana", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -46,6 +46,8 @@ func run() -> void:
 	if all or "urbes" in part:
 		await growing_towns(world)
 		city_market(world)
+	if all or "caravana" in part:
+		caravan_trips(world)
 	if all or "encargos" in part:
 		job_shifts()
 		await board_jobs(world)
@@ -445,7 +447,7 @@ func adventure(w) -> void:
 	var wire: String = w.encode_progress()
 	w.restart()
 	check(w.decode_progress(wire) and w.encode_progress()==wire,"Estado JSON en la nube")
-	check(not w.decode_progress('{"format":13}'),"No sobrescribir partidas de versiones futuras")
+	check(not w.decode_progress('{"format":14}'),"No sobrescribir partidas de versiones futuras")
 
 	migration(w)
 
@@ -1831,6 +1833,133 @@ func job_shifts() -> void:
 	for town in 15:
 		changed += int(jobs.offer(game,town,0)!=before[town])
 	check(changed>=13 and jobs.taken.is_empty() and jobs.active.size()==1,"Ofertas nuevas a las cuatro horas")
+
+# Caravana: rutas, cuentas, ausencias, guardado, panel y carro por el camino.
+func caravan_trips(w) -> void:
+	const Roads = preload("res://caminos.gd")
+	w.restart()
+	var game = w.game
+	game.milestone = true
+	game.trends.event = {}
+	game.trends.raining = false
+	var c = game.caravan
+	for a in 15:
+		for b in 15:
+			if not c.valid(a,b):
+				check(a==b or a==4 or b==4,"Ruta no válida")
+				continue
+			var line: PackedVector2Array = Roads.route(a,b)
+			check(line.size()>2 and line[0]==Trade.POINTS[a] and line[-1]==Trade.POINTS[b],"Camino de %d a %d" % [a,b])
+			for i in range(1,line.size()):
+				if line[i].distance_to(line[i-1])>2.1:
+					check(false,"Camino con saltos de %d a %d" % [a,b])
+					break
+	check(not c.improve(game) and not c.send(game,0,1,0) and not c.going(),"Sin oro no hay caravana")
+	game.gold = 3500
+	check(c.improve(game) and game.gold==500 and c.till==200 and c.room()==12,"Comprar la caravana")
+	check(not c.send(game,4,1,0) and not c.send(game,2,2,0),"Sin viajes a la isla ni a la misma ciudad")
+	var now := floorf(Time.get_unix_time_from_system())
+	check(c.send(game,8,9,now) and c.cargo==12 and c.till+c.paid==200,"Carga al salir")
+	check(c.advance(game,now+c.duration()-1).trips==0 and c.loading(now+5) and not c.loading(now+c.LOADING+1),"Todavía de camino")
+	var people: float = game.towns.people[9]
+	var price: int = game.value(9,4,false)
+	var till: int = c.till+c.paid
+	var done: Dictionary = c.advance(game,now+c.duration())
+	check(done.trips==1 and done.place==9 and done.units==12 and c.at==1 and game.value(9,4,false)<price,"Vende al llegar")
+	check(c.till+c.paid==till+done.gain and c.last==done.gain,"Las cuentas cuadran")
+	check(is_equal_approx(game.towns.people[9],people+12*game.towns.CARAVAN),"La ciudad crece")
+	# El carro recorre el camino sin saltos y en los dos sentidos.
+	for turn in 2:
+		var start: float = c.since
+		var before: Vector2 = c.whereabouts(start)[0]
+		check(before.distance_to(Trade.POINTS[c.stops[c.at]])<c.PARK+1,"Carga junto a la ciudad")
+		for i in int(c.duration()):
+			var spot: Array = c.whereabouts(start+i)
+			check(spot[0].distance_to(before)<2 and spot[1].length()>0.9,"Avance sin saltos") if spot[0].distance_to(before)>=2 or spot[1].length()<=0.9 else null
+			before = spot[0]
+		c.advance(game,start+c.duration())
+	# Ausencia larga: como mucho ocho horas de viajes, y las cuentas siguen cuadrando.
+	till = c.till+c.paid
+	var trips: int = c.trips
+	done = c.advance(game,c.since+40*3600)
+	check(done.trips==int(8*3600/c.duration()) and c.trips==trips+done.trips and c.till+c.paid==till+done.gain,"Ocho horas como máximo")
+	check(c.till>=0 and c.since>now,"Caja sin deudas")
+	# El reloj hacia atrás no regala viajes.
+	done = c.advance(game,now-5000)
+	check(done.trips==0 and c.since<=now-5000,"Reloj atrasado")
+	# Recoger y reponer.
+	c.till = 2000
+	var gold: int = game.gold
+	var spare: int = c.spare(game)
+	check(spare>0 and c.settle_till(game)==spare and game.gold==gold+spare and c.spare(game)==0,"Recoger la caja")
+	c.till = 0
+	c.cargo = 0
+	c.paid = 0
+	game.gold = 50
+	check(c.spare(game)<0 and c.settle_till(game)==-50 and game.gold==0 and c.till==50,"Reponer la caja con lo que haya")
+	# Cambiar de ruta devuelve la carga.
+	c.till = 500
+	c.send(game,8,9,now)
+	check(c.send(game,1,0,now) and c.till+c.paid==500 and c.item(game)==1,"Cambiar de ruta sin perder oro")
+	game.gold = 99999
+	while c.improve(game):
+		pass
+	check(c.level==5 and c.room()==32,"Caravana al máximo")
+	# Guardado.
+	var copy = preload("res://caravana.gd").new()
+	check(copy.restore(JSON.parse_string(JSON.stringify(c.data()))) and copy.data()==c.data() and copy.length()==c.length(),"Guardar la caravana")
+	for bad in [5,{"level":1},{"level":9,"stops":[0,1],"at":0,"since":0,"cargo":0,"paid":0,"till":0,"last":0,"earned":0,"trips":0},{"level":1,"stops":[0,4],"at":0,"since":0,"cargo":0,"paid":0,"till":0,"last":0,"earned":0,"trips":0}]:
+		check(not preload("res://caravana.gd").new().restore(bad),"Caravana dañada")
+	var wire: String = w.encode_progress()
+	w.restart()
+	check(not w.game.caravan.owned() and w.decode_progress(wire) and w.game.caravan.level==5 and w.game.caravan.stops==([1,0] as Array[int]),"Recuperar la caravana")
+	# Ganancia razonable con la mejor ruta, sin sucesos.
+	var best := 0
+	for a in 15:
+		for b in range(a+1,15):
+			if not c.valid(a,b):
+				continue
+			var g := Trade.new()
+			g.caravan.level = 1
+			g.caravan.till = 1000
+			g.caravan.send(g,a,b,1e6)
+			g.caravan.advance(g,1e6+4*3600)
+			best = maxi(best,int(g.caravan.earned/4))
+	print("Caravana nueva, mejor ruta: %d de oro por hora" % best)
+	check(best>250 and best<800,"Ganancia de la caravana")
+	# Panel, en los dos formatos, y carro dibujado.
+	w.restart()
+	game = w.game
+	game.milestone = true
+	game.gold = 99999
+	w.open_board(w.board_panel.CARAVAN)
+	fits(w,w.board_panel)
+	w.board_panel.upgrade.pressed.emit()
+	check(game.caravan.level==1 and w.board_panel.sendoff.visible,"Comprar desde el panel")
+	for i in 20:
+		w.board_panel.ends[i%2].more.pressed.emit()
+		check(game.caravan.valid(w.board_panel.draft[0],w.board_panel.draft[1]),"Elegir paradas")
+	w.board_panel.draft = [1,0]
+	w.board_panel.update()
+	w.board_panel.sendoff.pressed.emit()
+	check(game.caravan.going() and w.board_panel.sendoff.disabled,"Enviar desde el panel")
+	fits(w,w.board_panel)
+	w.close()
+	game.pos = game.caravan.whereabouts(Time.get_unix_time_from_system())[0]
+	for level in range(1,6):
+		game.caravan.level = level
+		w.wagon._process(0.016)
+		check(w.wagon.body!=null and w.wagon.legs.size()==4 and w.wagon.wheels.size()==(4 if level==5 else 2),"Carro a la vista")
+	game.pos = Trade.POINTS[12]
+	w.wagon._process(0.016)
+	check(w.wagon.body==null,"Carro lejos")
+	game.caravan.since = floorf(Time.get_unix_time_from_system())-game.caravan.duration()
+	w.message.text = ""
+	w.run_caravan()
+	check(w.message.text.contains("Tu caravana llega a Trigales"),"Aviso de llegada")
+	w.goal_check = 9
+	w.restart()
+	check(w.wagon.world.game==w.game and not w.game.caravan.owned(),"Partida nueva sin caravana")
 
 # Crecimiento a la vista: casas, muralla y guardias sin cortar el paso.
 func growing_towns(w) -> void:
