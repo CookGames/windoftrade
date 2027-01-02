@@ -133,6 +133,18 @@ function mar(){
  for(let i=0;i<out.length;i++){const t=i/RATE,wave=(0.5-0.5*Math.cos(TAU*2*t/length))**2;a+=(noise()-a)*(0.05+0.3*wave);b+=(a-b)*0.5;out[i]=b*(0.25+0.75*wave)}
  smooth(out);return out
 }
+function grillos(){
+ const length=12,out=blank(length)
+ for(const [f,every,shift,g] of [[4300,0.75,0,.5],[3850,1,0.33,.35],[4750,0.6,0.21,.22]])
+  for(let t=shift;t<length;t+=every)for(let k=0;k<3;k++){const s=blank(0.045);for(let i=0;i<s.length;i++)s[i]=Math.sin(TAU*f*i/RATE)*Math.sin(Math.PI*i/s.length)**2;mix(out,s,t+k*0.06,g*(0.8+0.2*Math.sin(t*2)))}
+ return room(out,0.3)
+}
+function lluvia(){
+ const length=12,base=blank(length).map(()=>noise()),out=low(high(base,500),4200).map(v=>v*0.5)
+ smooth(out)
+ for(let k=0;k<500;k++){const f=900+rnd()*2200,s=blank(0.03);for(let i=0;i<s.length;i++)s[i]=Math.sin(TAU*f*(1+i/s.length*0.3)*i/RATE)*Math.exp(-i/RATE*150);mix(out,s,rnd()*length,0.1+rnd()*0.2)}
+ return out
+}
 // --- Efectos ---
 const shape=(s,f)=>{const o=blank(s);for(let i=0;i<o.length;i++)o[i]=f(i/RATE,i/o.length);return o}
 const bell=(f,s=0.5)=>shape(s,t=>(Math.sin(TAU*f*t)+0.5*Math.sin(TAU*f*2.76*t)*Math.exp(-t*9)+0.25*Math.sin(TAU*f*5.4*t)*Math.exp(-t*18))*Math.exp(-t*8)*Math.min(1,t*900))
@@ -154,4 +166,4 @@ const effects={
  derrota:()=>room(tune([62,58,55,50],0.24,m=>pluck(m,1.4,0.4),2),0.35),
  obra:()=>{const o=blank(0.75);for(const t of [0,0.2,0.4]){mix(o,bell(540,0.2),t,0.3,false);mix(o,shape(0.1,u=>noise()*Math.exp(-u*60)+Math.sin(TAU*210*u)*Math.exp(-u*40)),t,0.8,false)}return o}
 }
-for(const [name,make] of Object.entries({plaza,camino,peligro,campo,mar,...effects}))save(name,make())
+for(const [name,make] of Object.entries({plaza,camino,peligro,campo,mar,...effects,grillos,lluvia}))save(name,make())

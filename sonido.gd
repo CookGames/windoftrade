@@ -4,9 +4,9 @@ extends Node
 enum { ALL, EFFECTS, SILENT }
 const CHOICE := "user://sonido.txt"
 const NAMES := ["todo","sin música","apagado"]
-const LOOPS := ["plaza","camino","peligro","campo","mar"]
+const LOOPS := ["plaza","camino","peligro","campo","mar","grillos","lluvia"]
 # Volumen de cada pista y de cada efecto.
-const LEVELS := {"plaza":0.5,"camino":0.42,"peligro":0.45,"campo":0.14,"mar":0.3,
+const LEVELS := {"plaza":0.5,"camino":0.42,"peligro":0.45,"campo":0.14,"mar":0.3,"grillos":0.13,"lluvia":0.3,
 	"paso1":0.16,"paso2":0.16,"tajo":0.28,"golpe":0.6,"critico":0.75,"muerte":0.4,"dano":0.4,"moneda":0.3,"boton":0.22,
 	"nivel":0.75,"logro":0.75,"pieza":0.5,"derrota":0.7,"obra":0.55}
 const VOICES := 8
@@ -90,7 +90,12 @@ func target(title: String) -> float:
 	if mode==SILENT:
 		return 0.0
 	if title=="campo":
-		return 0.35 if theme=="peligro" else 1.0
+		# Los pájaros callan de noche y con lluvia.
+		return (0.35 if theme=="peligro" else 1.0)*world.climate.light*(1.0-0.8*world.climate.rain)
+	if title=="grillos":
+		return (1.0-world.climate.light)*(1.0-world.climate.rain)*(0.0 if world.sailing>0 else 1.0)
+	if title=="lluvia":
+		return world.climate.rain
 	if title=="mar":
 		return 1.0 if world.sailing>0 else clampf(1.0-world.Trade.inland(world.game.pos)/SEA_REACH,0,1)
 	return 1.0 if mode==ALL and title==theme else 0.0

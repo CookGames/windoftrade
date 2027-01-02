@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos" o "-- sonido", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos", "-- sonido" o "-- clima", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -29,6 +29,9 @@ func run() -> void:
 	var world = load("res://valle.tscn").instantiate()
 	world.autosave = false
 	root.add_child(world)
+	# Mediodía sin lluvia: las pruebas no dependen de la hora.
+	world.climate.frozen = clear_noon(world.climate)
+	world.climate.paint()
 	await process_frame
 	if all or "comercio" in part:
 		await valley(world)
@@ -38,6 +41,8 @@ func run() -> void:
 		await own_house(world)
 	if all or "sonido" in part:
 		await sounds(world)
+	if all or "clima" in part:
+		await weather(world)
 	if all or "encargos" in part:
 		await board_jobs(world)
 	if all or "ciudad" in part:
@@ -1437,4 +1442,68 @@ func sounds(w) -> void:
 	while a.mode!=chosen:
 		a.choose()
 	w.close()
+	w.restart()
+
+func clear_noon(c) -> float:
+	var at := 100.0
+	while c.daylight(at)<1 or c.rainfall(at)>0:
+		at += 60
+	return at
+
+# Día, noche, lluvia y desplegable de mercancías.
+func weather(w) -> void:
+	var c = w.climate
+	w.restart()
+	w.game.milestone = true
+	var wet := 0
+	var dark := 0
+	for i in 20000:
+		var at := 1.8e9+i*15.0
+		wet += int(c.rainfall(at)>0)
+		dark += int(c.daylight(at)<0.5)
+		check(absf(c.daylight(at)-c.daylight(at+1))<0.03 and absf(c.rainfall(at)-c.rainfall(at+1))<0.05,"Cambios de tiempo suaves")
+	print("Lluvia: %d %%, noche: %d %%" % [wet/200,dark/200])
+	check(wet>3600 and wet<7600 and dark>5000 and dark<7500,"Reparto de lluvia y noche")
+	check(c.daylight(960*3+5)==1 and c.daylight(960*3+770)==0,"Día y noche")
+	var noon: float = c.frozen
+	var bright: float = w.ambience.sun.light_energy
+	check(not c.drops.emitting and not c.lantern.visible,"Mediodía despejado")
+	c.frozen = 960*3+770
+	while c.rainfall(c.frozen)>0:
+		c.frozen += 960
+	c.paint()
+	check(w.ambience.sun.light_energy<bright*0.5 and w.ambience.blaze>2 and c.lantern.visible==w.ambience.high,"Luz de noche")
+	check(w.audio.target("grillos")==1 and w.audio.target("campo")==0 and w.audio.target("lluvia")==0,"Sonido de noche")
+	c.frozen = 150
+	while c.rainfall(c.frozen)<1 or c.daylight(c.frozen)<1:
+		c.frozen += 300
+	c.noted = "Día"
+	w.message.text = ""
+	c.paint()
+	c.tell()
+	check(c.drops.emitting and w.audio.target("lluvia")==1 and w.message.text=="Empieza a llover","Lluvia")
+	c.frozen = noon
+	c.paint()
+	c.tell()
+	check(is_equal_approx(w.ambience.sun.light_energy,bright) and not c.drops.emitting,"Vuelve el día")
+	# Desplegable de la carga.
+	w.refresh()
+	check(not w.pack.visible,"Carga plegada al empezar")
+	w.pack.opener.pressed.emit()
+	check(w.pack.visible and w.pack.foot.text=="No llevas mercancías","Carga vacía")
+	w.game.bag = [3,0,2,0,0,0,0,1] as Array[int]
+	w.refresh()
+	check(w.pack.names.filter(func(n): return n.visible).size()==3 and w.pack.counts[0].text=="x 3" and not w.pack.names[1].visible,"Solo lo que se lleva")
+	fits(w,w.pack)
+	w.game.bag = [2,2,2,2,1,1,1,1] as Array[int]
+	w.refresh()
+	fits(w,w.pack)
+	check(w.pack.foot.text=="Carga completa" and w.pack.position.y+w.pack.size.y<400,"Carga completa en pantalla")
+	await capture("carga")
+	w.open_profile()
+	check(not w.pack.visible,"Se oculta con un panel abierto")
+	w.close()
+	check(w.pack.visible,"Vuelve al cerrar el panel")
+	w.pack.opener.pressed.emit()
+	check(not w.pack.visible,"Plegar la carga")
 	w.restart()

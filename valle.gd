@@ -36,6 +36,8 @@ const City = preload("res://ciudad.gd")
 enum { MAYOR = 3, LAND, HOUSE, BOARD }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
+var climate := preload("res://clima.gd").new()
+var pack := preload("res://alforja.gd").new()
 var audio := preload("res://sonido.gd").new()
 var board_panel := preload("res://tablon.gd").new()
 var goal_check := 0.0
@@ -150,6 +152,8 @@ func _ready() -> void:
 	ambience.setup(self)
 	ambience.spots = $Mapa.lamps.filter(func(l): return l[1]>0)
 	ambience.particles.flames = $Mapa.flames
+	add_child(climate)
+	climate.setup(self)
 	prepare_grid()
 	marker = MeshInstance3D.new()
 	marker.mesh = TorusMesh.new()
@@ -165,8 +169,8 @@ func _ready() -> void:
 	region.add_theme_color_override("font_outline_color",INK)
 	region.add_theme_constant_override("outline_size",6)
 	var purse := panel(hud,Rect2(13,13,257,44),Color("16282ce8"),11)
-	money = label(purse,Rect2(0,0,131,44),"",17,GOLD)
-	cargo = label(purse,Rect2(131,0,126,44),"",16)
+	money = label(purse,Rect2(0,0,122,44),"",17,GOLD)
+	cargo = label(purse,Rect2(119,0,120,44),"",15)
 	toggle = button(hud,Rect2(0,13,114,45),"Mapa  M",show_map)
 	update_button = button(hud,Rect2(0,65,142,44),"¡Actualizar!",open_news)
 	update_button.add_theme_stylebox_override("normal",box(Color("b06f22")))
@@ -194,6 +198,9 @@ func _ready() -> void:
 	build_rpg()
 	build_map()
 	build_market()
+	# Después de los botones, para desplegarse por encima.
+	hud.add_child(pack)
+	pack.setup(self,purse)
 	victory = panel(hud,Rect2(245,182,470,176))
 	label(victory,Rect2(0,22,470,55),"¡Has reunido 500 de oro!",25,GOLD)
 	button(victory,Rect2(25,99,200,50),"Seguir explorando",continue_game)
@@ -608,6 +615,7 @@ func resize() -> void:
 		node.position.x = 13+inset
 	toggle.position.x = size.x-128-inset
 	update_button.position = Vector2(toggle.position.x-28,65)
+	pack.update()
 	town_panel.update()
 	home_panel.update()
 	board_panel.update()
@@ -1045,6 +1053,7 @@ func refresh() -> void:
 	camera()
 	money.text = "%d oro" % game.gold
 	cargo.text = "Carga %d / %d" % [game.cargo(),game.capacity()]
+	pack.update()
 	victory.visible = game.gold>=Trade.GOAL and not game.milestone and sailing<=0
 	if victory.visible:
 		profile.hide()
@@ -1269,6 +1278,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		KEY_ESCAPE: close()
 		KEY_M: show_map()
 		KEY_I: open_profile()
+		KEY_C:
+			if not paused(): pack.toggle()
 		KEY_SPACE:
 			if not paused(): combat.attack()
 		KEY_E:

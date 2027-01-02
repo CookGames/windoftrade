@@ -1,4 +1,10 @@
 [
+ {"version":"0.24.0","fecha":"2027-01-02","titulo":"Día, noche y lluvia","puntos":[
+  "El día dura 16 minutos, con atardecer, noche y amanecer.",
+  "De noche brillan los faroles, llevas tu propia luz y salen las luciérnagas.",
+  "A ratos llueve, con gotas, salpicaduras y cielo gris.",
+  "Sonidos nuevos: grillos por la noche y lluvia.",
+  "Toca el indicador de oro y carga para ver las mercancías que llevas. En el teclado, la tecla C."]},
  {"version":"0.23.0","fecha":"2027-01-02","titulo":"Música y sonido","puntos":[
   "Tres músicas propias: una danza en las ciudades, un paseo por los caminos y tensión en zona de monstruos.",
   "Pájaros y viento en el campo, y olas al acercarte a la costa.",

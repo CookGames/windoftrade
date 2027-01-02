@@ -8,6 +8,8 @@ uniform vec3 shallow : source_color = vec3(0.14,0.52,0.58);
 uniform sampler2D noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D mirror : source_color, repeat_disable, filter_linear;
 uniform float mirroring = 0.0;
+// Brillo propio del agua: baja de noche.
+uniform float dim = 1.0;
 varying vec3 place;
 
 void vertex() {
@@ -43,5 +45,5 @@ void fragment() {
 	// Brillo de las crestas y espuma rota por el ruido.
 	float glint = smoothstep(0.62,0.95,slope.x*0.7+slope.y*0.55);
 	float foam = smoothstep(0.018,0.0,abs(a-b*0.5-0.27))*smoothstep(0.5,0.7,b);
-	EMISSION = vec3(0.55,0.72,0.74)*(glint*0.4+foam*0.35)+image*share;
+	EMISSION = vec3(0.55,0.72,0.74)*(glint*0.4+foam*0.35)*dim+image*share;
 }

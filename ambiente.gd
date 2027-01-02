@@ -31,6 +31,8 @@ var extra := []
 var high := true
 var forward := false
 var glimmer := 1.5
+# Refuerzo de los faroles durante la noche.
+var blaze := 1.0
 # Sin elección del jugador, la calidad baja sola si el dispositivo no puede.
 var automatic := true
 var cell := Vector2i(1<<20,0)
@@ -209,7 +211,7 @@ func _process(delta: float) -> void:
 		place(here)
 	var flicker := Time.get_ticks_msec()*0.006
 	for i in lights.size():
-		lights[i].light_energy = glimmer+0.08*sin(flicker+i*2.1)
+		lights[i].light_energy = glimmer*blaze+0.08*sin(flicker+i*2.1)
 
 # Rayos en puntos fijos del mundo y luces en los faroles más cercanos.
 func place(here: Vector2) -> void:
