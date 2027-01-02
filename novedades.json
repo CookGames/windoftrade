@@ -1,4 +1,11 @@
 [
+ {"version":"0.18.0","fecha":"2027-01-02","titulo":"Precios que cambian","puntos":[
+  "Si vendes mucho de un producto en una ciudad, su precio baja y se recupera en unos minutos.",
+  "De vez en cuando hay escasez o una feria en una ciudad, que paga más durante un rato.",
+  "El mercado indica si el precio de venta está alto, normal o bajo.",
+  "Cada ciudad vende solo lo que produce, y te compra lo que traigas de otras.",
+  "El mercado ya no dice cuál es el mejor sitio de venta: te toca descubrirlo.",
+  "En tu ciudad también baja el precio al vender el almacén; un mercado mayor admite más ventas."]},
  {"version":"0.17.2","fecha":"2027-01-02","titulo":"Guardado más seguro","puntos":[
   "Con mala cobertura ya no aparece por error «Hay una partida más reciente» ni se pierde lo último que hiciste.",
   "Si caes en Isla Sal, siempre conservas el oro del pasaje de vuelta.",
