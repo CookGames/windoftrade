@@ -264,6 +264,7 @@ func collect(delta: float) -> void:
 		if near:
 			if world.game.rpg.take(item.id):
 				item.time = 0.0
+				world.audio.play("pieza")
 				dress()
 				world.urgent = true
 				world.notify_player("%s   ·   %s" % [Gear.title(item.id),Gear.RARITY[Gear.rarity(item.id)]])
@@ -302,6 +303,7 @@ func attack() -> void:
 			victim = e
 			closest = distance
 	if victim.is_empty():
+		world.audio.play("tajo")
 		return
 	world.path.clear()
 	world.marker.hide()
@@ -310,6 +312,7 @@ func attack() -> void:
 	var critical: bool = stats.rng.randf()*100<stats.crit()
 	victim.hp = maxi(0,victim.hp-stats.power()*(2 if critical else 1))
 	victim.flash = 0.17
+	world.audio.play("critico" if critical else "golpe")
 	victim.angry = GRUDGE
 	show_life(victim)
 	world.ambience.particles.burst(victim.pos,Color(1,0.85,0.4) if critical else Color(1,0.6,0.35))
@@ -319,6 +322,7 @@ func attack() -> void:
 		return
 	var type: Dictionary = TYPES[victim.kind]
 	victim.sleep = RESPAWN
+	world.audio.play("muerte",0.7 if type.boss else 1.0)
 	victim.angry = 0.0
 	if victim.node:
 		victim.node.die()
@@ -425,6 +429,7 @@ func tick(delta: float) -> void:
 				e.angry = GRUDGE
 			var damage := maxi(1+e.rank,2+int(TYPES[e.kind].damage*(1+0.22*(e.rank-1)))-stats.defense())
 			stats.hp -= damage
+			world.audio.play("dano")
 			world.dirty = true
 			world.notify_player("%s   −%d de vida" % [TYPES[e.kind].name,damage])
 			if stats.hp<=0:

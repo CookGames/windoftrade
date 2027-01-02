@@ -2,7 +2,7 @@
 
 **[Jugar en el navegador](https://cookgames.github.io/windoftrade/)**
 
-Versión 0.22.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
+Versión 0.23.0 de comercio y aventura en 3D con cámara isométrica. Recorre quince poblaciones, acepta encargos y explora los territorios de trece clases de monstruos. Puedes continuar tras alcanzar 500 de oro.
 
 ![El valle en Godot](Docs/valle.png)
 
@@ -36,6 +36,7 @@ En el equipo de desarrollo con Intel HD 620 y controlador 23.20.16.4905, el inic
 - Puedes fundar **una ciudad propia** en una de las cinco parcelas del mapa (banderas blancas), desde el nivel 3 y 600 de oro. El **alcalde** abre su panel. En **Edificios** se construye con oro y mercancías de la mochila o del almacén; ningún edificio puede superar al ayuntamiento. En **Gestión** se reparten los vecinos y se mueve el almacén. Produce 2 unidades por vecino y hora, más lo que sumen la parcela y la taberna, también con el juego cerrado (8 horas como máximo). Las reglas están en `ciudad.gd`.
 - Puedes comprar **una casa** en cualquier pueblo (cartel «Se vende», 1000 de oro) y montar un **taller** (1000 de oro) de cinco niveles que fabrica su producto: molino, serrería, telar, salina, fragua, colmenar, bodega o pesquería. Desde el almacén, **Coger** lo pasa a la mochila y **Vender** lo pone en el mostrador. Un **vendedor** (500 de oro) atiende a los clientes y guarda el oro, y un **mozo de carga** (1000 de oro) repone el mostrador desde el almacén. Todo sigue con el juego cerrado, 8 horas como máximo. Las reglas están en `casa.gd`.
 - En el **tablón** de cada ciudad hay tres encargos nuevos al día: una entrega, una caza y un paquete urgente con reloj. Se llevan tres a la vez y dan oro, fama y, a veces, equipo. La fama mejora los precios de esa ciudad, hasta un 10 %. Las reglas están en `encargos.gd`; los 26 **logros** y los seis títulos, en `metas.gd`.
+- La **música, el ambiente y los efectos** los compone `sonido/generar.cjs` (`node sonido/generar.cjs`) y los reproduce `sonido.gd`. Se eligen en Personaje: todo, sin música o apagado.
 - Por los caminos viajan 36 **mercaderes** que compran y venden con los mismos precios que tú y los hacen bajar. Ellos y los vecinos compran en tu mostrador. Están en `gente.gd`. No cruzan a Isla Sal ni comercian con el juego cerrado.
 - En cada pueblo hay un **comerciante** (mercado y barco), un **tabernero** y un **tendero** (equipo y botín). Acércate y pulsa **Hablar**, la tecla E o sobre el propio personaje. Al tabernero se le compran mejoras permanentes: mochila, huecos de equipo, vida, experiencia y velocidad.
 - Viaja entre Puerto Sol e Isla Sal por 20 de oro por trayecto. Se reservan 20 para el regreso.
@@ -64,7 +65,7 @@ El mundo y el mercader se generan en Godot al ejecutar la escena. El personaje d
 
 ## Pruebas
 
-Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio`, `-- aventura`, `-- ciudad`, `-- casa` o `-- encargos` para ejecutar solo ese bloque; los cinco pueden ejecutarse a la vez.
+Tras importar los recursos, ejecuta `godot --headless --path . --script Tests/pruebas.gd`. Comprueba las rutas, el joystick, el combate con dos dedos, el equipo, los mercados y la recuperación de la partida. En modo gráfico también verifica Forward+ y actualiza las capturas de escritorio. Añade `-- comercio`, `-- aventura`, `-- ciudad`, `-- casa`, `-- encargos` o `-- sonido` para ejecutar solo ese bloque; los seis pueden ejecutarse a la vez.
 
 ## Gráficos
 

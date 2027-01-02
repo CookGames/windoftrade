@@ -36,6 +36,7 @@ const City = preload("res://ciudad.gd")
 enum { MAYOR = 3, LAND, HOUSE, BOARD }
 var quarter := preload("res://barrio.gd").new()
 var town_panel := preload("res://gobierno.gd").new()
+var audio := preload("res://sonido.gd").new()
 var board_panel := preload("res://tablon.gd").new()
 var goal_check := 0.0
 var home_panel := preload("res://vivienda.gd").new()
@@ -135,6 +136,7 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 	node.add_theme_stylebox_override("pressed",box(Color("234842")))
 	node.add_theme_stylebox_override("disabled",box(Color("263a3c")))
 	node.add_theme_color_override("font_color",PAPER)
+	node.pressed.connect(func(): audio.play("boton"))
 	node.pressed.connect(action)
 	return node
 
@@ -142,6 +144,8 @@ func button(parent: Node, rect: Rect2, value: String, action: Callable) -> Butto
 func _ready() -> void:
 	Roads.setup()
 	$Mapa.build(game)
+	add_child(audio)
+	audio.setup(self)
 	add_child(ambience)
 	ambience.setup(self)
 	ambience.spots = $Mapa.lamps.filter(func(l): return l[1]>0)
@@ -520,6 +524,7 @@ func rescue() -> void:
 	game.rpg.hp = game.rpg.max_hp()
 	urgent = true
 	refresh()
+	audio.play("derrota")
 	notify_player("Rescate en %s   ·   −%d oro" % [Trade.TOWNS[checkpoint],lost])
 
 func open_profile(tab := 0) -> void:
@@ -875,6 +880,7 @@ func follow(index: int) -> void:
 		urgent = true
 		combat.dress()
 		refresh()
+		audio.play("logro")
 		notify_player("Encargo completado   +%d de oro%s" % [done.gold,"   ·   "+Gear.title(done.prize) if done.has("prize") else ""])
 		return
 	close()
@@ -917,6 +923,7 @@ func run_jobs(delta: float) -> void:
 	var fresh: Array = game.goals.check(game)
 	if not fresh.is_empty():
 		dirty = true
+		audio.play("logro")
 		notify_player("Logro: %s. Cobra tu premio" % game.goals.LIST[fresh[0]][0])
 		feedback = 5
 	show_mission()
@@ -928,6 +935,7 @@ func contract() -> void:
 	if payment>0:
 		urgent = true
 		refresh()
+		audio.play("logro")
 		notify_player("Entrega completada   +%d de oro" % payment)
 	else:
 		var job: Array = Trade.JOBS[game.delivered]

@@ -20,7 +20,7 @@ func visit(id: int) -> void:
 func _initialize() -> void:
 	run.call_deferred()
 
-# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa" o "-- encargos", solo ese bloque.
+# Sin argumentos ejecuta todo. Con "-- comercio", "-- aventura", "-- ciudad", "-- casa", "-- encargos" o "-- sonido", solo ese bloque.
 func run() -> void:
 	var part := OS.get_cmdline_user_args()
 	var all := part.is_empty()
@@ -36,6 +36,8 @@ func run() -> void:
 		await adventure(world)
 	if all or "casa" in part:
 		await own_house(world)
+	if all or "sonido" in part:
+		await sounds(world)
 	if all or "encargos" in part:
 		await board_jobs(world)
 	if all or "ciudad" in part:
@@ -1355,4 +1357,84 @@ func board_jobs(w) -> void:
 	old.erase("jobs")
 	old.erase("goals")
 	check(w.decode_progress(JSON.stringify(old)) and w.game.jobs.active.is_empty(),"Partida anterior sin encargos")
+	w.restart()
+
+# Música por zonas, efectos y ajuste de sonido.
+func sounds(w) -> void:
+	var a = w.audio
+	var chosen: int = a.mode
+	w.restart()
+	w.game.milestone = true
+	a.mode = a.ALL
+	for title in a.LEVELS:
+		check(a.streams[title] is AudioStreamWAV and (a.streams[title].loop_mode==AudioStreamWAV.LOOP_FORWARD)==(title in a.LOOPS),"Archivo "+title)
+		check(a.streams[title].format==AudioStreamWAV.FORMAT_QOA,"Compresión de "+title)
+	w.game.pos = Trade.POINTS[1]
+	a.theme = ""
+	for i in 60:
+		a._process(0.05)
+	check(a.theme=="plaza" and a.loops.plaza.playing and not a.loops.peligro.playing,"Música de ciudad")
+	var wild: Vector2 = w.combat.camps.filter(func(e): return w.combat.wilderness(e.base))[0].base
+	w.game.pos = wild
+	a._process(0.05)
+	check(a.theme=="plaza","La música no cambia por un instante")
+	for i in 120:
+		a._process(0.05)
+	check(a.theme=="peligro" and a.loops.peligro.playing and not a.loops.plaza.playing,"Música de peligro")
+	w.game.pos = Trade.POINTS[1]
+	w.combat.hunted = true
+	a.theme = "plaza"
+	a._process(0.05)
+	check(a.theme=="peligro","La persecución cambia la música al momento")
+	w.combat.hunted = false
+	w.game.pos = Trade.POINTS[3]
+	var near: float = a.target("mar")
+	w.game.pos = Trade.POINTS[1]
+	check(a.target("mar")<1 and near>=a.target("mar"),"El mar suena cerca de la costa")
+	# Efectos.
+	a._process(0.05)
+	a.last = ""
+	a._process(0.05)
+	check(a.last=="","Silencio si no pasa nada")
+	w.game.gold += 5
+	a._process(0.05)
+	check(a.last=="moneda","Sonido de monedas")
+	w.game.rpg.level += 1
+	a._process(0.05)
+	check(a.last=="nivel","Sonido de nivel")
+	w.game.pos += Vector2(1.6,0)
+	a._process(0.05)
+	check(a.last.begins_with("paso"),"Sonido de pasos")
+	w.combat.cooldown = 0
+	w.combat.attack()
+	check(a.last=="tajo","Golpe al aire")
+	w.open_profile()
+	check(a.last!="boton","Abrir sin botón")
+	for wide in [false,true]:
+		w.profile.arrange(wide)
+		var shown: Array = (w.profile.tabs+[w.profile.sound,w.profile.looks,w.profile.back,w.profile.logout]).filter(func(b): return b.visible)
+		for one in shown:
+			check(Rect2(Vector2.ZERO,w.profile.size).encloses(one.get_rect()),"Botón dentro de la ficha")
+			for other in shown:
+				check(one==other or not one.get_rect().intersects(other.get_rect()),"Botones de la ficha sin pisarse: %s y %s" % [one.text,other.text])
+	w.close()
+	a.last = ""
+	w.restart()
+	a._process(0.05)
+	check(a.last=="","Cargar otra partida no suena")
+	# Ajuste: se recorre entero y vuelve al de quien ejecuta la prueba.
+	a.mode = a.EFFECTS
+	for i in 60:
+		a._process(0.05)
+	check(not a.loops.plaza.playing and a.loops.campo.playing,"Sin música")
+	w.open_profile()
+	w.profile.sound.pressed.emit()
+	check(a.mode==a.SILENT and w.profile.sound.text.contains("apagado"),"Apagar el sonido")
+	for i in 20:
+		a._process(0.05)
+	a.play("moneda")
+	check(a.loops.values().all(func(p): return not p.playing) and a.voices.all(func(v): return not v.playing),"Silencio total")
+	while a.mode!=chosen:
+		a.choose()
+	w.close()
 	w.restart()

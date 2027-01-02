@@ -41,6 +41,7 @@ var logout: Button
 var back: Button
 var news: Button
 var looks: Button
+var sound: Button
 var content: Control
 # Posiciones del inventario que muestran las casillas.
 var shown := []
@@ -94,6 +95,8 @@ func setup(scene) -> void:
 	news.visible = OS.has_feature("web")
 	looks = world.button(self,Rect2(0,0,0,0),"",world.ambience.choose)
 	looks.add_theme_font_size_override("font_size",13)
+	sound = world.button(self,Rect2(0,0,0,0),"",world.audio.choose)
+	sound.add_theme_font_size_override("font_size",13)
 	hide()
 
 func cell(action: Callable) -> Button:
@@ -155,9 +158,13 @@ func arrange(landscape: bool) -> void:
 	news.position = Vector2(10,236) if wide else Vector2(356,4)
 	news.size = Vector2(side-10,50) if wide else Vector2(98,32)
 	looks.position = Vector2(10,180) if wide else Vector2(234,40)
-	looks.size = Vector2(side-10,50) if wide else Vector2(218,42)
+	looks.size = Vector2(side-10,50) if wide else Vector2(106,42)
+	sound.position = Vector2(10,122) if wide else Vector2(346,40)
+	sound.size = Vector2(side-10,50) if wide else Vector2(106,42)
+	sound.visible = tab==STATS
+	sound.text = "Sonido:\n"+world.audio.NAMES[world.audio.mode]
 	looks.visible = tab==STATS
-	looks.text = "Gráficos: %s" % ("altos" if world.ambience.high else "bajos")
+	looks.text = "Gráficos:\n%s" % ("altos" if world.ambience.high else "bajos")
 	var bottom := size.y-60
 	back.position = Vector2(10,352) if wide else Vector2(10,bottom)
 	back.size = Vector2(side-10,50) if wide else Vector2(218,50)
